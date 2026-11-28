@@ -349,7 +349,10 @@ COUNTS = {'N_DIR': int(N_DIR), 'N_SEC': int(N_SEC), 'N_FAC': len([x for x in _da
           'N_ZONES': len(_data('zones.js', 'window.MIGZONES')), 'N_VIDEOS': len(_data('videos.js', 'window.MIGVIDS'))}
 # the products of the public-source directory companies (data/factories.js main_products_ar, shown in the market with their company's
 # profile, labelled «من مصادر عامة»): N_XPROD; the market's whole catalogue (members' products + these): N_MPROD
-COUNTS['N_XPROD'] = sum(len(x.get('main_products_ar') or []) for x in _data('factories.js', 'window.MIGFAC') if x and x.get('slug'))
+# (a researched company that was also a member of the old site — the same Arabic name — shows its member's photographed products instead)
+_P2F = set(u for u, x in zip(_data('oldprod.js', 'window.MIGP2F'), _data('oldprod.js', 'window.MIGOLDP')) if x)
+_HASM = set(o[0] for o in _data('oldfac.js', 'window.MIGOLDFAC') if o and o[7] in _P2F)
+COUNTS['N_XPROD'] = sum(len(x.get('main_products_ar') or []) for x in _data('factories.js', 'window.MIGFAC') if x and x.get('slug') and x['name_ar'] not in _HASM)
 COUNTS['N_MPROD'] = COUNTS['N_PROD'] + COUNTS['N_XPROD']
 for _k in ('N_DIR', 'N_PROD', 'N_TEND', 'N_RFQ'):
     COUNTS[_k + '_FLOOR'] = _floor(COUNTS[_k])

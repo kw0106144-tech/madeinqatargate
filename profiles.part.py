@@ -102,12 +102,14 @@ def build_profiles(OUT):
     n_idx = n_thin = n_en = 0
     for kind, k, s, r in rows:
         key = 'company-' + s
+        mprods = []
         if kind == 'x':
             ox = {}
             f = r; name_ar, name_en = f['name_ar'], f.get('name_en') or ''
             code = f.get('region_code') or em_of(f.get('city'))
             desc_ar = f.get('description_ar') or ''; desc_en = f.get('description_en') or _ptr(desc_ar) or ''
-            prods = [x for o in xmem.get('company-' + s, []) for x in member_prods(o)] or [(p, _ptr(p), None, None) for p in (f.get('main_products_ar') or [])]
+            mprods = [x for o in xmem.get('company-' + s, []) for x in member_prods(o)]
+            prods = mprods or [(p, _ptr(p), None, None) for p in (f.get('main_products_ar') or [])]
             city_ar = f.get('city') or ''; city_en = _ptr(city_ar) or ''
             sec_ar = f.get('sector_ar') or ''; sec_en = _ptr(sec_ar) or ''
             logo = ''
@@ -176,7 +178,8 @@ def build_profiles(OUT):
                 srcs = [u for u in (r.get('sources') or [r.get('source_url')]) if u and re.match(r'^https?://', u)]
                 src_html = '<div class="card2"><h2>%s</h2><p class="muted" style="font-size:.82rem;margin-bottom:6px">%s</p><ul style="margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px;font-size:.84rem">%s</ul></div>' % (
                     T('المصادر', 'Sources'), T('كل معلومة في هذا الملف من هذه الصفحات العامة.', 'Every item on this profile comes from these public pages.'),
-                    ''.join('<li><a href="%s" target="_blank" rel="nofollow noopener" dir="ltr" style="word-break:break-all">%s</a></li>' % (_pe(u), _pe(re.sub(r'^https?://(www\.)?', '', u).rstrip('/'))) for u in srcs)) if srcs else ''
+                    ''.join('<li><a href="%s" target="_blank" rel="nofollow noopener" dir="ltr" style="word-break:break-all">%s</a></li>' % (_pe(u), _pe(re.sub(r'^https?://(www\.)?', '', u).rstrip('/'))) for u in srcs)
+                    + ('<li>%s</li>' % T('المنتجات وصورها: من ملف الشركة على الموقع السابق للمنصة (madeinqatar.qa).', "Products and photos: from the company's listing on the platform's previous site (madeinqatar.qa).") if mprods else '')) if srcs else ''
             else:
                 src_html = ''
                 # a member imported from the old site (tools/gen_old_qa.py): its official contact is its company website only, when it has one

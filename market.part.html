@@ -320,8 +320,11 @@
     [/مواد البناء|الخرسانة|الرخام/, "build"], [/البلاستيك|الورق/, "plastic"], [/الكابلات|التكييف|الإلكترونيات/, "elec"],
     [/البتروكيماويات|الكيماويات|الأسمدة|الدهانات|النفط/, "petro"], [/الحديد|الألمنيوم|المعادن|الأنابيب/, "metal"]];
   var XN = 50000;
+  /* a researched company that was also a member of the old site (the same Arabic name in data/oldfac.js): its member's photographed
+     products are listed above, not its public-source list a second time (site.py N_XPROD counts the same way) */
+  var HASM = {}; P.forEach(function (p) { if (p.s) HASM[p.s] = 1; });
   (window.MIGFAC || []).forEach(function (f) {
-    if (!f || !f.slug) return;
+    if (!f || !f.slug || HASM[f.name_ar]) return;
     var c = "other", k; for (k = 0; k < XCAT.length; k++) if (XCAT[k][0].test(f.sector_ar || "")) { c = XCAT[k][1]; break; }
     (f.main_products_ar || []).forEach(function (n) {
       var p = { id: XN++, n: n, d: f.description_ar || "", c: c, sh: -1, ce: 0, u: "", fi: null, xs: f.slug, x: 1, s: f.name_ar, k: "factory", r: f.region_code || "" };

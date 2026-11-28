@@ -380,7 +380,7 @@ for a, b in [('مركز الدوحة للمعارض والمؤتمرات', 'Doha
              ('حلبة لوسيل الدولية', 'Lusail International Circuit'), ('قطر للسياحة (زوروا قطر)', 'Qatar Tourism (Visit Qatar)'), ('المجوهرات والساعات', 'Jewellery and watches'),
              ('الأغذية والضيافة', 'Food and hospitality'), ('الرياضة والفعاليات', 'Sports and events'), ('لوسيل', 'Lusail')]: pair(a, b)
 REAL['events'].sort(key=lambda x: x.get('start_date') or '')
-for a, b in [('لا توجد فعاليات قادمة مسجّلة حالياً.', 'No upcoming events are listed at the moment.'), ('أرشيف الفعاليات ←', 'Events archive →'), ('⏹ حدث سابق (أرشيف)', '⏹ Past event (archive)'), ('اليوم 2 من أيام الحدث', 'Day 2 of the event')]: pair(a, b)
+for a, b in [('لا توجد فعاليات قادمة مسجّلة حالياً.', 'No upcoming events are listed at the moment.'), ('أرشيف الفعاليات ←', 'Events archive →'), ('⏹ حدث سابق (أرشيف)', '⏹ Past event (archive)'), ('اليوم 2 من أيام الحدث', 'Day 2 of the event'), ('عرض المزيد (527 منشأة أخرى)', 'Show more (527 more companies)')]: pair(a, b)
 open(B + 'data/real.js', 'w', encoding='utf-8').write(rs[:i0] + J(REAL) + rs[i0 + end:])
 
 # ---------------------------------------------------------------- the old item URLs → their new pages (deploy/old_urls.py)
