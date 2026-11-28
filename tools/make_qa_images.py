@@ -1,7 +1,7 @@
 """Placeholder artwork of Made in Qatar Gate, drawn from data only (no photo of another platform, no flag or logo of another
 country): the text logo «صنع في قطر / Made in Qatar», the share picture, the hero and about posters, the call backdrop and one card per
-municipality (the outline of Qatar from data/world.js, Natural Earth, with the municipality's seat marked). The owner replaces them
-with the official logo and real photographs (docs/OWNER-TODO.md); the file names stay the same.
+municipality (the outline of Qatar from data/world.js, Natural Earth, with the municipality's seat marked). Real photographs replaced
+the posters and cards (docs/PHOTO-CREDITS.md, 2026-11-28); a file listed there is never redrawn (real()).
 Usage (repo root): python3 -I tools/make_qa_images.py      (needs Pillow with raqm for the Arabic shaping; fonts in tools/assets)"""
 import json, math, os, re
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
@@ -62,7 +62,16 @@ def logo():
     en(d, (512, 196), 'GATE', font(F5, 26), GOLD, anchor='ra')
     return  # the official logo is img/logo-original.png (owner 2026-11-28); img/logo-site.png is a copy of it, never regenerated
 
+def real(path):
+    """True for a real photograph listed in docs/PHOTO-CREDITS.md (owner 2026-11-28): it is never redrawn or overwritten here"""
+    try:
+        return ('`img/%s`' % os.path.basename(path)) in open(B + 'docs/PHOTO-CREDITS.md', encoding='utf-8').read()
+    except OSError:
+        return False
+
 def poster(path, size, title_ar, title_en, sub=None, jpg_q=84):
+    if real(path):
+        return  # a real photograph (docs/PHOTO-CREDITS.md)
     im = grad(size, (70, 12, 30), (24, 6, 14)); d = ImageDraw.Draw(im)
     for x in range(0, size[0], 48): d.line([(x, 0), (x, size[1])], fill=(255, 255, 255, 10) if False else (78, 20, 38), width=1)
     for y in range(0, size[1], 48): d.line([(0, y), (size[0], y)], fill=(78, 20, 38), width=1)
@@ -82,6 +91,8 @@ MUN = [("DOH", "الدوحة", "Doha", 51.531, 25.286), ("RAY", "الريان", 
 
 def municipality_cards():
     for code, a, e, lon, lat in MUN:
+        if real(B + 'img/rg-%s.jpg' % code):
+            continue  # a real photograph (docs/PHOTO-CREDITS.md)
         size = (1200, 675); im = grad(size, (64, 11, 28), (22, 5, 12)); d = ImageDraw.Draw(im)
         serration(d, 60, size[1], 0, 22, (248, 240, 242))
         draw_qatar(im, (150, 40, 640, 640), (150, 30, 64, 230), (232, 190, 120, 255), dots=[(lon, lat, 16, GOLD)])
