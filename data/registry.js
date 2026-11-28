@@ -15,7 +15,7 @@ REG.money = function (v) { if (!v) return "غير معلنة";  return v >= 1e6 
 /* Real contract awards (researched, each with its source) are listed first. */
 if (window.REAL && REAL.awards && REAL.awards.length) {
   REAL.awards.slice().reverse().forEach(function (a, k) {
-    var i = REAL.awards.length - k, rg = window.MIGREG ? MIGREG.name(a.region_code) : "";
+    var i = REAL.awards.length - k, rg = a.market && a.market !== "local" ? (a.country_ar || "") : !window.MIGREG ? "" : a.region_code ? MIGREG.name(a.region_code) : MIGREG.country;  /* no region: a nation-wide award */
     REG.companies.unshift(["rc" + i, a.winner_ar, "مقاولات", rg, "—", "", a.source_url]);
     REG.agencies.unshift(["ra" + i, a.awarding_entity_ar, "جهة مُرسية", rg, "جهة"]);
     REG.awards.unshift(["RW-" + i, a.title_ar, "ra" + i, "rc" + i, (a.value_qar_million || a.value_aed_million || 0) * 1e6, a.date, "مقاولات", "—", a.source_url]);

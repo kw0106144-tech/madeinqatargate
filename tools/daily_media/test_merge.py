@@ -1,0 +1,123 @@
+"""Tests of tools/daily_media/merge.py on a throw-away copy (never the repository's data): python3 -I tools/daily_media/test_merge.py
+Each case builds minimal data files in a temporary folder, writes the new-*.json inputs, runs merge.py there and checks what it wrote.
+The inputs are test fixtures (example.org pages), never site data. No network: the video picture is placed in img/yt/ beforehand."""
+import datetime, json, os, re, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MERGE = os.path.join(HERE, 'merge.py')
+SRC = open(MERGE, encoding='utf-8').read()
+REGS = re.findall(r"'([A-Z]{3})'", re.search(r'^REGS = \(([^)]*)\)', SRC, re.M).group(1))
+EXCHANGE = re.search(r"^EXCHANGE, STOCK_CCY = '([^']+)', \('([^']+)'", SRC, re.M).groups()
+UNDATED = re.search(r"^UNDATED_HOSTS = \('([^']+)'", SRC, re.M).group(1)
+HOURS = int(re.search(r'^TODAY = .*timedelta\(hours=(\d+)\)', SRC, re.M).group(1))   # the country's UTC offset, as merge.py has it
+TODAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=HOURS)).date()
+D = lambda n: (TODAY + datetime.timedelta(days=n)).isoformat()
+FAILS = []
+
+def files(root):
+    os.makedirs(os.path.join(root, 'data'))
+    w = lambda n, t: open(os.path.join(root, 'data', n), 'w', encoding='utf-8').write(t)
+    w('real.js', '/* line 1 of the header\n   line 2\n   line 3\n   line 4 */\nwindow.REAL={"news":[],"events":[],"market":[],"awards":[],"tenders":[],"tenders_intl":[]};\n'
+                 '/* removed duplicates */\nwindow.REAL_OPPALIAS={};\n')
+    w('videos.js', '/* videos: line 1\n   line 2 */\nwindow.MIGVIDS=[];\n')
+    w('projects.js', '/* projects */\nwindow.MIG = window.MIG || {};\nMIG.SECTORS = ["صناعي", "بنية تحتية"];\nMIG.PROJECTS_REAL = [];\n')
+    w('i18n-en.js', '/* dictionary */\nwindow.I18N_EN={};\n')
+
+def run(inputs, pre=None):
+    root = tempfile.mkdtemp(prefix='merge-test-')
+    repo, inp = os.path.join(root, 'repo'), os.path.join(root, 'in')
+    files(repo); os.makedirs(inp)
+    if pre: pre(repo)
+    for name, items in inputs.items():
+        json.dump(items, open(os.path.join(inp, name), 'w', encoding='utf-8'), ensure_ascii=False)
+    p = subprocess.run([sys.executable, '-I', MERGE, repo, inp], capture_output=True, text=True)
+    out = {'rc': p.returncode, 'stdout': p.stdout + p.stderr, 'repo': repo}
+    def load(name, var):
+        s = open(os.path.join(repo, 'data', name), encoding='utf-8').read()
+        line = [l for l in s.split('\n') if l.startswith(var)][0]
+        return s, json.loads(line[len(var):].rstrip().rstrip(';'))
+    if p.returncode == 0:
+        out['real_src'], out['R'] = load('real.js', 'window.REAL=')
+        out['videos_src'], out['V'] = load('videos.js', 'window.MIGVIDS=')
+        out['P'] = load('projects.js', 'MIG.PROJECTS_REAL = ')[1]
+        out['D'] = load('i18n-en.js', 'window.I18N_EN=')[1]
+    shutil.rmtree(root)
+    return out
+
+def check(name, ok, info=''):
+    print(('ok    ' if ok else 'FAIL  ') + name)
+    if not ok: FAILS.append(name); print('      ' + str(info)[:1500])
+
+# 1. empty inputs: no crash, every file written back unchanged (the multi-line headers and the later lines too)
+def same(repo):
+    global ORIG
+    ORIG = {n: open(os.path.join(repo, 'data', n), encoding='utf-8').read() for n in ('real.js', 'videos.js', 'projects.js', 'i18n-en.js')}
+r = run({}, same)
+check('empty inputs: runs', r['rc'] == 0, r['stdout'])
+check('empty inputs: real.js (4-line header, later lines) unchanged', r.get('real_src') == ORIG['real.js'], r.get('real_src', '')[:300])
+check('empty inputs: videos.js (2-line header) unchanged', r.get('videos_src') == ORIG['videos.js'], r.get('videos_src'))
+
+# 2. the first project of an empty MIG.PROJECTS_REAL gets r001
+pj = {'name_ar': 'مشروع اختبار صناعي', 'name_en': 'Test industrial project', 'region_code': REGS[0], 'city': '', 'city_en': '', 'sector_ar': 'صناعي',
+      'stage': 1, 'value_aed_million': None, 'owner_ar': '', 'owner_en': '', 'contractor_ar': '', 'contractor_en': '', 'consultant_ar': '',
+      'consultant_en': '', 'start': '', 'end': '', 'update_date': D(-1), 'update_ar': 'أُعلن المشروع', 'update_en': 'The project was announced',
+      'source_url': 'https://example.org/project-1'}
+r = run({'new-projects.json': [pj]})
+check('first project into an empty list: r001', r['rc'] == 0 and [p[0] for p in r['P']] == ['r001'], r['stdout'])
+
+# 3. videos: the fixed categories are allowed although MIGVIDS is empty; another category is refused
+def pic(repo):
+    os.makedirs(os.path.join(repo, 'img', 'yt')); open(os.path.join(repo, 'img', 'yt', 'abcdefghijk.jpg'), 'wb').write(b'x' * 2000)
+vid = {'id': 'abcdefghijk', 'title_original': 'Test', 'title_ar': 'فيديو اختبار', 'title_en': 'Test video', 'channel': 'Test', 'date': D(-2),
+       'duration': '03:10', 'category_ar': 'مصانع وجولات'}
+r = run({'new-videos.json': [vid, dict(vid, id='bbbbbbbbbbb', category_ar='فئة أخرى')]}, pic)
+check('video with a PLAYBOOK category into an empty list', r['rc'] == 0 and [v['id'] for v in r['V']] == ['abcdefghijk'], r['stdout'])
+check('video with an unknown category refused', 'DROP video bbbbbbbbbbb category' in r['stdout'], r['stdout'])
+
+# 4. new market rows: added once, with every field; an existing symbol, another exchange, a future or old date are refused
+row = {'symbol': 'TEST', 'type': 'stock', 'name_ar': 'شركة اختبار', 'name_en': 'Test Company', 'sector_ar': 'مواد البناء', 'sector_en': 'Building materials',
+       'exchange': EXCHANGE[0], 'currency': EXCHANGE[1], 'close': 1.25, 'change_pct': -0.5, 'as_of_date': D(-1),
+       'source_url': 'https://example.org/quote/TEST', 'cross_check_url': None}
+r = run({'new-market.json': [row, dict(row), dict(row, symbol='OTHER', exchange='XXX'), dict(row, symbol='FUT', as_of_date=D(1)),
+                             dict(row, symbol='OLD', as_of_date=D(-30)), dict(row, symbol='IDX', type='index', currency=None, name_ar='مؤشر اختبار', name_en='Test Index')]})
+syms = [m['symbol'] for m in r.get('R', {}).get('market', [])]
+check('new market rows added (stock + index)', r['rc'] == 0 and syms == ['TEST', 'IDX'], r['stdout'])
+check('new market row keeps its fields', r['rc'] == 0 and r['R']['market'][0]['exchange'] == EXCHANGE[0] and r['R']['market'][0]['close'] == 1.25
+      and r['R']['market'][0]['name_en'] == 'Test Company', r.get('R', {}).get('market'))
+check('new market rows refused: existing / other exchange / future / old', all(x in r['stdout'] for x in ('the row exists', "exchange 'XXX'", 'in the future', 'older than 14 days')), r['stdout'])
+r2 = run({'new-market.json': [row], 'market.json': [{'symbol': 'TEST', 'close': 1.3, 'change_pct': 4.0, 'as_of_date': D(0), 'source_url': 'https://example.org/quote/TEST'}]})
+check('a new row and its update in one run', r2['rc'] == 0 and r2['R']['market'][0]['close'] == 1.25, r2['stdout'])  # new-market runs after market.json
+
+# 5. a tender without a publish date: only from an official dashboard that publishes none, with a future closing date
+t = {'ref': 'T-1', 'category': 'tender', 'kind': 'gov', 'title_ar': 'توريد مواد اختبار', 'title_en': 'Supply of test materials', 'title_original': 'Supply of test materials',
+     'entity_ar': 'جهة اختبار', 'entity_en': 'Test entity', 'region_code': None, 'city': '', 'city_en': '', 'sector_ar': 'مواد البناء', 'sector_en': 'Building materials',
+     'publish_date': '', 'closing_date': D(10), 'procurement_type': 'General tender', 'source_url': 'https://%s/product/publicDash?viewFlag=NewTenders' % UNDATED,
+     'detail_url': '', 'via': 'test'}
+r = run({'new-tenders.json': [t, dict(t, ref='T-2', title_ar='توريد مواد اختبار ثانية', source_url='https://example.org/tenders'),
+                              dict(t, ref='T-3', title_ar='توريد مواد اختبار ثالثة', closing_date=D(0))]})
+tl = r.get('R', {}).get('tenders', [])
+check('undated tender of the official dashboard kept, publish_date null', r['rc'] == 0 and [x['ref'] for x in tl] == ['T-1'] and tl[0]['publish_date'] is None, r['stdout'])
+check('undated tender of another site refused', 'publish_date is missing' in r['stdout'], r['stdout'])
+check('undated tender closing today refused', 'is not after today' in r['stdout'], r['stdout'])
+r = run({'new-tenders.json': [dict(t, publish_date=D(-3), source_url='https://example.org/tenders')]})
+check('dated tender stored with its date', r['rc'] == 0 and r['R']['tenders'][0]['publish_date'] == D(-3), r['stdout'])
+
+# 6. a nation-wide local award (region "") is accepted; an unknown region is not
+aw = {'market': 'local', 'kind': 'gov', 'ref': '', 'title_ar': 'ترسية عقد اختبار', 'title_en': 'Test contract award', 'winner_ar': 'شركة فائزة',
+      'winner_en': 'Winning company', 'awarding_entity_ar': 'جهة مرسية', 'awarding_entity_en': 'Awarding entity', 'sector_ar': 'مواد البناء',
+      'sector_en': 'Building materials', 'region_code': '', 'city': '', 'city_en': '', 'date': D(-1), 'source_url': 'https://example.org/award-1'}
+r = run({'new-awards.json': [aw, dict(aw, title_ar='ترسية عقد اختبار ثان', source_url='https://example.org/award-2', region_code='XXX')]})
+al = r.get('R', {}).get('awards', [])
+check('nation-wide local award kept (region_code null)', r['rc'] == 0 and len(al) == 1 and al[0]['region_code'] is None, r['stdout'])
+check('award with an unknown region refused', "region_code 'XXX'" in r['stdout'], r['stdout'])
+
+# 7. news: the outlet's English name is stored and goes into the dictionary
+nw = {'title_ar': 'خبر صناعي للاختبار', 'summary_ar': 'ملخص الخبر للاختبار', 'title_en': 'Test industry news', 'summary_en': 'Summary of the test news',
+      'source_name': 'صحيفة الاختبار', 'source_name_en': 'The Test Paper', 'date': D(-1), 'category_ar': 'مشتريات', 'region_code': '',
+      'url': 'https://example.org/news-1', 'image_source_url': ''}
+r = run({'new-news.json': [nw]})
+check('news source_name_en stored and translated', r['rc'] == 0 and r['R']['news'][0].get('source_name_en') == 'The Test Paper'
+      and r['D'].get('صحيفة الاختبار') == 'The Test Paper', r['stdout'])
+
+print('%d failed' % len(FAILS) if FAILS else 'all passed')
+sys.exit(1 if FAILS else 0)

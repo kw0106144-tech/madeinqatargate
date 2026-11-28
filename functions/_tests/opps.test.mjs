@@ -167,6 +167,15 @@ test("split + merge: the public teaser keeps its shape, the patch puts back exac
   assert.equal(stale.MIGTEND[0][4], "");
 });
 
+test("split: a notice without a publish date (an official dashboard that publishes none) keeps none: null in the teaser, never a date", () => {
+  const R = [{ ref: "D-1", kind: "gov", title_ar: "بطاريات", entity_ar: "جهة حكومية", publish_date: null, closing_date: "2099-12-09",
+    source_url: "https://etendering.tenderboard.gov.om/product/publicDash?viewFlag=NewTenders", detail_url: "", via: "dashboard" }];
+  const [rp, rd] = split("rt", JSON.parse(JSON.stringify(R)));
+  assert.equal(rp[0].publish_date, null); assert.equal(rp[0].closing_date, "2099-12-09");
+  assert.equal(rp[0].entity_ar, ""); assert.equal(rp[0].source_url, "");
+  assert.equal("publish_date" in Object.values(rd)[0], false);
+});
+
 test("/api/opps?k=web: a member's plan gets the link, the issuing site and the summary of the opportunities found outside (functions/_lib/webopps.js); a visitor never", async () => {
   const { forgetWebOpps } = await import("../_lib/webopps.js");
   const env = envOf({ RESEND_API_KEY: "re_test_dummy" }), n = net();

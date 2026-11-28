@@ -62,7 +62,7 @@ if (RMK_.length) {
   var R_ = RMK_.map(function (m) {
     var al = /LME|ALUM/i.test(m.symbol), rb = /REBAR/i.test(m.symbol), ix = isIdx_(m), ex = exch_(m);
     var sec = al ? "المعادن" : rb ? "الحديد والصلب" : ix ? "المؤشر العام" : (m.sector_ar || SEC_[m.symbol] || "الصناعة");
-    return [rb ? "rebar" : al ? "aluminum" : "s-" + m.symbol, m.name_ar || m.symbol, (al || rb) ? "—" : m.symbol, +m.close, typeof m.change_pct === "number" && isFinite(m.change_pct) ? m.change_pct : null, al ? "$/طن" : rb ? (m.unit_ar || "ر.ق/طن") : ix ? "نقطة" : "ر.ق", ix ? "مؤشر" : (al || rb) ? "سلعة" : "سهم", sec, lnk_(sec, m.symbol), m.as_of_date || "", m.source_url || "", ex];
+    return [rb ? "rebar" : al ? "aluminum" : "s-" + m.symbol, (window.MIGLANG === "en" && m.name_en) || m.name_ar || m.symbol, (al || rb) ? "—" : m.symbol, +m.close, typeof m.change_pct === "number" && isFinite(m.change_pct) ? m.change_pct : null, al ? "$/طن" : rb ? (m.unit_ar || "ر.ق/طن") : ix ? "نقطة" : "ر.ق", ix ? "مؤشر" : (al || rb) ? "سلعة" : "سهم", sec, lnk_(sec, m.symbol), m.as_of_date || "", m.source_url || "", ex];
   });
   /* a feed with Qatar instruments replaces the list; a feed with commodity references only is added after Qatar names */
   INS = uae_ ? R_ : INS.concat(R_.filter(function (r) { return r[0] === "rebar" || r[0] === "aluminum"; }));

@@ -1,6 +1,7 @@
 """«التحديث اليومي»: merge researched news, procurement / award news, project news, events and videos into
 data/real.js (news, awards, events, tenders and RFQs), data/projects.js, data/videos.js and the English dictionary data/i18n-en.js.
-With market.json it also updates the last closes of REAL.market (ADX / DFM stocks and indices).
+With market.json it also updates the last closes of REAL.market (the exchange's stocks and indices), and new-market.json adds a new
+row (a stock or an index of the exchange, with its first close read from its own page: PLAYBOOK «Market prices»).
 Every input item must be real and verified (see tools/daily_media/PLAYBOOK.md); this script only validates, de-duplicates
 and writes. Usage (repo root): python3 -I tools/daily_media/merge.py . <dir with new-*.json and / or market.json>"""
 import json, re, sys, os, datetime, urllib.request
@@ -12,18 +13,19 @@ MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
 
 TAILS = {}
 def load_js(path, var):
-    """line 1 = comment, line 2 = window.VAR=<JSON>; — any later lines (data/real.js: REAL_OPPALIAS) are kept as they are"""
+    """the file = a header comment of ANY number of lines (data/real.js: 4 lines, data/videos.js: 2), then the one line
+    window.VAR=<JSON>; and any later lines (data/real.js: REAL_OPPALIAS). The header and the later lines are written back unchanged."""
     s = open(path, encoding='utf-8').read()
     pre = 'window.%s=' % var
     lines = s.split('\n')
-    i = next(k for k, l in enumerate(lines) if l.startswith(pre))   # the header comment may span several lines
+    i = next((k for k, l in enumerate(lines) if l.startswith(pre)), None)
+    if i is None: sys.exit('%s: no line starts with %s' % (path, pre))
     head, line, tail = '\n'.join(lines[:i]), lines[i], '\n'.join(lines[i + 1:])
-    assert line.startswith(pre), path
     TAILS[path] = tail
     return head, json.loads(line[len(pre):].rstrip().rstrip(';'))
 
 def dump_js(path, head, var, obj):
-    open(path, 'w', encoding='utf-8').write(head + '\n' + 'window.%s=' % var + json.dumps(obj, ensure_ascii=False, separators=(',', ':')) + ';\n' + TAILS.get(path, ''))
+    open(path, 'w', encoding='utf-8').write((head + '\n' if head else '') + 'window.%s=' % var + json.dumps(obj, ensure_ascii=False, separators=(',', ':')) + ';\n' + TAILS.get(path, ''))
 
 def read(name):
     p = os.path.join(M, name)
@@ -66,6 +68,14 @@ KIND_STORE = {'gov': 'gov', 'semi-gov': 'semi-gov', 'private': 'pvt'}   # «pvt�
 COUNTRY_EN = 'Qatar'
 GCC = ('Qatar', 'Saudi Arabia', 'Kuwait', 'United Arab Emirates', 'Bahrain', 'Oman')
 EN_RULE = lambda t: None
+# ---- REAL.market: the exchange of this country (its stocks and indices; PLAYBOOK «Market prices») and the currencies its stock prices
+# are quoted in (an index has none)
+EXCHANGE, STOCK_CCY = 'QSE', ('QAR',)
+# ---- official tender dashboards whose PUBLIC list gives each notice's closing date but no publish date (the notice itself needs a
+# login): Oman's Tender Board eTendering «المناقصات المطروحة» (2026-11-28: about 2,000 open tenders, none with a publish date). A tender /
+# RFQ whose source_url is such a dashboard may come with publish_date "" (never a guessed date) when its closing date is in the future;
+# it is stored as null and the pages show no publish date. Every other notice needs its publish date. The same list in every platform.
+UNDATED_HOSTS = ('etendering.tenderboard.gov.om',)
 # ---- procurement (owner 2026-11-28): every day, tenders (government / semi-government), RFQs and procurement requests (public and
 # private) and contract awards (public and private), for three markets: local (this country), Gulf (the other GCC countries) and
 # international (Africa, Asia, Europe). PLAYBOOK «Procurement». One rule set for every item:
@@ -98,6 +108,15 @@ def dk(*parts):
 def money(v):
     return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
 
+def host_of(u):
+    m = re.match(r'^https://([^/\s:?#]+)', clean(u) if isinstance(u, str) else '')
+    return m.group(1).lower() if m else ''
+
+def undated_ok(t):
+    """a notice of an official dashboard that publishes no date (UNDATED_HOSTS)"""
+    h = host_of(t.get('source_url'))
+    return any(h == x or h.endswith('.' + x) for x in UNDATED_HOSTS)
+
 def proc_common(t, closing=True):
     """the checks every tender / RFQ / award shares; returns the reason to drop it, or None"""
     if not isinstance(t, dict): return 'not an object'
@@ -109,10 +128,13 @@ def proc_common(t, closing=True):
     if not (clean(t.get('sector_ar')) and clean(t.get('sector_en'))): return 'sector_ar / sector_en'
     if closing:
         pd, cd = clean(t.get('publish_date')), clean(t.get('closing_date'))
-        if not (DAY.match(pd) and DAY.match(cd)): return 'publish_date / closing_date not YYYY-MM-DD'
-        if pd > TODAY: return 'publish_date %s is in the future (today %s)' % (pd, TODAY)
+        if not DAY.match(cd): return 'closing_date not YYYY-MM-DD'
+        if not pd:
+            if not undated_ok(t): return 'publish_date is missing (only a notice of a dashboard that publishes no date may have none: %s)' % ' '.join(UNDATED_HOSTS)
+        elif not DAY.match(pd): return 'publish_date not YYYY-MM-DD'
+        elif pd > TODAY: return 'publish_date %s is in the future (today %s)' % (pd, TODAY)
         if cd <= TODAY: return 'closing_date %s is not after today (%s): the pages count it as closed' % (cd, TODAY)
-        if cd < pd: return 'closing_date before publish_date'
+        if pd and cd < pd: return 'closing_date before publish_date'
         if t.get('category') not in CATS: return 'category %r (tender|rfq)' % (t.get('category'),)
         if not clean(t.get('ref')): return 'ref (the notice number) is missing'
         if not clean(t.get('procurement_type')) and t.get('category') == 'rfq': return 'procurement_type (as published) is missing'
@@ -163,6 +185,9 @@ for n in read('new-news.json'):
     item = {'title_ar': ta, 'summary_ar': sa, 'source_name': clean(n.get('source_name')), 'date': date,
             'category_ar': n['category_ar'], 'region_code': n.get('region_code') or '', 'url': url,
             'image_file': '', 'image_source_url': clean(n.get('image_source_url'))}
+    sne = clean(n.get('source_name_en'))
+    if sne and not AR.search(sne):  # the outlet's English name: shown on the English pages, and the dictionary pair for the Arabic one
+        item['source_name_en'] = sne; tr(item['source_name'], sne)
     if mk != 'local':
         item.update({'market': mk, 'country_ar': clean(n['country_ar']), 'country_en': clean(n['country_en']), 'region_code': ''})
         tr(n['country_ar'], n['country_en'])
@@ -182,7 +207,10 @@ SECT = ["سكني", "تجاري", "بنية تحتية", "صناعي", "صحي",
 for l in pj_lines:
     if l.startswith('MIG.SECTORS = '): SECT = json.loads(l[len('MIG.SECTORS = '):].rstrip().rstrip(';'))
 seen_p = set(p[15] for p in P) | set(clean(p[1]) for p in P)
-nxt = max([int(p[0][1:]) for p in P] or [0]) + 1
+def next_pid():
+    """the next free project id rNNN (r001 when MIG.PROJECTS_REAL is empty)"""
+    return max([int(m.group(1)) for m in (re.match(r'^r(\d+)$', str(p[0])) for p in P if p) if m] or [0]) + 1
+nxt = None   # computed when the first new project is accepted
 for p in read('new-projects.json'):
     name, url, date, upd = clean(p.get('name_ar')), clean(p.get('source_url')), clean(p.get('update_date')), clean(p.get('update_ar'))
     why = None
@@ -197,6 +225,7 @@ for p in read('new-projects.json'):
     seen_p.add(url); seen_p.add(name)
     v = p.get('value_aed_million'); v = v if isinstance(v, (int, float)) and v > 0 else None
     na = 'لم يُعلن'
+    if nxt is None: nxt = next_pid()
     pid = 'r%03d' % nxt; nxt += 1
     P.append([pid, name, REGNAME[p['region_code']], clean(p.get('city')), p['sector_ar'], p['stage'], v, clean(p.get('owner_ar')) or na,
               clean(p.get('contractor_ar')) or na, clean(p.get('consultant_ar')) or na, clean(p.get('start')), clean(p.get('end')), 0, [],
@@ -232,15 +261,29 @@ for e in sorted(read('new-events.json'), key=lambda e: e.get('start_date', '')):
     added['events'] += 1
 
 # ---- videos
-VCATS = set(v['category_ar'] for v in V)
+# the categories of the /videos/ page (PLAYBOOK «new-videos.json»), plus any category already in the data
+VIDEO_CATS = ('تقارير اقتصادية', 'مؤتمرات وفعاليات', 'مصانع وجولات', 'تقنية وصناعة متقدمة', 'استثمار وتصدير', 'لقاءات صناعية')
+VCATS = set(VIDEO_CATS) | set(v.get('category_ar') for v in V if v.get('category_ar'))
 seen_v = set(v['id'] for v in V)
 new_v = []
+def thumb(vid):
+    """img/yt/<id>.jpg from YouTube (kept when it is there); returns the reason it failed, or None"""
+    f = os.path.join(REPO, 'img', 'yt', vid + '.jpg')
+    if os.path.exists(f) and os.path.getsize(f) > 0: return None
+    try:
+        with urllib.request.urlopen('https://i.ytimg.com/vi/%s/hqdefault.jpg' % vid, timeout=20) as r: b = r.read()
+    except Exception as e: return 'thumbnail: ' + str(e)[:60]
+    if len(b) < 1000: return 'thumbnail: empty picture'
+    os.makedirs(os.path.dirname(f), exist_ok=True)   # img/yt/ may not exist yet
+    open(f, 'wb').write(b)
+    return None
 for v in read('new-videos.json'):
     vid = clean(v.get('id'))
     why = None
     if not re.match(r'^[A-Za-z0-9_-]{11}$', vid) or not v.get('title_ar') or not v.get('title_en'): why = 'missing field'
     elif vid in seen_v: why = 'duplicate'
-    elif v.get('category_ar') not in VCATS: why = 'category ' + str(v.get('category_ar'))
+    elif v.get('category_ar') not in VCATS: why = 'category %s (%s)' % (v.get('category_ar'), '|'.join(VIDEO_CATS))
+    else: why = thumb(vid)   # no picture → no video (the page would show an empty frame)
     if why: drop.append(('video', vid, why)); continue
     seen_v.add(vid)
     new_v.append({'id': vid, 'url': 'https://www.youtube.com/watch?v=' + vid, 'title_original': clean(v.get('title_original')),
@@ -270,7 +313,7 @@ for t in read('new-tenders.json'):
     v = v if v is not None else money(t.get(CUR))
     row = {'ref': clean(t['ref']), 'kind': KIND_STORE[t['kind']], 'title_ar': ta, 'title_original': clean(t.get('title_original')) or clean(t['title_en']),
            'entity_ar': ent, 'entity_en': clean(t['entity_en']), 'region_code': t.get('region_code') or None, 'city': clean(t.get('city')) or None,
-           'sector_ar': clean(t['sector_ar']), 'publish_date': clean(t['publish_date']), 'closing_date': clean(t['closing_date']),
+           'sector_ar': clean(t['sector_ar']), 'publish_date': clean(t.get('publish_date')) or None, 'closing_date': clean(t['closing_date']),
            'procurement_type': clean(t.get('procurement_type')) or ('RFQ' if t['category'] == 'rfq' else 'Tender'), CUR: v,
            'source_url': clean(t['source_url']), 'detail_url': clean(t.get('detail_url')), 'via': clean(t.get('via')), 'category': t['category']}
     if cur and cur != CUR_CODE and money(t.get('estimated_value')) is not None: row.update({'estimated_value': money(t['estimated_value']), 'currency': cur})
@@ -297,7 +340,7 @@ for t in read('new-tenders-intl.json'):
     v = money(t.get('estimated_value'))
     R.setdefault('tenders_intl', []).append({'ref': clean(t['ref']), 'market': mk, 'country_ar': clean(t['country_ar']), 'country_en': clean(t['country_en']),
         'city': clean(t.get('city')), 'kind': KIND_STORE[t['kind']], 'title_ar': clean(t['title_ar']), 'title_en': clean(t['title_en']), 'entity_ar': ent,
-        'entity_en': clean(t['entity_en']), 'sector_ar': clean(t['sector_ar']), 'publish_date': clean(t['publish_date']), 'closing_date': clean(t['closing_date']),
+        'entity_en': clean(t['entity_en']), 'sector_ar': clean(t['sector_ar']), 'publish_date': clean(t.get('publish_date')) or None, 'closing_date': clean(t['closing_date']),
         'estimated_value': v, 'currency': clean(t.get('currency')) if v else None, 'source_name': clean(t.get('source_name')), 'source_url': clean(t['source_url']),
         'procurement_type': clean(t.get('procurement_type')), 'category': t['category']})
     tr(t['title_ar'], t['title_en']); tr(ent, t['entity_en']); tr(t['sector_ar'], t['sector_en']); tr(t['country_ar'], t['country_en']); tr(t.get('city'), t.get('city_en'))
@@ -319,13 +362,13 @@ for a in read('new-awards.json'):
     if not why and not (w and clean(a.get('winner_en')) and ent and clean(a.get('awarding_entity_en'))): why = 'winner_ar/en and awarding_entity_ar/en (an award names its winner)'
     elif not why and not DAY.match(date): why = 'date (the day the award was published) not YYYY-MM-DD'
     elif not why and date > TODAY: why = 'future date'
-    elif not why and mk == 'local' and a.get('region_code') not in REGS: why = 'region_code (one of %s)' % ' '.join(REGS)
+    elif not why and mk == 'local' and a.get('region_code') not in REGS + ('', None): why = 'region_code (one of %s, or "" for a nation-wide award)' % ' '.join(REGS)
     elif not why and (url in seen_aw or dk(t) in seen_aw or dk(t, ent) in seen_aw or (a.get('ref') and dk(a['ref'], ent) in seen_aw)): why = 'duplicate'
     if why: drop.append(('award', t[:60], why)); continue
     seen_aw.update([url, dk(t), dk(t, ent)]); a.get('ref') and seen_aw.add(dk(a['ref'], ent))
     vm, cur = money(a.get('value_million')), clean(a.get('currency'))
     v = vm if cur == CUR_CODE else money(a.get(AWARD_KEY))
-    row = {'title_ar': t, 'winner_ar': w, 'awarding_entity_ar': ent, AWARD_KEY: v, 'region_code': a.get('region_code') if mk == 'local' else None,
+    row = {'title_ar': t, 'winner_ar': w, 'awarding_entity_ar': ent, AWARD_KEY: v, 'region_code': (a.get('region_code') or None) if mk == 'local' else None,
            'city': clean(a.get('city')), 'date': date, 'source_url': url}
     row.update(AWARD_EXTRA(v, vm, cur, a))
     row.update({'market': mk, 'kind': KIND_STORE[a['kind']], 'ref': clean(a.get('ref')), 'sector_ar': clean(a['sector_ar'])})
@@ -338,8 +381,8 @@ for a in read('new-awards.json'):
         added[k] = added.get(k, 0) + 1
 
 # ---- market closes (REAL.market): market.json = [{symbol, close, change_pct, as_of_date, source_url}], read from each row's
-# source page on the day of the update (PLAYBOOK «Market prices»). Only rows that exist are updated (never added or removed);
-# names, units and every other field stay. Optional per item: cross_check_url (https or null; a row's old cross-check is
+# source page on the day of the update (PLAYBOOK «Market prices»). market.json only updates rows that exist (a new row comes from
+# new-market.json, below; a row is never removed); names, units and every other field stay. Optional per item: cross_check_url (https or null; a row's old cross-check is
 # cleared otherwise, because it checked the old reading), and change_basis / note (required when the row has them).
 MDAY = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 def num(v):
@@ -375,10 +418,47 @@ for q in read('market.json'):
         if q.get(k) is not None and clean(str(q[k])): row[k] = clean(str(q[k]))
     added['market'] = added.get('market', 0) + 1
     mrep.append('OK    %-14s %s %s%% (%s)  ->  %s %s%% (%s)  %s' % (sym, old[0], old[1], old[2], c, p, d, u))
+# ---- new rows (new-market.json): a stock or an index of EXCHANGE that REAL.market does not have yet, with its first close read
+# from its own page TODAY, exactly like market.json: [{symbol, type (stock|index), name_ar, name_en, sector_ar, sector_en, exchange
+# (= EXCHANGE), currency (a stock: one of STOCK_CCY, as the page quotes it; an index: none), close, change_pct, as_of_date (the date
+# of that close), source_url (https: the page the numbers were read on), cross_check_url (https or null)}]. Nothing is typed: a row
+# without its page, its numbers or its names is refused, and so is a close older than 14 days (a new row starts with a current close).
+SYM = re.compile(r'^[A-Z0-9][A-Z0-9 .&-]{0,15}$')
+def cs(x): return clean(x) if isinstance(x, str) else ''
+OLDEST = (datetime.date.fromisoformat(TODAY) - datetime.timedelta(days=14)).isoformat()
+mnew = []
+for q in read('new-market.json'):
+    q = q if isinstance(q, dict) else {}
+    sym, ty, na, ne, cur = cs(q.get('symbol')), q.get('type'), cs(q.get('name_ar')), cs(q.get('name_en')), cs(q.get('currency'))
+    c, p, d, u, x = q.get('close'), q.get('change_pct'), cs(q.get('as_of_date')), cs(q.get('source_url')), q.get('cross_check_url')
+    why = None
+    if not SYM.match(sym): why = 'symbol %r (capital letters, digits)' % sym
+    elif sym in MROWS: why = 'the row exists: its new close goes into market.json'
+    elif cs(q.get('exchange')) != EXCHANGE: why = 'exchange %r (this platform lists %s only)' % (q.get('exchange'), EXCHANGE)
+    elif ty not in ('stock', 'index'): why = 'type %r (stock|index)' % (ty,)
+    elif not (na and AR.search(na) and ne and not AR.search(ne)): why = 'name_ar / name_en (as the exchange lists them)'
+    elif ty == 'stock' and cur not in STOCK_CCY: why = 'currency %r (the quote currency of the page: %s)' % (cur, '|'.join(STOCK_CCY))
+    elif ty == 'index' and cur: why = 'an index has no currency'
+    elif cs(q.get('sector_ar')) and not cs(q.get('sector_en')): why = 'sector_en (the English of sector_ar)'
+    elif not (num(c) and c > 0): why = 'close %r is not a positive number' % (c,)
+    elif not (num(p) and -30 <= p <= 30): why = 'change_pct %r is not a number between -30 and 30' % (p,)
+    elif not MDAY.match(d): why = 'as_of_date %r is not YYYY-MM-DD' % d
+    elif d > TODAY: why = 'as_of_date %s is in the future (today %s)' % (d, TODAY)
+    elif d < OLDEST: why = 'as_of_date %s is older than 14 days: a new row starts with a current close' % d
+    elif not HTTPS.match(u): why = 'source_url is not https'
+    elif x is not None and not HTTPS.match(cs(x)): why = 'cross_check_url is not https'
+    elif bad_text(na, ne, q.get('sector_ar'), q.get('sector_en')): why = bad_text(na, ne, q.get('sector_ar'), q.get('sector_en'))
+    if why: drop.append(('market-new', sym or '?', why)); mrep.append('DROP  %-14s %s' % (sym or '?', why)); continue
+    row = {'symbol': sym, 'exchange': EXCHANGE, 'type': ty, 'name_ar': na, 'name_en': ne, 'sector_ar': cs(q.get('sector_ar')),
+           'close': c, 'change_pct': p, 'currency': cur or None, 'as_of_date': d, 'source_url': u, 'cross_check_url': cs(x) or None}
+    R.setdefault('market', []).append(row); MROWS[sym] = row; mnew.append(sym)
+    tr(na, ne); tr(q.get('sector_ar'), q.get('sector_en'))
+    added['market_new'] = added.get('market_new', 0) + 1
+    mrep.append('NEW   %-14s %s %s%% (%s)  %s' % (sym, c, p, d, u))
 if mrep:
     for m in R.get('market', []):
-        if m.get('symbol') not in mseen: mrep.append('SAME  %-14s %s %s%% (%s)  not updated' % (m.get('symbol'), m.get('close'), m.get('change_pct'), m.get('as_of_date')))
-    rep = 'Market update %s (today %s): %d of %d rows updated\n' % (REPO, TODAY, len(mseen), len(R.get('market', []))) + '\n'.join(mrep) + '\n'
+        if m.get('symbol') not in mseen and m.get('symbol') not in mnew: mrep.append('SAME  %-14s %s %s%% (%s)  not updated' % (m.get('symbol'), m.get('close'), m.get('change_pct'), m.get('as_of_date')))
+    rep = 'Market update %s (today %s): %d of %d rows updated, %d added\n' % (REPO, TODAY, len(mseen), len(R.get('market', [])), len(mnew)) + '\n'.join(mrep) + '\n'
     open(os.path.join(M, 'market-report.txt'), 'w', encoding='utf-8').write(rep)
     print(rep, end='')
 
@@ -386,11 +466,5 @@ dump_js(REPO + '/data/real.js', rhead, 'REAL', R)
 open(PJ, 'w', encoding='utf-8').write('\n'.join(pj_lines))
 dump_js(REPO + '/data/videos.js', vhead, 'MIGVIDS', V)
 dump_js(REPO + '/data/i18n-en.js', dhead, 'I18N_EN', D)
-for v in new_v:  # the video's picture, from YouTube
-    f = os.path.join(REPO, v['thumb'])
-    if not os.path.exists(f):
-        try:
-            with urllib.request.urlopen('https://i.ytimg.com/vi/%s/hqdefault.jpg' % v['id'], timeout=20) as r: open(f, 'wb').write(r.read())
-        except Exception as e: drop.append(('thumb', v['id'], str(e)[:60]))
 print(added)
 for d in drop: print('DROP', *d)

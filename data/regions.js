@@ -27,7 +27,7 @@
   function opts(sel, all) { return '<option value="">' + (all || "كل البلديات") + '</option>' + L.map(function (r) { return '<option value="' + r[0] + '"' + (r[0] === sel ? " selected" : "") + '>' + r[1] + '</option>'; }).join(""); }
   var IMG = {"DOH": ["img/rg-DOH.jpg", "https://commons.wikimedia.org/wiki/File:Souq_Waqif%2C_Doha%2C_Catar%2C_2013-08-05%2C_DD_75.JPG"], "RAY": ["img/rg-RAY.jpg", "https://commons.wikimedia.org/wiki/File:View_from_Education_City_Mosque_Qatar.jpg"], "WAK": ["img/rg-WAK.jpg", "https://commons.wikimedia.org/wiki/File:Al_Wakrah_Souq_path_and_buildings.jpg"], "KHO": ["img/rg-KHO.jpg", "https://commons.wikimedia.org/wiki/File:Qatar_-_Al_Thakira_Mangrove.jpg"], "SHA": ["img/rg-SHA.jpg", "https://commons.wikimedia.org/wiki/File:Qatar_-_Al_Zubarah_Fort_01.jpg"], "USL": ["img/rg-USL.jpg", "https://commons.wikimedia.org/wiki/File:Umm_Salal_Barzan_Towers_Western_Tower_7.jpg"], "DAA": ["img/rg-DAA.jpg", "https://commons.wikimedia.org/wiki/File:Lusail_City.jpg"], "SHH": ["img/rg-SHH.jpg", "https://commons.wikimedia.org/wiki/File:Camels_racing_down_the_Al_Shahaniya_Camel_Racetrack_in_Qatar.jpg"]};
   window.MIGREG = {
-    list: L, by: BY, of: of, seller: seller, opts: opts,
+    list: L, by: BY, of: of, seller: seller, opts: opts, country: "قطر",  /* a nation-wide item (no region) */
     img: function (c) { return (IMG[c] || ["img/hero.jpg", ""])[0]; }, credit: function (c) { return (IMG[c] || ["", ""])[1]; },
     name: function (c) { return BY[c] ? BY[c][1] : "غير محددة"; },
     url: function (c) { return "region.html#" + c; },

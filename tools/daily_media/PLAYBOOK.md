@@ -45,7 +45,8 @@ Every day a scheduled Claude session adds the NEW real items of the last days to
      channel from oEmbed, upload date from the watch page.
 4. Write the verified items as JSON arrays in a NEW scratch directory (outside the repo), file names and fields exactly:
    - `new-news.json`: `title_ar, summary_ar, title_en, summary_en, source_name (Arabic outlet name as in the data, e.g.
-     «وكالة الأنباء القطرية (قنا)», «الراية», «الشرق», «ذا بينينسولا», «جلف تايمز», «زاوية»), date (YYYY-MM-DD), category_ar
+     «وكالة الأنباء القطرية (قنا)», «الراية», «الشرق», «ذا بينينسولا», «جلف تايمز», «زاوية»), source_name_en (the outlet's own English name, e.g. «The Peninsula», «Gulf Times»: the English pages
+     show it; give it for every item), date (YYYY-MM-DD), category_ar
      (استثمار|صناعة|صادرات|طاقة|معارض|شؤون حكومية|تقنية|اقتصاد|مشتريات|مشروعات), region_code (DOH RAY WAK KHO SHA USL DAA SHH or ""), url,
      image_source_url`
    - `new-awards.json`, `new-tenders.json`, `new-tenders-intl.json`: section «Procurement» below.
@@ -56,7 +57,9 @@ Every day a scheduled Claude session adds the NEW real items of the last days to
    - `new-events.json`: `id (kebab-slug-year), name_ar, name_en, start_date, end_date, city, city_en, region_code, venue, venue_en,
      organizer, sector_ar, sector_en, url, about_ar, about_en, agenda_ar[], agenda_en[], source_url, image_source_url`
    - `new-videos.json`: `id, title_original, title_ar, title_en, channel, date, duration (MM:SS), category_ar (تقارير اقتصادية|مؤتمرات
-     وفعاليات|مصانع وجولات|تقنية وصناعة متقدمة|استثمار وتصدير|لقاءات صناعية), municipality`
+     وفعاليات|مصانع وجولات|تقنية وصناعة متقدمة|استثمار وتصدير|لقاءات صناعية), municipality` — these six categories are always accepted (also while
+     `data/videos.js` is empty); the script saves each new video's picture as `img/yt/<id>.jpg` (it creates the folder) and drops a
+     video whose picture does not download
 5. `python3 -I tools/daily_media/merge.py . <scratch dir>` — it prints what it added and what it dropped (and why).
 6. Checks (all must pass): `node --check data/real.js data/projects.js data/videos.js data/i18n-en.js`;
    `node --test functions/_tests/*.test.mjs`; `bash deploy/build.sh <new empty dir>` ends with `check: OK`.
@@ -136,19 +139,24 @@ An award names its winner and its awarding entity; the value only when the sourc
 **Fields** (the merge script refuses an item without its required fields, with a reason):
 - `new-tenders.json` (local) and `new-tenders-intl.json` (Gulf, international), one object per notice: `ref` (the notice number),
   `category` (tender|rfq), `kind` (gov|semi-gov|private), `title_ar`, `title_en`, `title_original` (as published), `entity_ar`,
-  `entity_en`, `region_code` (DOH RAY WAK KHO SHA USL DAA SHH, or null for a country-wide notice), `city`, `city_en`, `sector_ar`, `sector_en`, `publish_date`, `closing_date` (YYYY-MM-DD, from the notice),
+  `entity_en`, `region_code` (DOH RAY WAK KHO SHA USL DAA SHH, or null for a country-wide notice), `city`, `city_en`, `sector_ar`, `sector_en`, `publish_date`, `closing_date` (YYYY-MM-DD, from the notice), `publish_date` may be "" ONLY for a notice of an
+  official dashboard whose public list shows no publish date (`UNDATED_HOSTS` in merge.py, the same in every platform: today the Oman
+  Tender Board's eTendering public dashboard `etendering.tenderboard.gov.om`, whose «المناقصات المطروحة» list gives the closing date
+  but no publish date), with `source_url` on that dashboard and its closing date read there and in the future: it is stored as null and
+  the pages show no publish date. Never guess or copy a publish date,
   `procurement_type` (as published, e.g. «Open tender», «RFQ», «مناقصة عامة»; required for an RFQ), `estimated_value` + `currency`
   (ISO code, only when published — never a guess), `source_url` (https: the official notice or its portal page), `detail_url` (https,
   the notice itself, when it has its own address), `via` (where you found it). Gulf / intl also: `market` (gulf|africa|asia|europe),
   `country_ar`, `country_en`, `source_name` (e.g. «World Bank – Procurement Notices»).
 - `new-awards.json`: `market` (local|gulf|africa|asia|europe), `kind` (gov|semi-gov|private: who awarded), `ref` (the tender /
   contract number when published, else ""), `title_ar`, `title_en`, `winner_ar`, `winner_en`, `awarding_entity_ar`,
-  `awarding_entity_en`, `sector_ar`, `sector_en`, `region_code` (local: DOH RAY WAK KHO SHA USL DAA SHH) or `country_ar` + `country_en` (Gulf / intl), `city`,
+  `awarding_entity_en`, `sector_ar`, `sector_en`, `region_code` (local: DOH RAY WAK KHO SHA USL DAA SHH) — `""` for a nation-wide award (no municipality / governorate named; the pages show the
+  country) — or `country_ar` + `country_en` (Gulf / intl), `city`,
   `city_en`, `date` (the day the award was published), `value_million` + `currency` (when published), `source_url` (https).
 - Procurement and project news abroad: `new-news.json` as above, plus `market` and `country_ar` / `country_en`.
 
 **What the script refuses** (and prints with its reason): a missing required field; a source that is not https; a publish date in
-the future; a tender / RFQ whose closing date is today or earlier (the pages count it as closed) or before its publish date; a
+the future, or a missing one (except the dashboards of `UNDATED_HOSTS` above); a tender / RFQ whose closing date is today or earlier (the pages count it as closed) or before its publish date; a
 duplicate (same reference number + entity, same title + entity, same notice / source page — also against everything already in the
 data); an e-mail address, a phone number, or a person's name / contact line («المهندس …», «للتواصل», «Mr …», «contact person») in any
 text; a Gulf item from a non-GCC country or an international item from a GCC country; an unknown market, kind or category; a
@@ -164,10 +172,13 @@ on two pages.
 
 ## Market prices (every day): `REAL.market` → home ticker and `/bourse/`
 Owner decision 2026-11-28: the prices on the site are REAL closes, refreshed every day; the browser never moves a price and never
-shows a typed fallback (no `REAL.market` closes → the ticker is hidden; `/bourse/` lists the names without a price). Exchanges:
-**Qatar Stock Exchange (QSE)** — the QE General Index (GNRI) and the industrial stocks of `REAL.market` (IQCD, MPHC, QAMC, QNCD, QIMD,
-BLDN, WDAM, QEWS: `bourse.part.py`). `REAL.market` is empty on 2026-11-28: add the rows (symbol, exchange "QSE", source_url) once, from
-the exchange's own pages, before the first daily run.
+shows a typed fallback (no `REAL.market` closes → the ticker is hidden; `/bourse/` lists the names without a price). Exchange:
+**Qatar Stock Exchange (QSE, qe.com.qa)** — the QE Index (GNRI) and the industrial stocks IQCD, MPHC, QAMC, QNCD, QIMD, BLDN, WDAM (`REAL.market` in `data/real.js`; the English pages show each row's `name_en`).
+The rows were added on 2026-11-28 with `new-market.json` (step 6), closes of 2026-11-26 (the last session). qe.com.qa did not
+open from the build machine on 2026-11-28 (connection refused), so each row's page is its TradingView QSE symbol page with its quote
+feed, checked against Yahoo Finance (`<symbol>.QA`, the row's `cross_check_url`; the index has none). QEWS (in `bourse.part.py`) was
+left out: its quote page names it «Nebras Energy» and its Arabic name could not be checked on the exchange's own page; add it with
+step 6 once qe.com.qa opens.
 1. List the rows: `symbol`, `exchange`, `as_of_date`, `source_url`, `cross_check_url` of every `REAL.market` row in `data/real.js`.
 2. Open each row's source page TODAY: the TradingView symbol page `https://www.tradingview.com/symbols/QSE-<symbol>/`, or
    the exchange's official page (qe.com.qa) when it opens. Careful: the page's server-rendered `daily_bar` can be a day old
@@ -183,11 +194,19 @@ the exchange's own pages, before the first daily run.
    cross-check, or shows a date older than the stored one → leave that symbol out (it stays as it is, with its own date): never
    estimate, never copy another day. On Fridays, Saturdays and holidays there is no new close: the date simply stays the last
    trading day (re-running is harmless).
-5. `python3 -I tools/daily_media/merge.py . <scratch dir>` (with or without `new-*.json`). It updates only `close`, `change_pct`,
-   `as_of_date`, `source_url` (and `cross_check_url`) of rows that exist, never adds or removes a row, keeps the names, and refuses
-   an unknown symbol, a close that is not a positive number, a change outside −30…30 %, a date in the future or older than the
-   stored one, a non-https source. It prints and writes `<scratch dir>/market-report.txt` (OK / DROP / SAME per symbol).
-6. Commit `data/real.js` with the rest of the daily update («Daily update: … N market closes (as of YYYY-MM-DD)»); the checks of
+5. `python3 -I tools/daily_media/merge.py . <scratch dir>` (with or without `new-*.json`). `market.json` updates only `close`,
+   `change_pct`, `as_of_date`, `source_url` (and `cross_check_url`) of rows that exist, keeps the names, and refuses an unknown symbol,
+   a close that is not a positive number, a change outside −30…30 %, a date in the future or older than the stored one, a non-https
+   source. It prints and writes `<scratch dir>/market-report.txt` (OK / NEW / DROP / SAME per symbol).
+6. A NEW row (a stock or an index of QSE that `REAL.market` does not have yet, e.g. a newly listed industrial company): add it with
+   `new-market.json` in the same scratch directory, `[{"symbol", "type" ("stock"|"index"), "name_ar", "name_en" (the company's name as
+   the exchange lists it), "sector_ar", "sector_en" (one of the sectors of `bourse.part.py`, e.g. «مواد البناء» / Building materials;
+   "" for an index), "exchange": "QSE", "currency" (a stock: "QAR", the quote currency of its page; an index: null), "close",
+   "change_pct", "as_of_date", "source_url", "cross_check_url"}]`, every number read on the symbol's own page TODAY exactly as in
+   step 2. The script refuses a symbol that exists (its close goes into `market.json`), another exchange, a missing Arabic or English
+   name, another currency, a close older than 14 days and everything step 5 refuses. Never add a row whose page does not open, and
+   never remove one (a delisted company: tell the owner).
+7. Commit `data/real.js` with the rest of the daily update («Daily update: … N market closes (as of YYYY-MM-DD)»); the checks of
    step 6 above apply. After the deploy, look at the home ticker and `/bourse/` (and `?lang=en`): the date shown is the new one.
 
 ## The factory directory (data/factories.js MIGFAC) — sources that worked (2026-11-28, 325 researched rows)
