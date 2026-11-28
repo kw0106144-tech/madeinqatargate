@@ -28,6 +28,10 @@ LEGAL_CSS = COMMON_CSS + '''
 .lg-laws a:hover { border-color: var(--green); } .lg-laws small { color: var(--muted); }
 .lg-help { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: linear-gradient(90deg, #5E0F27, #8A1538); color: #fff; border-radius: 16px; padding: 18px 20px; }
 .lg-help b { font-size: 1.05rem; } .lg-help .btn { background: #fff; color: #5E0F27; }
+.lg-ph { list-style: none; padding: 0 !important; display: grid; gap: 8px; }
+.lg-ph li { display: flex; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; line-height: 1.7; font-size: .9rem; }
+.lg-ph img { width: 96px; height: 54px; object-fit: cover; border-radius: 8px; flex: none; }
+.lg-ph div { min-width: 0; overflow-wrap: anywhere; } .lg-ph small { color: var(--muted); } .lg-ph bdi[dir] { white-space: nowrap; }
 mark.lgm { background: #FFE58F; padding: 0 2px; border-radius: 3px; }
 @media (max-width: 900px) { .lg-wrap { grid-template-columns: 1fr; } .lg-side { position: static; flex-direction: row; overflow-x: auto; padding: 8px; } .lg-side input { display: none; } .lg-side a { white-space: nowrap; flex: none; } .lg-doc { padding: 18px 16px; } }
 @media print { .site-hdr, .util, .site-ftr, .lg-side, .lg-cards, .lg-help, .phero, .lg-meta button, .wa-float, .sanad, .sanad-btn, .sanad-tip { display: none !important; } .lg-doc { border: 0; padding: 0; } .lg-doc article { display: block !important; page-break-after: always; } }
@@ -45,6 +49,7 @@ LG = [
  ('cookies', '🍪', 'سياسة ملفات الارتباط', 'أنواع ملفات الارتباط وأغراضها وطريقة التحكم بها.'),
  ('complaints', '⚖️', 'الشكاوى وتسوية النزاعات', 'آلية الشكوى، والمدد، والقانون الواجب التطبيق والاختصاص القضائي.'),
  ('laws', '📚', 'القوانين والتشريعات المرجعية', 'التشريعات القطرية التي تستند إليها سياسات المنصة.'),
+ ('photos', '🖼️', 'مصادر الصور', 'مصوّرو الصور الحقيقية في المنصة وتراخيصها وروابطها الأصلية.'),
 ]
 
 LG_BODY = {
@@ -113,6 +118,30 @@ LG_BODY = {
 <a href="https://www.almeezan.qa/" rel="noopener" target="_blank"><b>قانون تنظيم المناقصات والمزايدات</b><small>القانون رقم (24) لسنة 2015 – المرجع لمشتريات الجهات الحكومية</small></a>
 </div>''',
 }
+
+# «مصادر الصور / Photo credits»: the real photographs of the site (docs/PHOTO-CREDITS.md) with the author, the licence and the
+# original's link that their licences require; (file, where it is used, subject, author, licence, licence URL, Commons page)
+PHOTOS = [
+ ('img/og-cover.jpg', 'صورة المشاركة على الشبكات الاجتماعية', 'أبراج الخليج الغربي في الدوحة', 'P. Hughes', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0', 'https://commons.wikimedia.org/wiki/File:Doha_-_West_Bay_Skyline_04.jpg'),
+ ('img/hero-poster.jpg', 'الصورة الرئيسية للصفحة الأولى', 'الدوحة من البحر', 'P. Hughes', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0', 'https://commons.wikimedia.org/wiki/File:Doha_-_West_Bay_Skyline_02.jpg'),
+ ('img/hero.jpg', 'صورة الخلفية العامة للصفحات', 'ميناء الغاز الطبيعي المسال في راس لفان', 'Matthew Smith @ Flickr', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0', 'https://commons.wikimedia.org/wiki/File:Ras_Laffan_LNG_terminal_in_2012.jpg'),
+ ('img/about-poster.jpg', 'صورة صفحة عن المنصة', 'منشآت النفط في دخان', 'Christine und Hagen Graf @ Flickr.com', 'CC BY 2.0', 'https://creativecommons.org/licenses/by/2.0', 'https://commons.wikimedia.org/wiki/File:Far_view_of_Dukhan_oil_facilities.jpg'),
+ ('img/office-backdrop.jpg', 'خلفية المكالمة المرئية مع المساعدين', 'مساحة عمل مشتركة حديثة', 'Nguyendinhtruong2020', 'CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0', 'https://commons.wikimedia.org/wiki/File:Winplace-coworking-space.jpg'),
+ ('img/rg-DOH.jpg', 'صورة بلدية الدوحة', 'سوق واقف في الدوحة', 'Diego Delso', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0', 'https://commons.wikimedia.org/wiki/File:Souq_Waqif%2C_Doha%2C_Catar%2C_2013-08-05%2C_DD_75.JPG'),
+ ('img/rg-RAY.jpg', 'صورة بلدية الريان', 'المدينة التعليمية من جامعها', 'Alex Sergeev (www.asergeev.com)', 'CC BY-SA 3.0', 'https://creativecommons.org/licenses/by-sa/3.0/', 'https://commons.wikimedia.org/wiki/File:View_from_Education_City_Mosque_Qatar.jpg'),
+ ('img/rg-WAK.jpg', 'صورة بلدية الوكرة', 'سوق الوكرة', 'Bojan Mustur', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/deed.en', 'https://commons.wikimedia.org/wiki/File:Al_Wakrah_Souq_path_and_buildings.jpg'),
+ ('img/rg-KHO.jpg', 'صورة بلدية الخور والذخيرة', 'غابة القرم في الذخيرة', 'P. Hughes', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0', 'https://commons.wikimedia.org/wiki/File:Qatar_-_Al_Thakira_Mangrove.jpg'),
+ ('img/rg-SHA.jpg', 'صورة بلدية الشمال', 'قلعة الزبارة', 'P. Hughes', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0', 'https://commons.wikimedia.org/wiki/File:Qatar_-_Al_Zubarah_Fort_01.jpg'),
+ ('img/rg-USL.jpg', 'صورة بلدية أم صلال', 'أبراج برزان في أم صلال محمد', 'Zairon', 'CC0', 'https://creativecommons.org/publicdomain/zero/1.0/deed.en', 'https://commons.wikimedia.org/wiki/File:Umm_Salal_Barzan_Towers_Western_Tower_7.jpg'),
+ ('img/rg-DAA.jpg', 'صورة بلدية الضعاين', 'مدينة لوسيل', 'Alwaleed Khaled', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0', 'https://commons.wikimedia.org/wiki/File:Lusail_City.jpg'),
+ ('img/rg-SHH.jpg', 'صورة بلدية الشحانية', 'مضمار سباق الهجن في الشحانية', 'Lawrence Wang @ Flickr', 'CC BY-SA 2.0', 'https://creativecommons.org/licenses/by-sa/2.0', 'https://commons.wikimedia.org/wiki/File:Camels_racing_down_the_Al_Shahaniya_Camel_Racetrack_in_Qatar.jpg'),
+]
+
+def _ph_li(p):
+    lic = ('<a href="' + p[5] + '" target="_blank" rel="noopener license">' + p[4] + '</a>') if p[5] else p[4]
+    return ('<li><img src="' + p[0] + '" alt="" loading="lazy" width="96" height="54"><div><b>' + p[2] + '</b> <small>(' + p[1] + ')</small><br><span>تصوير:</span> '
+            '<bdi>' + p[3] + '</bdi> · <bdi dir="ltr">' + lic + '</bdi> · <a href="' + p[6] + '" target="_blank" rel="noopener">ويكيميديا كومنز ↗</a></div></li>')
+LG_BODY['photos'] = '<p>' + 'الصور الحقيقية في المنصة من ويكيميديا كومنز، وكل صورة منها منشورة بترخيص يسمح بإعادة استخدامها تجارياً. ونذكر هنا لكل صورة مصوّرها وترخيصها ورابط الصورة الأصلية كما تشترط تراخيصها.' + '</p><ul class="lg-ph">' + ''.join(_ph_li(p) for p in PHOTOS) + '</ul><p>' + 'عُدّلت الصور بالقص وتغيير المقاس فقط، والصور المنشورة بترخيص CC BY-SA متاحة بعد التعديل بالترخيص نفسه. أما الشعار وصور المساعدين فمن صاحب المنصة.' + '</p>'
 
 def _lg_page():
     cards = ''.join('<a href="#%s" data-lg="%s"><span class="i">%s</span><b>%s</b><small>%s</small></a>' % (k, k, i, t, d) for k, i, t, d in LG)
