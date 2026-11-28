@@ -58,7 +58,7 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
           MARYAM_CONNECT_CODE: ${{ secrets.MARYAM_CONNECT_CODE }}
-          ANAM_CONNECT: ${{ vars.ANAM_CONNECT }}
+          ANAM_CONNECT: ${{ vars.ANAM_CONNECT || '1' }}  # on since the personas exist (owner 2026-11-28: «اعمل انت»); a repository variable ANAM_CONNECT=0 turns it off
           NGENIUS_ENV: ${{ vars.NGENIUS_ENV || 'live' }}  # owner 2026-11-26: the keys are live; a repository variable NGENIUS_ENV=sandbox switches back
         run: bash deploy/ci-deploy.sh
       - name: Smoke test
