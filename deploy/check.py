@@ -126,6 +126,58 @@ def check_contacts(out, errors):
                 errors.append("contacts: %s official_email %r is not on the company's own website domain (%s)" % (nm, e, site or 'none'))
     print('check: official contacts: %d values, all landline / generic company mailbox' % n if not [x for x in errors if x.startswith('contacts:')] else 'check: official contacts: REFUSED')
 check_contacts(out, errors)
+# ---- privacy (owner 2026-11-28): no phone number or e-mail address of any person in a public file. The imported data of the old site
+# (members, products, tenders, RFQs, news: tools/gen_old_qa.py), the dictionary and every company page are read as published; the only
+# addresses allowed are the platform's own (docs/IDENTITY-APPROVED.md) and the official company contacts of data/factories.js MIGFAC that
+# check_contacts accepted. The export's placeholders («[phone removed]» …) must not reach a page either.
+_EMAIL = re.compile(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}')
+_PHONE = re.compile(r'(?<![\w/.\-+])(?:\+?974[\s-]?)?[3-7]\d{3}[\s-]?\d{4}(?![\w/])|\+974[\s-]?\d[\d\s-]{6,}')
+def _texts(rel, t):
+    """every string value of a data file (window.X=… lines are JSON), except reference numbers: column 0 of the tender / RFQ rows,
+    and the ref / id / url / *_url fields"""
+    out = []
+    def walk(v, key=None, col=None):
+        if isinstance(v, str):
+            if col == 0 or key in ('ref', 'id', 'oid', 'url', 'detail_url') or (key or '').endswith('_url'): return
+            out.append(v)
+        elif isinstance(v, dict):
+            for k, x in v.items(): walk(x, k)
+        elif isinstance(v, list):
+            rows = all(isinstance(x, list) for x in v if x is not None) and rel.endswith(('oldtend.js', 'oldrfq.js'))
+            for i, x in enumerate(v): walk(x, key, None) if not rows else [walk(y, key, j) for j, y in enumerate(x or [])]
+    for m in re.finditer(r'^(?:window\.[A-Za-z0-9_]+|MIG\.[A-Za-z0-9_]+ ?)= ?(.*?);?\s*$', t, re.M):
+        try: walk(_json.JSONDecoder().raw_decode(m.group(1))[0])
+        except ValueError: out.append(m.group(1))
+    if rel.endswith('.json'):
+        try: walk(_json.loads(t))
+        except ValueError: out.append(t)
+    if not out and not rel.endswith('.json'): out.append(t)
+    return out
+def check_privacy(out, errors):
+    allow_mail, allow_tel = {'info@madeinqatar.qa'}, {'44023000'}
+    p = os.path.join(out, 'data', 'factories.js')
+    if os.path.exists(p):
+        s = open(p, encoding='utf-8').read()
+        for f in _json.loads(s[s.index('window.MIGFAC=') + len('window.MIGFAC='):s.rindex(';')]):
+            if f and f.get('official_email'): allow_mail.add(f['official_email'].lower())
+            if f and f.get('official_tel'): allow_tel.add(re.sub(r'\D', '', f['official_tel'])[-8:])
+    files = [os.path.join('data', f) for f in ('oldfac.js', 'oldprod.js', 'oldtend.js', 'oldrfq.js', 'oldsup.js', 'real.js', 'i18n-en.js', 'legacy-urls.json')]
+    files += [f for f in sorted(os.listdir(out)) if f.startswith('company') and f.endswith('.html')] + ['news.html', 'tenders.html', 'rfqs.html', 'market.html', 'suppliers.html', 'factories.html', 'events.html']
+    n = 0
+    for rel in files:
+        fp = os.path.join(out, rel)
+        if not os.path.exists(fp): continue
+        t = open(fp, encoding='utf-8', errors='replace').read(); n += 1
+        if rel.endswith('.js') or rel.endswith('.json'):
+            t = '\n'.join(_texts(rel, t))   # the texts of the data, without the reference numbers (a tender / RFQ number is not a phone)
+        if '[phone removed]' in t or '[email removed]' in t or '[name removed]' in t:
+            errors.append('privacy: %s holds a placeholder of a removed contact' % rel)
+        for m in _EMAIL.findall(t):
+            if m.lower() not in allow_mail and not re.search(r'\.(png|jpe?g|webp|svg|gif)$', m, re.I): errors.append('privacy: %s: e-mail address %s' % (rel, m))
+        for m in _PHONE.findall(t):
+            if re.sub(r'\D', '', m)[-8:] not in allow_tel: errors.append('privacy: %s: phone-like number %s' % (rel, m.strip()))
+    print('check: privacy: %d public files read, no personal phone or e-mail' % n if not [x for x in errors if x.startswith('privacy:')] else 'check: privacy: REFUSED')
+check_privacy(out, errors)
 # ---- search engines (owner 2026-11-28: «تظهر في جوجل ونسق البيانات زي ما جوجل طالب»): every JSON-LD block parses and has a
 # schema.org context, no rating / review is claimed, the sitemap lists each indexable page once at its clean address (never a
 # redirecting .html address, a noindex page or a missing one), robots.txt names the sitemap, llms.txt exists.

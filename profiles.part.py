@@ -44,12 +44,25 @@ def build_profiles(OUT):
     MIGFAC = [f for f in _pjs('factories.js', 'MIGFAC') if f and f.get('slug')]
     OLD = _pjs('oldfac.js', 'MIGOLDFAC'); OLD_TO = _pjs('oldfac.js', 'MIGOLDFAC_TO') or {}
     OLDP = _pjs('oldprod.js', 'MIGOLDP'); P2F = _pjs('oldprod.js', 'MIGP2F')
+    PCAT = {'food': ('الصناعات الغذائية', 'Food industries'), 'build': ('مواد البناء', 'Building materials'), 'plastic': ('البلاستيك والتغليف', 'Plastics & packaging'),
+            'elec': ('الكهرباء والتكييف', 'Electrical & air conditioning'), 'glass': ('الزجاج', 'Glass'), 'metal': ('المعادن والألمنيوم', 'Metals & aluminium'),
+            'petro': ('البتروكيماويات', 'Petrochemicals'), 'med': ('الطبي والأدوية', 'Medical & pharmaceuticals'), 'furn': ('الأثاث', 'Furniture'),
+            'cosm': ('التجميل والعناية الشخصية', 'Cosmetics & personal care'), 'other': ('منتجات صناعية متنوعة', 'Other industrial products')}
+    def member_prods(o):
+        """the products a member listed (data/oldprod.js, linked by MIGP2F = its old URL): (ar, en, (sheet, cell) or None, market link, category ar/en)"""
+        out = []
+        for i, p in enumerate(OLDP):
+            if not p or i >= len(P2F) or not P2F[i] or P2F[i] != o[7]: continue
+            ex = p[6] if len(p) > 6 and isinstance(p[6], dict) else {}
+            c = PCAT.get(p[2], PCAT['other'])
+            out.append((p[0], ex.get('en') or _ptr(p[0]), (p[3], p[4]) if isinstance(p[3], int) and p[3] >= 0 else None, 'market.html#p%d' % (1000 + i), c))
+        return out
     def em_of(txt):
         for c, (a, e) in _PEM.items():
             if a in (txt or ''): return c
         return ''
     # ---- the pages: MIGFAC first (the directory's order), then the members the directory lists
-    rows, taken, names, xname, alias = [], {}, set(), {}, {}
+    rows, taken, names, xname, alias, xmem = [], {}, set(), {}, {}, {}
     for f in MIGFAC:
         s = re.sub(r'[^a-z0-9-]+', '-', f['slug'].lower()).strip('-')
         if not s or s in taken: continue
@@ -59,9 +72,9 @@ def build_profiles(OUT):
         if not o or not o[0] or str(oi) in OLD_TO or re.search(r'obeikan|العبيكان', o[0], re.I): continue
         if not (o[2] in ('دولة قطر', 'دولة قطر') or em_of(o[2]) or (len(o) > 10 and o[10] in _PEM)): continue
         if _pnn(o[0]) in names:
-            if _pnn(o[0]) in xname: alias[str(oi)] = xname[_pnn(o[0])]  # the same company as a public-source row: its page
+            if _pnn(o[0]) in xname: alias[str(oi)] = xname[_pnn(o[0])]; xmem.setdefault(xname[_pnn(o[0])], []).append(o)  # the same company as a public-source row: its page (and its listed products)
             continue
-        m = re.search(r'/factories/([^/?#]+)/?$', o[7] or '')
+        m = re.search(r'/(?:factories|supporting-facilitie)/([^/?#]+)/?$', o[7] or '')   # its old address (a factory or a supporting facility)
         s = re.sub(r'[^a-z0-9-]+', '-', (m.group(1) if m else '').lower()).strip('-') or 'member-%d' % oi
         if s in taken: s += '-member'
         if s in taken: continue
@@ -90,22 +103,22 @@ def build_profiles(OUT):
     for kind, k, s, r in rows:
         key = 'company-' + s
         if kind == 'x':
+            ox = {}
             f = r; name_ar, name_en = f['name_ar'], f.get('name_en') or ''
             code = f.get('region_code') or em_of(f.get('city'))
             desc_ar = f.get('description_ar') or ''; desc_en = f.get('description_en') or _ptr(desc_ar) or ''
-            prods = [(p, _ptr(p), None, None) for p in (f.get('main_products_ar') or [])]
+            prods = [x for o in xmem.get('company-' + s, []) for x in member_prods(o)] or [(p, _ptr(p), None, None) for p in (f.get('main_products_ar') or [])]
             city_ar = f.get('city') or ''; city_en = _ptr(city_ar) or ''
             sec_ar = f.get('sector_ar') or ''; sec_en = _ptr(sec_ar) or ''
             logo = ''
             label_ar, label_en = 'بيانات من مصادر عامة – غير مسجّل في المنصة', 'Public-source data – not registered on the platform'
             hashu = 'company.html#x-' + f['slug']
         else:
-            o = r; name_ar = o[0]; name_en = _ptr(name_ar) or ''
+            o = r; ox = o[11] if len(o) > 11 and isinstance(o[11], dict) else {}; name_ar = o[0]; name_en = ox.get('en') or _ptr(name_ar) or ''
             code = (o[10] if len(o) > 10 and o[10] in _PEM else '') or em_of(o[2])
-            desc_ar = o[8] or ''; desc_en = _ptr(desc_ar) or ''
-            own = [(i, p) for i, p in enumerate(OLDP) if p and i < len(P2F) and P2F[i] and P2F[i] == o[7]]
-            own = [(i, p) for i, p in own if isinstance(p[3], int) and p[3] >= 0]
-            if own: prods = [(p[0], _ptr(p[0]), (p[3], p[4]), 'market.html#p%d' % (1000 + i)) for i, p in own]
+            desc_ar = o[8] or ''; desc_en = ox.get('d_en') or _ptr(desc_ar) or ''
+            own = member_prods(o)
+            if own: prods = own
             else: prods = [(p, _ptr(p), None, None) for p in (o[9] or [])]
             city_ar = o[2] if code else 'قطر (البلدية غير محددة)'; city_en = (_ptr(city_ar) or '') if code else 'Qatar (municipality not stated)'
             sec_ar = o[1] or ''; sec_en = _ptr(sec_ar) or ''
@@ -126,17 +139,22 @@ def build_profiles(OUT):
             em = em_en if EN else em_ar
             sec = (sec_en or sec_ar) if EN else sec_ar
             pl = []
-            for pa, pe, img, href in prods:
+            for pr in prods:
+                pa, pe, img, href = pr[:4]
                 t = (pe or '') if EN else pa
                 if not t or (EN and _AR.search(t)): continue
-                pl.append((t, img, href, pa))
+                cat = (pr[4][1] if EN else pr[4][0]) if len(pr) > 4 and pr[4] else ''
+                pl.append((t, img, href, pa, cat))
+            # each listed product: its photo (img/old sprite), name and market category, linked to its market card
+            cs = lambda c: ('<small class="muted" style="padding:0 10px 10px;margin-top:-6px;font-size:.74rem">%s</small>' % _pe(c)) if c else ''
             if prods and any(x[1] for x in pl):
-                ph = '<div class="pgrid">' + ''.join('<a class="pi" href="%s" data-q="%s"><span class="im sp" style="background-image:url(img/old/pr%d.jpg);background-position:%s"></span><b>%s</b></a>' % (_pe(h or 'market.html'), _pe(pa), im[0], _ppos(im[1]), _pe(t)) if im else '<a class="pi" href="%s" data-q="%s"><span class="im" style="background-image:url(img/%s.jpg)"></span><b>%s</b></a>' % (_pe(h or 'market.html'), _pe(pa), _pcover(sec_ar), _pe(t)) for t, im, h, pa in pl) + '</div>'
+                ph = '<div class="pgrid">' + ''.join('<a class="pi" href="%s" data-q="%s"><span class="im sp" role="img" aria-label="%s" style="background-image:url(img/old/pr%d.jpg);background-position:%s"></span><b>%s</b>%s</a>' % (_pe(h or 'market.html'), _pe(pa), _pe(t), im[0], _ppos(im[1]), _pe(t), cs(c)) if im else '<a class="pi" href="%s" data-q="%s"><span class="im" style="background-image:url(img/%s.jpg)"></span><b>%s</b>%s</a>' % (_pe(h or 'market.html'), _pe(pa), _pcover(sec_ar), _pe(t), cs(c)) for t, im, h, pa, c in pl) + '</div>'
             else:
-                ph = '<div class="pchips">' + (''.join('<a class="chip chip-gray" href="%s" data-q="%s">%s</a>' % (_pe(h or 'market.html'), _pe(pa), _pe(t)) for t, im, h, pa in pl) or '<span class="muted">—</span>') + '</div>'
+                ph = '<div class="pchips">' + (''.join('<a class="chip chip-gray" href="%s" data-q="%s">%s</a>' % (_pe(h or 'market.html'), _pe(pa), _pe(t)) for t, im, h, pa, c in pl) or '<span class="muted">—</span>') + '</div>'
             facts = ''
             if kind == 'x' and r.get('founded'): facts += '<dt>%s</dt><dd>%s</dd>' % (T('سنة التأسيس', 'Founded'), _pe(r['founded']))
             facts += '<dt>%s</dt><dd>%s</dd>' % (T('القطاع', 'Sector'), _pe(sec))
+            if kind == 'm' and r[3]: facts += '<dt>%s</dt><dd>%s</dd>' % (T('النوع', 'Type'), _pe({'مصنع': T('مصنع', 'Factory'), 'شركة ومورد': T('شركة ومورد', 'Company & supplier')}.get(r[3], r[3])))
             facts += '<dt>%s</dt><dd>%s%s</dd>' % (T('الموقع', 'Location'), _pe(city), (' · ' + _pe(em)) if em and em not in city else '')
             if kind == 'x':
                 addr = r.get('address_en' if EN else 'address_ar') or ''
@@ -161,6 +179,12 @@ def build_profiles(OUT):
                     ''.join('<li><a href="%s" target="_blank" rel="nofollow noopener" dir="ltr" style="word-break:break-all">%s</a></li>' % (_pe(u), _pe(re.sub(r'^https?://(www\.)?', '', u).rstrip('/'))) for u in srcs)) if srcs else ''
             else:
                 src_html = ''
+                # a member imported from the old site (tools/gen_old_qa.py): its official contact is its company website only, when it has one
+                web = ox.get('web') or ''
+                side += '<div class="card2"><h2>%s</h2>%s</div>' % (T('بيانات التواصل الرسمية', 'Official contact details'),
+                        ('<dl class="cpf"><dt>%s</dt><dd><a href="%s" target="_blank" rel="nofollow noopener" dir="ltr" style="word-break:break-all">%s</a></dd></dl><p class="muted" style="font-size:.78rem;margin-top:8px">%s</p>' % (
+                            T('الموقع', 'Website'), _pe(web), _pe(re.sub(r'^https?://(www\.)?', '', web).rstrip('/')), T('الموقع الإلكتروني الرسمي للشركة. للتواصل والطلبات استخدم المنصة.', "The company's official website. For contact and requests, use the platform."))) if web else
+                        '<p class="muted" style="font-size:.88rem">%s</p>' % T('للتواصل مع المنشأة وإرسال الطلبات استخدم المنصة.', 'To contact the company and send requests, use the platform.'))
             side += ('<div class="card2"><span class="vbadge"%s>%s</span><div class="cpa"><a class="btn btn-green" href="contact.html#rfq-form" data-rfq="%s">📝 %s</a></div></div>'
                      % ('' if kind == 'm' else ' style="background:var(--sunken);color:var(--muted)"', T(label_ar, label_en), _pe(name_ar), T('اطلب عرض سعر عبر المنصة', 'Request a quote through the platform')))
             side += '<div class="card2"><h2>%s</h2><p class="muted" style="font-size:.88rem">%s</p><a class="btn btn-gold" style="width:100%%;justify-content:center;margin-top:8px" href="%s">%s</a></div>' % (
@@ -209,6 +233,7 @@ def build_profiles(OUT):
             if r.get('certifications'): org['hasCredential'] = [{"@type": "EducationalOccupationalCredential", "credentialCategory": "certification", "name": _PCERT[c][1] if c in _PCERT else c} for c in r['certifications']]
         else:
             org['memberOf'] = {"@id": SITE + "#org"}
+            if ox.get('web'): org['url'] = ox['web']  # its own official site; this page is the WebPage about it
         kn = [x[1] for x in prods if x[1] and not _AR.search(x[1])]
         if kn: org['knowsAbout'] = kn[:20]
         org = {a: b for a, b in org.items() if b is not None}

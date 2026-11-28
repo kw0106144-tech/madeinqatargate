@@ -227,7 +227,7 @@ def sbn(cls, label, badge, slides, cta_href, cta_text):
             '<div class="sbn-stage">%s<button class="sbn-nav p" type="button" aria-label="السابق">›</button><button class="sbn-nav n" type="button" aria-label="التالي">‹</button><span class="sbn-bar"><i></i></span></div>'
             '<a class="sbn-cta" href="%s">%s</a></div></section>') % (cls, label, badge, stage, cta_href, cta_text)
 
-# Partner banners: no Qatar partner yet (owner 2026-11-28: nothing of the old site is imported) — the reserved advertising space shows
+# Partner banners: no Qatar partner yet (the old site had no partner banners to import) — the reserved advertising space shows
 STRAT = sbn('strat', 'الشركاء الاستراتيجيين', '🏆 الشركاء الاستراتيجيون', [], 'register.html#strategic', 'مساحتك هنا؟ احجز باقة الشريك الاستراتيجي ←')
 PARTNER = sbn('core', 'الشركاء الأساسيين', '🤝 الشركاء الأساسيون', [], 'register.html#partner', 'انضم إلى الشركاء الأساسيين ←')
 

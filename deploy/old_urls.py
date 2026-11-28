@@ -1,5 +1,8 @@
-"""The OLD madeinqatar.qa site's URLs keep working (owner 2026-11-28: «امسح القديم ده خالص واعمل الجديد» — nothing of its content is
-imported, but every address Google knows gets ONE 301 to the closest section of the new site, so its links do not break).
+"""The OLD madeinqatar.qa site's URLs keep working: every address Google knows gets ONE 301 (owner 2026-11-28). Its members, products,
+tenders, RFQs, news and events were imported (tools/gen_old_qa.py, owner 2026-11-28: «المهم تجمع كل الداتا وتحطها زي ماعملنا»): each of
+those old item addresses goes to ITS new page (deploy/legacy/madeinqatar-old-items.json: a company → its profile company-<slug>, a product
+→ market#p<id>, a tender → tenders#no-<ref>, an RFQ → rfqs#no-<no>, a news post → news#n-<id>, an event → event#<id>); every other
+old address goes to the closest section of the new site.
 The list: deploy/legacy/madeinqatar-old-urls.txt (the public URLs found on the old site: REST item links, taxonomy archives, Yoast
 sitemaps). Each also existed under /ar/ (TranslatePress), which maps to the same target.
   /factories/<slug>/ · /sectors/… · /sector-classification/      → /factories
@@ -79,10 +82,26 @@ def add(p, to):
     M[p] = to
 
 
-# the exact items still named by the data (empty for Qatar today; kept so a future import keeps its old links)
+# every imported old item → its own page (tools/gen_old_qa.py writes the map; "@m<i>" = the profile of MIGOLDFAC[i], whose address
+# profiles.part.py wrote into <out>/fac-paths.js: a member that is the same company as a researched row lands on that row's page)
+FACURL = {}
+_fp = os.path.join(OUT, 'fac-paths.js')
+if os.path.exists(_fp):
+    _m = re.search(r'window\.MIGFACURL=(\{.*\});\n', open(_fp, encoding='utf-8').read())
+    if _m: FACURL = json.loads(_m.group(1)).get('m', {})
+def prof(i):
+    return '/' + FACURL[str(i)] if str(i) in FACURL else '/company#%d' % i
+_items = os.path.join(ROOT, 'deploy', 'legacy', 'madeinqatar-old-items.json')
+n_items = 0
+if os.path.exists(_items):
+    for p, to in json.load(open(_items, encoding='utf-8')).items():
+        to = prof(int(to[2:])) if to.startswith('@m') else to
+        p = norm(p)
+        add(p, to); add('/ar' + p, to); n_items += 1
+# the rows of the data files that still carry an old address of their own
 for i, f in enumerate(load('oldfac.js', 'MIGOLDFAC')):
     m = OWN.match((f[7] if f and len(f) > 7 else '') or '')
-    if m: add(norm(m.group(2)), '/company#%d' % i)
+    if m: add(norm(m.group(2)), prof(i))
 for i, p in enumerate(load('oldprod.js', 'MIGOLDP')):
     m = OWN.match((p[5] if p and len(p) > 5 else '') or '')
     if m: add(norm(m.group(2)), '/market#p%d' % (1000 + i))
@@ -110,4 +129,4 @@ with open(os.path.join(OUT, '_redirects'), 'w', encoding='utf-8') as fh:
              '# /data/legacy-urls.json, applied by functions/_middleware.js.\n' + '\n'.join(lines) + '\n')
 with open(os.path.join(OUT, '_legacy.json'), 'w', encoding='utf-8') as fh:
     json.dump({'map': M, 'prefix': PREFIX + [('/ar' + a, b) for a, b in PREFIX]}, fh, ensure_ascii=False, separators=(',', ':'))
-print('old_urls: %d old addresses in the list → %d 301 paths (with /ar/), %d prefix fallbacks' % (n_list, len(M), len(lines)))
+print('old_urls: %d old addresses in the list, %d imported items with their own page → %d 301 paths (with /ar/), %d prefix fallbacks' % (n_list, n_items, len(M), len(lines)))

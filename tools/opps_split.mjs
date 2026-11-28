@@ -27,7 +27,7 @@ const die = m => { console.error("opps_split: " + m); process.exit(1); };
 /* the locked fields of each kind. Arrays: column numbers; objects: property names. */
 export const LOCK = {
   tend: [4, 7, 8, 11],                                   // data/oldtend.js MIGTEND: entity, booklet fee, bond, official link
-  rfq: [3, 4, 5, 8],                                     // data/oldrfq.js MIGRFQ: details, delivery place, quantity, link
+  rfq: [3, 4, 5, 8, 10],                                 // data/oldrfq.js MIGRFQ: details, delivery place, quantity, link, [the same in English]
   rt: ["entity_ar", "entity_en", "procurement_type", "estimated_value_aed", "estimated_value_sar", "estimated_value", "currency", "source_name", "source_url", "detail_url", "via"],
   ri: ["entity_ar", "entity_en", "procurement_type", "estimated_value", "estimated_value_aed", "currency", "source_name", "source_url", "detail_url", "via"],
   aw: ["winner_ar", "winner_en", "awarding_entity_ar", "awarding_entity_en", "value_aed_million", "value_sar_million", "value_million", "currency", "source_url"],
