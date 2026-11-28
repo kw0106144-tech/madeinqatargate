@@ -10,7 +10,7 @@ ADDR_EN = 'Global Business Centre, Al Hitmi Village, Building 36, 4th Floor, Str
 PHONE_E164, PHONE_SHOW = '+97444023000', '+974 4402 3000'
 HOURS_AR, HOURS_EN = 'من الأحد للخميس، من 8 صباحاً حتى 4 عصراً؛ الجمعة والسبت إجازة.', 'Sunday to Thursday, 8 am to 4 pm; Friday and Saturday closed.'
 # the operator (owner 2026-11-28, as published on the owner's Qatar platform qbusinessgate.qa); its official English name is pending
-OPERATOR_AR, OPERATOR_EN = 'المركز الاتحادي للخدمات والتنظيم', 'Al Markaz Al Ittihadi for Services and Regulation'
+OPERATOR_AR, OPERATOR_EN = 'المركز الاتحادي للخدمات والتنظيم', 'Alethadi Organization and Service Center'
 # a map link built from the address text itself (no coordinates are invented)
 import urllib.parse as _up
 MAP_URL = 'https://www.google.com/maps/search/?api=1&query=' + _up.quote(ADDR_AR)
