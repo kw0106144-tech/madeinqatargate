@@ -5,7 +5,7 @@ OUT = os.environ.get('MIG_OUT') or (B + 'site/')
 if not OUT.endswith('/'): OUT += '/'
 os.makedirs(OUT, exist_ok=True)
 for _d in ('data', 'img', 'media'):
-    if os.path.isdir(B + _d) and not os.path.exists(OUT + _d): os.symlink(B + _d, OUT + _d)  # Qatar has no media/ folder yet: no dangling link
+    if os.path.isdir(B + _d) and not os.path.exists(OUT + _d): os.symlink(B + _d, OUT + _d)  # only the folders that exist: no dangling link
 # Qatar: the old sample-factory logo placeholder is retired; any leftover placeholder in a part file gets this neutral factory icon
 FAC_ICON = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 48%27%3E%3Crect width=%2748%27 height=%2748%27 rx=%2710%27 fill=%27%23E6F2EB%27/%3E%3Cpath d=%27M8 38V22l9 6v-6l9 6v-6l9 6V12h5v26z%27 fill=%27%23005A2B%27/%3E%3C/svg%3E"  # quote-free: it is injected inside JS string literals and HTML attributes
 pass  # Qatar: logo-site.png is the Made in Qatar Gate logo (kept as is)
@@ -248,7 +248,7 @@ PAGE_GATES = {
  'leads': ('leads', 'طلبات المقاولين والاستشاريين', 'Contractor and consultant requests'),
  'lead': ('leads', 'تفاصيل الطلب', 'Request details'),
  'contractor-leads': ('leads', 'طلبات المواد من المقاولين', 'Contractor material requests'),
- 'consultant-leads': ('leads', 'طلبات الاستشاريين', 'Conjassimt requests'),
+ 'consultant-leads': ('leads', 'طلبات الاستشاريين', 'Consultt requests'),
  'radar': ('radar', 'تقرير رادار الفرص القطاعي', 'The sector opportunity radar'),
 }
 # @@ASSISTANT_EN@@ on every page (the live call ported from Made in Egypt Gate): the captions, the holographic workspace, the call itself and

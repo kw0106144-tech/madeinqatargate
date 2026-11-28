@@ -8,7 +8,8 @@
      errors  {error: "عربي / English", code}: 405 method · 503 connect_off · 401 unauthorized · 429 rate_limited (wrong codes) ·
              409 anam_key_missing · 502 anam_refused {step, anam_status} · 502 anam_unreachable {step} · 502 anam_shape {step}
    The header value = websearch.js toolSecret(env) = HMAC-SHA256(ANAM_API_KEY, "maryam-tool-v1"): the tools' endpoints derive the same value
-   and compare it in constant time. Idempotent: each tool is found by its exact name (GET /v1/tools?search=…) and updated in place (PUT,
+   and compare it in constant time. Idempotent: each tool is found by its exact name (GET /v1/tools?search=…) AND a webhook URL on this
+   site (TOOL_ORIGINS: another platform's tool of the same name in the shared Anam organisation is never touched) and updated in place (PUT,
    with the read's updatedAt; 409 → read again once; 404 → create), else created (POST). Two tools of one name: the oldest is updated, the
    count of the others is reported. It never attaches a tool to a persona and never changes a persona.
    The tool URL: this request's origin when it is one of TOOL_ORIGINS, else https://madeinqatargate.pages.dev (a preview address is never
@@ -167,7 +168,12 @@ async function anam(key, method, path, body, step) {
   } finally { clearTimeout(tm); }
 }
 const refused = (r, step) => { console.error("maryam connect: anam refused", step, r.status); return new Fail(502, "anam_refused", { step, anam_status: r.status }); };
-/* every tool named exactly <name> */
+/* THIS site's tool: its webhook URL is on one of TOOL_ORIGINS. The Anam organisation also holds the other «صنع في» platforms' personas
+   and tools, some with the same names (Made in UAE Gate's report_register_problem): a tool on another site's URL is never ours — it is
+   never updated here, and ours is created beside it. */
+export const ourToolUrl = url => { try { const u = new URL(String(url)); return TOOL_ORIGINS.includes(u.origin) && u.pathname.startsWith("/api/"); } catch (e) { return false; } };
+const urlOf = t => (t && t.config && typeof t.config.url === "string" ? t.config.url : null);
+/* every tool named exactly <name> whose URL is this site's (a listing without the config: the tool is read by its id) */
 async function findTools(key, name) {
   const hits = [];
   for (let page = 1; page <= MAX_PAGES; page++) {
@@ -178,7 +184,18 @@ async function findTools(key, name) {
     for (const t of data) if (t && typeof t === "object" && t.name === name && isUuid(t.id)) hits.push(t);
     if (!data.length || !(r.j && r.j.meta && r.j.meta.next)) break;
   }
-  return hits.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id)));
+  const ours = [];
+  for (const t of hits) {
+    let url = urlOf(t);
+    if (url === null) {
+      const g = await anam(key, "GET", "tools/" + encodeURIComponent(t.id), null, "tools_list");
+      if (g.status === 404) continue;
+      if (!g.ok) throw refused(g, "tools_list");
+      url = urlOf(g.j);
+    }
+    if (url !== null && ourToolUrl(url)) ours.push(t);
+  }
+  return ours.sort((a, b) => String(a.createdAt || "").localeCompare(String(b.createdAt || "")) || String(a.id).localeCompare(String(b.id)));
 }
 const hdrOf = tool => Object.keys((tool.config && tool.config.headers) || {})[0] || WS_HEADER;
 async function createTool(key, tool, secret) {

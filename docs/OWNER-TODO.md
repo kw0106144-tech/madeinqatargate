@@ -43,16 +43,27 @@
     عايز برنامج معيّن يتذكر بالاسم، يديه بالنص.
 
 ## ج) المساعدين مريم وجاسم (Anam) — بعد إطلاق الموقع
-12. **إنشاء الشخصيتين في Anam** (ما اتعملش أي حاجة في Anam من المستودع ده):
-    - الصور العامة بعد الإطلاق: `https://madeinqatar.qa/img/maryam.jpg` و`https://madeinqatar.qa/img/jassim.jpg`.
-    - النصوص: `docs/maryam/system-prompt.md` + `knowledge-base.md` + `TESTS.md`، و`docs/jassim/system-prompt.md` + `knowledge-base.md`،
-      وأداة مساعدة التسجيل `docs/assist/REGISTER-HELP-TOOL.md`.
-    - بعد الإنشاء: رقم الشخصية (UUID) يتحط في `config/assistants.mjs` (`anam_persona_id`)، أو كمتغيرات Pages
-      `ANAM_PERSONA_MARYAM` / `ANAM_PERSONA_JASSIM`. لحد كده المكالمة الحية بترد 503 `maryam_off` / `jassim_off` والصفحة بتقول إنها مش
-      متاحة لسه.
-    - أدوات البحث على الإنترنت لمريم: بعد إنشاء الشخصية، يتحط متغير المستودع `ANAM_CONNECT=1` (GitHub → Settings → Variables)، وساعتها
-      كل نشر بيوصّل الأداتين (`deploy/ci-deploy.sh`). قبل كده النشر ما بيلمسش Anam.
-    - مقاطع الفيديو المتحركة لمريم (`media/maryam/…mp4`) بتيجي من الأفاتار بعد إنشائه؛ لحد كده صورة ثابتة.
+12. **الشخصيتين في Anam — اتعملوا 2026-11-28 بموافقة صاحب المنصة على التكلفة** (عناصر قطر جديدة بس؛ ولا حاجة من مصر أو الإمارات أو السعودية اتلمست):
+    - الأفاتار من الصور العامة `img/maryam.jpg` و`img/jassim.jpg`: مريم `2264d990-1bde-4ebf-81dc-e130ad041293`، جاسم `cc55d3a3-421a-45e2-95fc-fee1569f544f`.
+    - الشخصيات: «Maryam — Made in Qatar Gate» `c9ac062e-ee98-4d6b-b6eb-9919c63abaed`، «Jassim — Made in Qatar Gate»
+      `cdc31960-3491-4669-9c57-6ed232933491` (في `config/assistants.mjs`). النصوص من `docs/maryam/system-prompt.md` و`docs/jassim/system-prompt.md`؛
+      نفس إعدادات شيخة وسلطان (النموذج GPT 6 Luna، cara-4.1-express، warm 0.5، كشف الكلام). الصوت: صوتين عربي جاهزين من Anam
+      (مريم «Dina – Trusted Advisor»، جاسم «Tariq – Wise Advisor»)؛ لو صاحب المنصة عايز صوت قطري تاني يتغيّر من Anam Lab ← الشخصية ← Voice.
+    - المعرفة: مجلدين جداد «Maryam Knowledge (Made in Qatar Gate)» `56b0ce30-434b-47de-a806-b134b04f012e` و«Jassim Knowledge (Made in Qatar Gate)»
+      `1f3fb742-86a9-4215-b8e2-57184bae762f` فيهم `knowledge-base.md` لكل واحد، وأداتين `Knowledge_maryam` و`Knowledge_jassim`. لتحديث المعرفة:
+      ارفع الملف الجديد في نفس المجلد واحذف القديم.
+    - أدوات الشاشة (عميل): `maryam_navigate`، `maryam_search`، `maryam_fill_rfq`، `maryam_fill_contact`، `maryam_fill_registration`،
+      `maryam_submit_form`، `jassim_save_profile`، `jassim_draft_email`، `jassim_send_email`؛ وأداة البيانات `maryam_lookup` (`/api/maryam/lookup`).
+    - أدوات البحث على الإنترنت والتبليغ عن مشكلة التسجيل وبيانات جاسم للأعضاء (`maryam_web_search`، `maryam_web_hunt`، `report_register_problem`،
+      `jassim_register_problem`، `jassim_lookup`) بتتعمل بسرّها مع كل نشر لما متغير المستودع `ANAM_CONNECT=1` (`deploy/ci-deploy.sh`)، وبعدها
+      تتضاف لقايمة أدوات الشخصيتين في Anam (مرة واحدة). التوصيل بيعدّل بس الأدوات اللي عنوانها على موقع قطر، وما يلمسش أداة بنفس الاسم لمنصة تانية.
+    - المقاطع: `media/maryam/maryam-cut-idle.mp4` (حركة الأفاتار وهي ساكتة) و`maryam-cut-home.mp4` (ترحيبها، فيديو Anam
+      `avv_ae527fa0-06fb-4f8a-b765-17c641a2c99f`) — مقصوصة من غير خلفية زي شيخة؛ و`media/maryam/maryam-idle.mp4` و`media/jassim/jassim-idle.mp4`
+      (حركة كل واحد في صورته في صفحته وصفحة المستشار). نص ترحيب مريم: «حياكم الله في منصة صنع في قطر! أنا مريم، مسؤولة التسجيل في المنصة.
+      منصتنا منظومة رقمية متكاملة للصناعة والتوريدات والمشتريات والتصدير، تعمل تحت مظلة اتحاد الصناعات لدول مجلس التعاون الخليجي. تبي أدوّر
+      لك على مصنع، ولا منتج، ولا مناقصة؟ اضغط على الزر اللي جنبي ونتكلم، وأنا وياك خطوة خطوة، وبأي لغة تحبها.»
+    - المكالمة الحية محتاجة سر Pages `ANAM_API_KEY` (البند 14).
+    - اختبارات القبول: `docs/maryam/TESTS.md` في مكالمة حقيقية.
 
 ## د) النشر والبنية (Cloudflare / GitHub)
 13. **مستودع GitHub** `kw0106144-tech/madeinqatargate` (لسه مش موجود): يتعمل، والكود يترفع عليه من النسخة المحلية.

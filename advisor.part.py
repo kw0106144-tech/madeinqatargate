@@ -16,6 +16,8 @@ PAGES['advisor'] = ('@@ADVISOR_AR@@ – مستشار تطوير الأعمال �
 .advh p { opacity: .92; margin: 0; line-height: 1.85; max-width: 44em; }
 .advh .pic { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 3 / 2; background: #2A0A14; box-shadow: 0 20px 44px -18px rgba(0,0,0,.6); border: 1px solid rgba(233,196,106,.5); }
 .advh .pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.advh .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+@media (prefers-reduced-motion: reduce) { .advh .pic video { display: none; } }
 .advh .pic b { position: absolute; bottom: 10px; inset-inline-start: 10px; background: rgba(4,18,26,.82); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: .8rem; font-weight: 800; display: inline-flex; gap: 7px; align-items: center; }
 .advh .pic b i { width: 8px; height: 8px; border-radius: 50%; background: #e9c46a; }
 .advw { padding-block: 24px 70px; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
@@ -39,7 +41,7 @@ PAGES['advisor'] = ('@@ADVISOR_AR@@ – مستشار تطوير الأعمال �
 @media (max-width: 520px) { .advgo { width: 100%; } .adva .btn { flex: 1 1 auto; text-align: center; } .advdl { grid-template-columns: minmax(0, 1fr); gap: 2px; } .advdl dd { margin-bottom: 6px; } }
 ''', '''
 <section class="advh" translate="no"><div class="wrap"><div><nav class="crumb" id="advCr"><a href="home.html">الرئيسية</a> › @@ADVISOR_AR@@</nav><h1 id="advH">@@ADVISOR_AR@@، مستشارك لتطوير الأعمال</h1><p id="advP"></p></div>
-<div class="pic"><img src="img/jassim-desk.webp" width="1152" height="768" alt="" decoding="async"><b><i aria-hidden="true"></i><span id="advTag"></span></b></div></div></section>
+<div class="pic"><img src="img/jassim-desk.webp" width="1152" height="768" alt="" decoding="async"><video src="media/jassim/jassim-idle.mp4" poster="img/jassim-desk.webp" muted loop playsinline autoplay preload="auto" aria-hidden="true" tabindex="-1"></video><b><i aria-hidden="true"></i><span id="advTag"></span></b></div></div></section>
 <main class="wrap advw" id="top" translate="no"><section class="advc" id="advBox" aria-live="polite"><div class="advsk"></div><div class="advsk" style="width:60%"></div></section><aside class="advs" id="advSide"></aside></main>
 <script src="data/jassim-tools.js" defer></script>
 ''', r'''

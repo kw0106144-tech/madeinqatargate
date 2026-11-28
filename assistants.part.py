@@ -14,6 +14,8 @@ ASSIST_CSS = '''
 .ash .acts .btn-w { background: rgba(255,255,255,.14); color: #fff; }
 .ash .pic { position: relative; border-radius: 18px; overflow: hidden; aspect-ratio: 3 / 2; background: #2A0A14; box-shadow: 0 20px 44px -18px rgba(0,0,0,.6); border: 1px solid rgba(233,196,106,.5); }
 .ash .pic img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+.ash .pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; }
+@media (prefers-reduced-motion: reduce) { .ash .pic video { display: none; } }
 .asg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .asg .card2 h2, .asfaq h2 { font-size: 1.12rem; font-weight: 800; margin: 0; }
 .asl { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 7px; line-height: 1.85; }
@@ -24,13 +26,18 @@ ASSIST_CSS = '''
 @media (max-width: 860px) { .ash .wrap, .asg { grid-template-columns: 1fr; } }
 '''
 
+# the assistant moving in its picture: its own Anam avatar's idle loop (muted, no sound; the still picture stays for reduced motion)
+_LOOP = {'maryam': 'media/maryam/maryam-idle.mp4', 'jassim': 'media/jassim/jassim-idle.mp4'}
+def _loop(key, pic):
+    return ('<video src="%s" poster="%s" muted loop playsinline autoplay preload="auto" aria-hidden="true" tabindex="-1"></video>' % (_LOOP[key], pic)) if key in _LOOP else ''
+
 def _assist_page(key, title, crumb, h1, lede, pic, acts, cards, note, faq, extra_ld):
     cards_html = ''.join('<section class="card2"><h2>%s</h2><ul class="asl">%s</ul></section>' % (h, ''.join('<li>%s</li>' % x for x in items)) for h, items in cards)
     faq_html = ''.join('<details%s><summary>%s</summary><p>%s</p></details>' % (' open' if i == 0 else '', q, a) for i, (q, a) in enumerate(faq))
     body = ('<section class="ash" id="top"><div class="wrap"><div><nav class="crumb"><a href="home.html">الرئيسية</a> › %s</nav><h1>%s</h1><p>%s</p><div class="acts">%s</div></div>'
-            '<div class="pic"><img src="%s" width="1152" height="768" alt="%s" decoding="async"></div></div></section>'
+            '<div class="pic"><img src="%s" width="1152" height="768" alt="%s" decoding="async">%s</div></div></section>'
             '<main class="wrap pbody2"><div class="asg">%s</div><p class="asnote">%s</p>'
-            '<section class="card2 asfaq"><h2>أسئلة شائعة</h2>%s</section></main>') % (crumb, h1, lede, acts, pic, h1, cards_html, note, faq_html)
+            '<section class="card2 asfaq"><h2>أسئلة شائعة</h2>%s</section></main>') % (crumb, h1, lede, acts, pic, h1, _loop(key, pic), cards_html, note, faq_html)
     PAGES[key] = (title, 'home', COMMON_CSS + ASSIST_CSS, body, ASSIST_JS)
     _strip = lambda t: re.sub(r'<[^>]+>', '', t)
     PAGE_LD[key] = [{"@type": "FAQPage", "@id": SITE + key + "#faq", "inLanguage": "ar-QA", "mainEntity": [{"@type": "Question", "name": _strip(q), "acceptedAnswer": {"@type": "Answer", "text": _strip(a)}} for q, a in faq]}] + extra_ld

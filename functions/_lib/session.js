@@ -1,7 +1,7 @@
 // Mints a short-lived Anam session token for Maryam. The Anam key stays on the server (Pages secret ANAM_API_KEY).
 import { NAMES as N } from "./names.js";
-/* The Anam personas come from config/assistants.mjs (anam_persona_id): EMPTY until the owner creates Maryam and Jassim in Anam once
-   the site is live (their avatars need the public picture URLs, img/maryam.jpg and img/jassim.jpg). Empty → 503 maryam_off / jassim_off. */
+/* The Anam personas come from config/assistants.mjs (anam_persona_id; created 2026-11-28 from the public pictures img/maryam.jpg and
+   img/jassim.jpg, docs/OWNER-TODO.md item 12). Empty → 503 maryam_off / jassim_off. */
 export const PERSONAS = Object.freeze({ maryam: N.assistant.anam_persona_id, jassim: N.advisor.anam_persona_id });
 /* the persona of a call: a Pages variable ANAM_PERSONA_MARYAM / ANAM_PERSONA_JASSIM (not a secret) wins over the config, so the owner
    can switch a persona on without a code change */

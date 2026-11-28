@@ -48,7 +48,7 @@
     maryam: { name: ["@@ASSISTANT_AR@@", "@@ASSISTANT_EN@@"], api: "/maryam/session", fig: "img/maryam-desk.webp", head: "img/maryam.webp", f: 1, desk: 1,
       role: ["مسؤولة التسجيل في المنصة", "the platform's registration officer"], langs: ["تتكلم عربي وإنجليزي", "Speaks Arabic & English"],
       screen: ["شاشة @@ASSISTANT_AR@@", "@@ASSISTANT_EN@@'s screen"], ai: ["@@ASSISTANT_AR@@ · مساعدة بالذكاء الاصطناعي", "@@ASSISTANT_EN@@ · AI assistant"],
-      tip: ["قول لها مثلاً: «ودّيني المناقصات» · «دوّري لي على مصانع ألمنيوم في مسيعيد» · «أبي أرسل طلب عرض سعر» · «سجّلي مصنعي»", "Try: “take me to tenders” · “find aluminium factories in Sharjah” · “I want to send a quote request” · “register my factory”"],
+      tip: ["قول لها مثلاً: «ودّيني المناقصات» · «دوّري لي على مصانع ألمنيوم في مسيعيد» · «أبي أرسل طلب عرض سعر» · «سجّلي مصنعي»", "Try: “take me to tenders” · “find aluminium factories in Mesaieed” · “I want to send a quote request” · “register my factory”"],
       own: ["maryam_fill_registration", "maryam_submit_form"] },
     jassim: { name: ["@@ADVISOR_AR@@", "@@ADVISOR_EN@@"], api: "/jassim/session", fig: "img/jassim-desk.webp", head: "img/jassim.webp", desk: 1, auth: 1,
       role: ["مستشارك لتطوير الأعمال", "your business-development advisor"], langs: ["يتكلم عربي وإنجليزي", "Speaks Arabic & English"],
@@ -1334,7 +1334,7 @@
   function setVal(d, sel, v) {
     var el = d.querySelector(sel); if (!el || v == null || v === "") return false;
     if (el.tagName === "SELECT") {
-      /* a municipality matches its option by code or by either name, so an English page (its options translated) takes «الشارقة» too */
+      /* a municipality matches its option by code or by either name, so an English page (its options translated) takes «الدوحة» too */
       var n = norm(v), gc = govCode(v), opt = [].filter.call(el.options, function (o) { var tx = norm(o.textContent); return o.value && (tx.indexOf(n) > -1 || n.indexOf(norm(o.textContent.split(" · ")[0])) > -1 || norm(o.value) === n || (!!gc && (o.value === gc || tx.indexOf(norm(GOV[gc])) > -1 || tx.indexOf(norm(GOV_EN[gc])) > -1))); })[0];
       if (!opt) return false; el.value = opt.value;
     } else el.value = String(v);

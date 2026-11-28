@@ -49,4 +49,4 @@ national products."
 - الاسمان في مكان واحد: `config/assistants.mjs` (الموقع يكتبهما وقت البناء عبر `deploy/names.py`، والخادم يقرأهما من
   `functions/_lib/names.js`). الصور: `img/maryam.jpg`، `img/jassim.jpg` ونسخها المصغّرة.
 - اللهجة: قطرية خليجية في المكالمة والردود (`docs/maryam/system-prompt.md`، `docs/jassim/system-prompt.md`).
-- لم يُنشأ أي شيء في Anam من هذا المستودع: صاحب المنصة ينشئ الشخصيتين بعد إطلاق الموقع (`docs/OWNER-TODO.md`).
+- الشخصيتان أُنشئتا في Anam في 2026-11-28 بموافقة صاحب المنصة (`docs/OWNER-TODO.md` البند 12).

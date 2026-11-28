@@ -18,7 +18,7 @@ function anam(initial = []) {
   let next = 0;
   const ids = [ID2, ID3, ID4, ID5, ID6];
   return { tools, routes: [
-    { match: u => u.startsWith("https://api.anam.ai/v1/tools?"), reply: u => { const q = new URL(u).searchParams.get("search"); return { data: [...tools.values()].filter(t => t.name.includes(q)).map(t => ({ id: t.id, name: t.name, createdAt: t.createdAt, updatedAt: t.updatedAt })), meta: { next: null } }; } },
+    { match: u => u.startsWith("https://api.anam.ai/v1/tools?"), reply: u => { const q = new URL(u).searchParams.get("search"); return { data: [...tools.values()].filter(t => t.name.includes(q)).map(t => ({ id: t.id, name: t.name, createdAt: t.createdAt, updatedAt: t.updatedAt, config: t.config })), meta: { next: null } }; } },
     { match: (u, i) => u === "https://api.anam.ai/v1/tools" && i.method === "POST", reply: (u, i) => { const b = JSON.parse(i.body); const id = ids[next++]; tools.set(id, { ...b, id, createdAt: "2026-11-26T10:00:0" + next + "Z", updatedAt: "x" }); return { id, name: b.name }; } },
     { match: (u, i) => /\/v1\/tools\/[0-9a-f-]{36}$/.test(u) && i.method === "PUT", reply: (u, i) => { const id = u.split("/").pop(), b = JSON.parse(i.body); if (!tools.has(id)) return jsonRes({}, 404); tools.set(id, { ...tools.get(id), ...b, id, updatedAt: "y" }); return { id }; } },
   ] };
@@ -82,7 +82,8 @@ test("first run creates both tools with the derived header; the answer holds onl
 
 test("the oldest of two same-named tools is updated and the others are counted; an unknown origin writes the pages.dev URL", async () => {
   forgetConnectFails();
-  const A = anam([{ id: ID1, name: "maryam_web_search", createdAt: "2026-01-01T00:00:00Z", updatedAt: "u1", config: {} }, { id: ID3, name: "maryam_web_search", createdAt: "2026-02-01T00:00:00Z", updatedAt: "u3", config: {} }]);
+  const Q = { url: "https://madeinqatargate.pages.dev/api/maryam/web" };
+  const A = anam([{ id: ID1, name: "maryam_web_search", createdAt: "2026-01-01T00:00:00Z", updatedAt: "u1", config: Q }, { id: ID3, name: "maryam_web_search", createdAt: "2026-02-01T00:00:00Z", updatedAt: "u3", config: Q }]);
   const m = mockFetch(A.routes);
   try {
     const j = await (await connect(req(CODE, { origin: "https://abc123.madeinqatargate.pages.dev" }), env())).json();
@@ -92,6 +93,31 @@ test("the oldest of two same-named tools is updated and the others are counted; 
     assert.equal(j2.ok, true);
     assert.equal(A.tools.get(ID1).config.url, "https://www.madeinqatar.qa/api/maryam/web");
   } finally { m.restore(); }
+});
+
+test("a same-named tool of ANOTHER platform (the shared Anam organisation: Made in UAE Gate's report_register_problem) is never touched: ours is created beside it", async () => {
+  forgetConnectFails();
+  const UAE = { url: "https://madeinuaegate.pages.dev/api/assist/register-help", headers: { "X-Sheikha-Tool": "uae-secret" } };
+  const A = anam([{ id: ID1, name: "report_register_problem", createdAt: "2026-01-01T00:00:00Z", updatedAt: "u1", config: UAE }]);
+  const m = mockFetch(A.routes);
+  try {
+    const j = await (await connect(req(), env())).json();
+    const r = j.tools.find(t => t.name === "report_register_problem");
+    assert.equal(r.done, "created"); assert.notEqual(r.id, ID1); assert.equal(r.duplicates, undefined);
+    assert.deepEqual(A.tools.get(ID1).config, UAE); assert.equal(A.tools.get(ID1).updatedAt, "u1");
+    assert.ok(!m.calls.some(c => c.url.endsWith("/tools/" + ID1)));
+    assert.equal(A.tools.get(r.id).config.url, "https://madeinqatargate.pages.dev/api/assist/register-help");
+    const j2 = await (await connect(req(), env())).json();
+    assert.deepEqual(j2.tools.find(t => t.name === "report_register_problem"), { name: "report_register_problem", id: r.id, done: "updated" });
+    assert.deepEqual(A.tools.get(ID1).config, UAE);
+  } finally { m.restore(); }
+});
+
+test("ourToolUrl: only this site's addresses", async () => {
+  const { ourToolUrl } = await import("../api/maryam/web/connect.js");
+  assert.equal(ourToolUrl("https://madeinqatargate.pages.dev/api/maryam/web"), true);
+  assert.equal(ourToolUrl("https://www.madeinqatar.qa/api/assist/register-help"), true);
+  for (const u of ["https://madeinuaegate.pages.dev/api/assist/register-help", "https://madeinsaudigate.pages.dev/api/fatima/web", "https://madeinegyptgate.com/api/janna/register-help", "https://abc.madeinqatargate.pages.dev/api/maryam/web", "", null, "not a url"]) assert.equal(ourToolUrl(u), false, String(u));
 });
 
 test("Anam refusing → 502 anam_refused with its status only; unreachable → 502 anam_unreachable", async () => {

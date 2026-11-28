@@ -17,7 +17,7 @@
     + ".shk{position:fixed;z-index:61;left:0;bottom:0;pointer-events:none;font-family:inherit}"
     + ".shk *{box-sizing:border-box}"
     + ".shk-fig{display:block;pointer-events:auto;cursor:pointer;height:clamp(230px,36vh,400px);width:auto;border:0;padding:0;background:none;margin:0 0 0 6px;transform-origin:50% 100%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.28))}"
-    + ".shk-fig{position:relative;width:calc(clamp(230px,36vh,400px) * .967)}.shk-fig img{height:100%;width:100%;display:block;object-fit:contain}.shk-fig canvas{position:absolute;left:0;top:0;height:100%;width:100%;display:none}.shk-fig.vid canvas{display:block}.shk-fig.vid img{visibility:hidden}"
+    + ".shk-fig{position:relative;width:calc(clamp(230px,36vh,400px) * .967);-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0,#000 7%,#000 93%,transparent 100%)}.shk-fig img{height:100%;width:100%;display:block;object-fit:contain}.shk-fig canvas{position:absolute;left:0;top:0;height:100%;width:100%;display:none}.shk-fig.shk-on canvas{display:block}.shk-fig.shk-on img{visibility:hidden}"
     + ".shk-breathe{animation:shkB 4.6s ease-in-out infinite}"
     + ".shk-snd{position:absolute;bottom:58px;left:calc(6px + 12%);pointer-events:auto;cursor:pointer;border:0;border-radius:999px;padding:7px 13px;background:#0b5d2a;color:#fff;font:700 13.5px/1.2 inherit;font-family:inherit;box-shadow:0 6px 16px rgba(0,0,0,.28);animation:shkP 1.6s ease-in-out infinite}.shk-snd[hidden]{display:none}.shk.r .shk-snd{left:auto;right:calc(6px + 12%)}@keyframes shkP{50%{transform:scale(1.07)}}@media (prefers-reduced-motion:reduce){.shk-snd{animation:none}}"
     + "@keyframes shkB{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.008)}}"
@@ -89,9 +89,9 @@
      → her still picture; the tab hidden or no sign of the visitor for 25 s → she rests (nothing decoded). */
   var cnv = fig.querySelector("canvas"), cx = null, bufC = null, bufX = null, outI = null, vIdle = null, vTalk = null, cur = null, tmr = 0, lastAct = Date.now();
   var SAVE = !!(navigator.connection && navigator.connection.saveData);
-  /* Maryam's own moving / talking clips are not made yet (they come from her Anam avatar once the owner creates it; the clips of another persona are
-     never used here): her still picture only, until media/maryam/maryam-cut-idle.mp4 and -home.mp4 exist and HAS_VID is true */
-  var HAS_VID = false;
+  /* her own clips, made from her own Anam avatar (2026-11-28, owner's approval): media/maryam/maryam-cut-idle.mp4 (the avatar's idle loop) and
+     maryam-cut-home.mp4 (her welcome, Anam avatar video avv_ae527fa0-06fb-4f8a-b765-17c641a2c99f); the clips of another persona are never used here */
+  var HAS_VID = true;
   var CAN = HAS_VID && !RM && !SAVE && !!(cnv && cnv.getContext) && (function () { try { return !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'); } catch (e) { return false; } })();
   if (!CAN && !RM) fig.className += " shk-breathe"; /* the still picture breathes; the video has her own motion */
   function mkV(src, loop) {
@@ -109,7 +109,7 @@
         var d = bufX.getImageData(0, 0, 580, 1200).data, o = outI.data, n = 580 * 600 * 4, i;
         for (i = 0; i < n; i += 4) { o[i] = d[i]; o[i + 1] = d[i + 1]; o[i + 2] = d[i + 2]; o[i + 3] = d[n + i]; }
         cx.putImageData(outI, 0, 0);
-        if (fig.className.indexOf(" vid") < 0) fig.className += " vid";
+        if (fig.className.indexOf(" shk-on") < 0) fig.className += " shk-on"; /* not "vid": the home page has its own .vid card style (a box), and she stands free */
       } catch (e) { CAN = false; stopAll(); return; }
     }
     if (cur === vIdle && Date.now() - lastAct > 25000) { vIdle.pause(); return; } /* resting until the visitor moves again */
@@ -122,7 +122,7 @@
     cur = vIdle; var pr = vIdle.play(); if (pr && pr.catch) pr.catch(function () {});
     loop();
   }
-  function stopAll() { if (vTalk) try { vTalk.pause(); } catch (e) {} if (vIdle) try { vIdle.pause(); } catch (e2) {} cur = null; if (tmr) { clearTimeout(tmr); tmr = 0; } fig.className = fig.className.replace(" vid", ""); }
+  function stopAll() { if (vTalk) try { vTalk.pause(); } catch (e) {} if (vIdle) try { vIdle.pause(); } catch (e2) {} cur = null; if (tmr) { clearTimeout(tmr); tmr = 0; } fig.className = fig.className.replace(" shk-on", ""); }
   /* auto = the page just opened: like on Made in Egypt Gate, she tries to speak at once; a browser that allows sound (a site the
      visitor already uses, or Edge / Chrome's own media rules) plays it, one that refuses keeps her moving silently with «🔊 اسمع @@ASSISTANT_AR@@»
      and her first tap anywhere starts the voice */

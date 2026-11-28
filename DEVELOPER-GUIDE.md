@@ -19,13 +19,13 @@
 | `site.py` + `*.part.py` + `*.part.html` | مولّد الموقع: كل ملف يسجّل صفحة أو أكثر في `PAGES`. `factory-profile.html` يُقرأ لأجل الـ CSS الأساسي فقط |
 | `seo.part.py` | الوصف والكلمات وJSON-LD لكل صفحة، وثوابت الهوية (`IDENTITY_*`، `ADDR_*`، `PHONE_*`، `HOURS_*`، `OPERATOR_*`) |
 | `data/` | ملفات المتصفح: البيانات (`window.*`) والسكربتات. `data/i18n-en.js` قاموس العربي ← الإنجليزي (يُعدّل بـ `tools/i18n_add.py`) |
-| `config/assistants.mjs` | اسما المساعدين «مريم» Maryam و«جاسم» Jassim ورقما شخصيتيهما في Anam (فارغان الآن). المكان الوحيد للأسماء |
+| `config/assistants.mjs` | اسما المساعدين «مريم» Maryam و«جاسم» Jassim ورقما شخصيتيهما في Anam (اتعملوا 2026-11-28: `docs/OWNER-TODO.md` البند 12). المكان الوحيد للأسماء |
 | `config/plans.json` | الباقات الخمس (المصدر الوحيد للصفحات؛ الخادم في `functions/_lib/inquiries.js`) |
 | `functions/` | Cloudflare Pages Functions: `_middleware.js` (البوابة، تحويلات الروابط القديمة، رؤوس الأمان)، `api/*` (التسجيل والفواتير، الدخول، مريم وجاسم، البريد اليومي، الفرص للأعضاء)، `_lib/` المنطق، `_tests/` الاختبارات |
 | `schema/*.sql` | جداول D1 (`mqa-db`، الربط `DB`)، إضافية وقابلة لإعادة التشغيل فقط (`deploy/check_schema.py`) |
 | `deploy/` | `build.sh` (البناء + الفحص)، `check.py`، `bust.py`، `names.py`، `old_urls.py` + `legacy/madeinqatar-old-urls.txt`، `ci-deploy.sh`، `dns-switch.py`، `firewall.py` |
 | `tools/` | `make_qa_images.py` (الشعار النصي والصور البديلة)، `i18n_add.py`، `opps_split.mjs`، `build_index.mjs`، `dir_contacts.py`، `invoice/` (قالب الفاتورة، أعلاه)، و`rebrand_qa*.py` (سكربتات التحويل من الإمارات، شُغّلت مرة واحدة: لا تُشغّل ثانية) |
-| `docs/maryam/`، `docs/jassim/`، `docs/assist/` | نصوص الشخصيتين وأدواتهما لـ Anam (لم تُطبّق في Anam؛ صاحب المنصة يطبّقها بعد الإطلاق) |
+| `docs/maryam/`، `docs/jassim/`، `docs/assist/` | نصوص الشخصيتين وأدواتهما لـ Anam (مطبّقة في Anam 2026-11-28؛ أي تعديل هنا يتنقل للشخصية في Anam Lab) |
 | `.github/workflows/` | `deploy-site` (عند الدفع إلى `main`)، `member-daily`، `jassim-daily`، `owner-report` (رسائل يومية بتوقيت قطر)، `dns-switch` و`firewall` (يدوي) |
 
 ## 2) البلديات والرموز
@@ -60,6 +60,6 @@ cd /dev/shm/q/site && python3 -m http.server 8080   # عرض محلي؛ الإن
 ## 5) النشر
 - لا نشر من جلسة تطوير. الـ workflow `deploy-site` ينشر عند الدفع إلى `main` بشرط وجود `CLOUDFLARE_API_TOKEN` في GitHub secrets:
   يبني ويفحص، يجد قاعدة D1 `mqa-db` أو ينشئها ويطبّق `schema/*.sql`، يضع أسرار Pages، ثم يرفع إلى مشروع `madeinqatargate`.
-- لا يلمس النشر Anam إلا إذا كان متغير المستودع `ANAM_CONNECT=1` (بعد إنشاء الشخصيات).
+- لا يلمس النشر Anam إلا إذا كان متغير المستودع `ANAM_CONNECT=1`: ساعتها يحدّث أدوات قطر بس (العنوان على موقع قطر)، وما يغيّرش الشخصيات.
 - العنوان المؤقت `madeinqatargate.pages.dev` عليه `noindex`. الدومين يُحوّل بـ `dns-switch` يدوياً بكلمة صاحب المنصة.
 - الأسرار: الأسماء فقط في المستودع (`docs/OWNER-TODO.md` البند 14)، القيم عند صاحب المنصة.
