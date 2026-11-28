@@ -6,7 +6,7 @@
 // key (`idem`, a random value the page makes once per form) returns the first answer instead of a second request.
 import { ApiError, needDb, line, lines, rid, token32, ipHash, keyHash, rateOk, nextSeq, pad6, uaeYear, noTable } from "./db.js";
 
-/* yearly prices in QAR (the UAE plans' numbers, owner 2026-11-28, to be confirmed: docs/OWNER-TODO.md), no VAT in Qatar today (register.part.py shows the same numbers) */
+/* yearly prices in QAR (approved by the owner 2026-11-28), no taxes (owner 2026-11-28) (register.part.py shows the same numbers) */
 export const PLANS = Object.freeze({
   profile:   { fee: 4000,   products: 0,        ar: "تسجيل بيانات الشركة فقط", en: "Company profile only" },
   basic:     { fee: 10000,  products: 20,       ar: "الباقة الأساسية", en: "Basic package" },
