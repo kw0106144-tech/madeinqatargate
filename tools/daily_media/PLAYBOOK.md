@@ -98,8 +98,21 @@ notice: open the official notice and take the reference number and the dates fro
 - Private (`kind` private): RFQs / EOIs that developers, contractors and manufacturers publish on their own procurement pages.
 - Procurement news: the Qatar News Agency (QNA, qna.org.qa), the Government Communications Office (gco.gov.qa), the outlets of «news»
   above. Never an item from a search snippet: open the notice itself.
-- 2026-11-28: Monaqasat, QatarEnergy and Ashghal did not open from the build machine, so no Qatar tender is published yet
-  (docs/OWNER-TODO.md). The first run from a machine that reaches them starts the local list.
+- Sources that worked from the build machine on 2026-11-28 (the first load: 20 Ashghal tenders, 2 awards, 9 projects, 1 procurement news):
+  - **Ashghal e-Tendering list** `https://www.ashghal.gov.qa/en/Tenders/pages/erPTenders.aspx` and its Arabic twin
+    `https://www.ashghal.gov.qa/ar/Tenders/pages/erPTenders.aspx`: one table row per notice (reference `PWA/STC|GTC/N/YYYY`, title,
+    publish date, closing date, `ERPTenderDetailes.aspx?TenderID=…` link). The Arabic page gives the official Arabic title. The host
+    drops connections now and then: retry with `curl --http1.1 -m 90` a few times. The detail pages often fail; the list is enough
+    (`source_url` = the list, `detail_url` = the row's link). Works and supply only; skip pure consultancy / supervision / cleaning /
+    insurance / events (the platform serves factories and suppliers).
+  - **Ashghal news** (`/en/MediaHub/News/Pages/…`) for award and tender announcements; **The Peninsula** (thepeninsulaqatar.com) and
+    **Gulf Times** (gulf-times.com) articles for QatarEnergy and Kahramaa awards with the winners' names; QNA (qna.org.qa) opens too.
+  - Ooredoo `https://www.ooredoo.qa/web/en/e-procurement/tenders-auctions/` and Nakilat `https://www.nakilat.com/tenders/` open, but
+    their lists are filled by script / newspaper adverts (nothing to read on 2026-11-28).
+- Did NOT open from the build machine on 2026-11-28 (connection reset or 403): Monaqasat (monaqasat.mof.gov.qa), QatarEnergy
+  (qatarenergy.qa, its Tawteen pages), Kahramaa (km.qa), Qatar Airways, QDB (qdb.qa, its exporters directory), MOCI's manufacturers guide
+  (industrialnationalproduct.moci.gov.qa), Qatar University, Qatar Rail, QAFCO tenders, Mwani, UDC, Qatar Museums, web.archive.org.
+  The MEED pages (guest.meed.com) open but the articles are behind the paywall: use them only to find the official announcement.
 
 **Sources, Gulf** (official portals of the other GCC states; their national oil, power and water companies)
 - Saudi Arabia — Etimad (tenders.etimad.sa, also its award results «نتائج الترسية»), Saudi Aramco, SABIC, Ma'aden, NEOM, SEC, NWC
@@ -176,3 +189,18 @@ the exchange's own pages, before the first daily run.
    stored one, a non-https source. It prints and writes `<scratch dir>/market-report.txt` (OK / DROP / SAME per symbol).
 6. Commit `data/real.js` with the rest of the daily update («Daily update: … N market closes (as of YYYY-MM-DD)»); the checks of
    step 6 above apply. After the deploy, look at the home ticker and `/bourse/` (and `?lang=en`): the date shown is the new one.
+
+## The factory directory (data/factories.js MIGFAC) — sources that worked (2026-11-28, 325 researched rows)
+Not part of the daily update; recorded here so a later research run can reuse them. Every row keeps its source URL and the label
+«بيانات من مصادر عامة – غير مسجّل في المنصة»; contacts only as the company's own site publishes them (switchboard 4…, generic mailbox).
+- Gulfood exhibitor pages, country filter Qatar: POST `https://exhibitors.gulfood.com/gulfood-2026/Exhibitors/ajaxPaginationData/0` with
+  `event_id` and `event_slug` from the list page and `selectedCountries=Qatar` (15 Qatari food factories in 2026, each page with its profile
+  and website).
+- Qatar Industrial Manufacturing Company: `https://www.qimc.com.qa/subsidiaries/` and `/associated-company/` (products, plant location, start year).
+- Group pages: Al Malki Holding (almalkiholding.com), Seashore Group (seashoregroup.com.qa), Dar Al Sharq (daralsharq.net).
+- News of factory openings: The Peninsula, Gulf Times, Qatar Tribune (search «factory inaugurated New Industrial Area»).
+- Qatar Online Directory company pages `https://www.qataronlinedirectory.com/companies/<slug>` found through its category pages
+  (`/categories/<slug>?page=N`, 10 per page): name and listed product categories only (no description): such rows say so
+  («listed in the Qatar Online Directory for …»). Its phone numbers are the directory's, never copied.
+- Reachable but useless for names: GOIC's Gulf Industrial Platform (reports only), data.gov.qa (counts only), Qatar Free Zones' featured
+  investors (logos only). Blocked: QDB, MOCI guides, Tawteen, D&B (challenge page), Kompass, Yellow Pages Qatar, Qatar Living.
