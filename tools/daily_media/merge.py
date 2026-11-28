@@ -14,9 +14,10 @@ TAILS = {}
 def load_js(path, var):
     """line 1 = comment, line 2 = window.VAR=<JSON>; — any later lines (data/real.js: REAL_OPPALIAS) are kept as they are"""
     s = open(path, encoding='utf-8').read()
-    head, rest = s.split('\n', 1)
-    line, _, tail = rest.partition('\n')
     pre = 'window.%s=' % var
+    lines = s.split('\n')
+    i = next(k for k, l in enumerate(lines) if l.startswith(pre))   # the header comment may span several lines
+    head, line, tail = '\n'.join(lines[:i]), lines[i], '\n'.join(lines[i + 1:])
     assert line.startswith(pre), path
     TAILS[path] = tail
     return head, json.loads(line[len(pre):].rstrip().rstrip(';'))
@@ -63,7 +64,7 @@ CUR, CUR_CODE, AWARD_KEY = 'estimated_value_aed', 'QAR', 'value_aed_million'  # 
 AWARD_EXTRA = lambda v, vm, cur, a: {'value_sar_million': v}   # the old field name some page code still reads
 KIND_STORE = {'gov': 'gov', 'semi-gov': 'semi-gov', 'private': 'pvt'}   # «pvt» = private buyer (the dashboard's private / RFQ tab)
 COUNTRY_EN = 'Qatar'
-GCC = ('Qatar', 'Saudi Arabia', 'Kuwait', 'Qatar', 'Bahrain', 'Oman')
+GCC = ('Qatar', 'Saudi Arabia', 'Kuwait', 'United Arab Emirates', 'Bahrain', 'Oman')
 EN_RULE = lambda t: None
 # ---- procurement (owner 2026-11-28): every day, tenders (government / semi-government), RFQs and procurement requests (public and
 # private) and contract awards (public and private), for three markets: local (this country), Gulf (the other GCC countries) and
@@ -181,7 +182,7 @@ SECT = ["سكني", "تجاري", "بنية تحتية", "صناعي", "صحي",
 for l in pj_lines:
     if l.startswith('MIG.SECTORS = '): SECT = json.loads(l[len('MIG.SECTORS = '):].rstrip().rstrip(';'))
 seen_p = set(p[15] for p in P) | set(clean(p[1]) for p in P)
-nxt = max(int(p[0][1:]) for p in P) + 1
+nxt = max([int(p[0][1:]) for p in P] or [0]) + 1
 for p in read('new-projects.json'):
     name, url, date, upd = clean(p.get('name_ar')), clean(p.get('source_url')), clean(p.get('update_date')), clean(p.get('update_ar'))
     why = None

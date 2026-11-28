@@ -231,9 +231,9 @@ def seo_llms(OUT, keys):
     C = globals().get('COUNTS') or {}
     live = [x for x in LLMS_SECTIONS if x[0] in keys]
     cnt_ar = cnt_en = ''
-    if C.get('N_DIR') and C.get('N_PROD'):
-        cnt_ar = '- في الدليل اليوم %s منشأة، وفي السوق %s منتج (أرقام محسوبة من بيانات المنصة عند كل بناء).\n' % (C['N_DIR'], C['N_PROD'])
-        cnt_en = '- Today the directory lists %s establishments and the marketplace %s products (computed from the platform\'s data at every build).\n' % (C['N_DIR'], C['N_PROD'])
+    if C.get('N_DIR') and C.get('N_MPROD', C.get('N_PROD')):
+        cnt_ar = '- في الدليل اليوم %s منشأة، وفي السوق %s منتج (أرقام محسوبة من بيانات المنصة عند كل بناء).\n' % (C['N_DIR'], C.get('N_MPROD', C['N_PROD']))
+        cnt_en = '- Today the directory lists %s establishments and the marketplace %s products (computed from the platform\'s data at every build).\n' % (C['N_DIR'], C.get('N_MPROD', C['N_PROD']))
     en = ('# Made in Qatar Gate (منصة صنع في قطر)\n\n> ' + IDENTITY_EN + '\n\n'
           '- Website: ' + SITE + ' (Arabic; English: add ?lang=en to any address)\n'
           '- Operator: ' + OPERATOR_EN + ' (المركز الاتحادي للخدمات والتنظيم), Doha, Qatar\n'

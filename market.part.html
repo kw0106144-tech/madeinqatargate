@@ -227,7 +227,7 @@
   <div class="wrap">
     <form class="ssearch" id="ssearch" role="search">
       <select id="scat" aria-label="القسم"></select>
-      <input id="sq" type="search" placeholder="ابحث في منتجات الأعضاء: زجاج، كابلات، تمور، ألمنيوم…" aria-label="ابحث في السوق" autocomplete="off">
+      <input id="sq" type="search" placeholder="ابحث في منتجات المصانع: زجاج، كابلات، تمور، ألمنيوم…" aria-label="ابحث في السوق" autocomplete="off">
       <button type="submit" aria-label="بحث">🔍</button>
     </form>
     <button class="acct" type="button" onclick="location.href='dashboard.html'"><span>حسابي</span><b>لوحة المصنع</b></button>
@@ -264,7 +264,7 @@
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn btn-line btn-sm ftoggle" id="fToggle" type="button">⚙ الفلاتر</button><label style="font-size:.85rem">ترتيب: <select id="sort"><option value="rel">الترتيب الافتراضي</option><option value="az">أبجدياً</option><option value="seller">حسب البائع</option></select></label></div>
         </div>
         <div class="grid" id="grid"></div>
-        <p class="note" style="margin-top:10px">منتجات نشرها أعضاء المنصة (مصانع وشركات مسجّلة) كما وردت في صفحاتهم. الأسعار والكميات تُتفق مع البائع عبر طلب عرض السعر.</p>
+        <p class="note" style="margin-top:10px">منتجات نشرها أعضاء المنصة (مصانع وشركات مسجّلة) كما وردت في صفحاتهم، ومنتجات مصانع قطرية من مصادر عامة (غير مسجّلة في المنصة) كما وردت في ملفاتها. الأسعار والكميات تُتفق مع البائع عبر طلب عرض السعر.</p>
       </div>
     </div>
 
@@ -314,6 +314,20 @@
       s: f ? f[0] : "", k: f ? (f[3] === "مصنع" ? "factory" : "supplier") : "", r: f && f[10] ? f[10] : "" };
     P.push(p); IMG[p.id] = p;
   });
+  /* the products of the public-source directory companies (data/factories.js MIGFAC, owner 2026-11-28: «لمنتجاتهم»): each product row of
+     a company, linked to that company's profile, labelled «من مصادر عامة» (the company is not registered on the platform). Ids from 50000. */
+  var XCAT = [[/الأدوية/, "med"], [/الزجاج/, "glass"], [/الأثاث/, "furn"], [/المنظفات|التجميل/, "cosm"], [/الأغذية|المخابز|المياه|الألبان|اللحوم|الزراعة/, "food"],
+    [/مواد البناء|الخرسانة|الرخام/, "build"], [/البلاستيك|الورق/, "plastic"], [/الكابلات|التكييف|الإلكترونيات/, "elec"],
+    [/البتروكيماويات|الكيماويات|الأسمدة|الدهانات|النفط/, "petro"], [/الحديد|الألمنيوم|المعادن|الأنابيب/, "metal"]];
+  var XN = 50000;
+  (window.MIGFAC || []).forEach(function (f) {
+    if (!f || !f.slug) return;
+    var c = "other", k; for (k = 0; k < XCAT.length; k++) if (XCAT[k][0].test(f.sector_ar || "")) { c = XCAT[k][1]; break; }
+    (f.main_products_ar || []).forEach(function (n) {
+      var p = { id: XN++, n: n, d: f.description_ar || "", c: c, sh: -1, ce: 0, u: "", fi: null, xs: f.slug, x: 1, s: f.name_ar, k: "factory", r: f.region_code || "" };
+      P.push(p); IMG[p.id] = p;
+    });
+  });
   var CNT = {}; P.forEach(function (p) { CNT[p.c] = (CNT[p.c] || 0) + 1; });
   CATS = CATS.filter(function (c) { return CNT[c[0]]; });
   var ICON = { food: "M4 10h16v10H4zM6 10V7a6 3 0 0 1 12 0v3", build: "M3 21h18M5 21V9h14v12M9 9V5h6v4M8 13h2M14 13h2M8 17h2M14 17h2", plastic: "M9 3h6v4l2 3v11H7V10l2-3z", elec: "M13 2 4 14h7l-1 8 9-12h-7z", glass: "M4 4h16v16H4zM4 4l16 16M14 4l6 6", metal: "M12 2l8 4.5v9L12 20l-8-4.5v-9zM12 11l8-4.5M12 11v9M12 11 4 6.5", petro: "M9 3h6M10 3v6L5 19a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3", med: "M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z", furn: "M5 11V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v4M3 11h18v5H3zM5 16v4M19 16v4", cosm: "M9 2h6v5H9zM8 7h8l1 15H7z", other: "M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10" };
@@ -324,7 +338,7 @@
     return '<svg class="svgph" viewBox="0 0 24 24" fill="' + c + '22" stroke="' + c + '" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + (ICON[p.c] || ICON.other) + '"/></svg>';
   }
   function KIND(k) { return k === "factory" ? T("مصنع", "Factory") : k === "supplier" ? T("شركة / مورد", "Company / supplier") : T("عضو في المنصة", "Platform member"); }
-  function SELLER(p) { return p.fi != null ? (window.MIGPROF ? MIGPROF("m", p.fi) : "company.html#" + p.fi) : ""; }
+  function SELLER(p) { if (p.xs) return window.MIGPROF ? MIGPROF("x", p.xs) : "company.html#x-" + encodeURIComponent(p.xs); return p.fi != null ? (window.MIGPROF ? MIGPROF("m", p.fi) : "company.html#" + p.fi) : ""; }
   function regName(c) { return c && window.MIGREG ? MIGREG.name(c) : ""; }
 
   /* ---------- Departments + search ---------- */
@@ -335,8 +349,8 @@
   function goResults() { $("#results").scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" }); }
 
   /* ---------- Hero carousel (counts from the data) ---------- */
-  var HS = [["hero", T("منتجات <span>أعضاء المنصة</span>", "Products of the platform's <span>members</span>"), T(nf.format(P.length) + " منتجاً نشرتها مصانع وشركات مسجّلة في المنصة. اطلب عرض سعر لكميتك.", nf.format(P.length) + " products published by factories and companies registered on the platform. Ask for a quote for your quantity."), T("تصفّح المنتجات", "Browse the products"), ""]];
-  [["food", "m2"], ["petro", "m1"], ["metal", "m4"]].forEach(function (x) { if (CNT[x[0]]) HS.push([x[1], "<span>" + esc(CN[x[0]]) + "</span>", T(nf.format(CNT[x[0]]) + " منتجاً في هذا القسم من أعضاء المنصة.", nf.format(CNT[x[0]]) + " products in this department from platform members."), T("تصفّح القسم", "Browse the department"), x[0]]); });
+  var HS = [["hero", T("منتجات <span>المصانع القطرية</span>", "Products of <span>Qatari factories</span>"), T(nf.format(P.length) + " منتجاً من أعضاء المنصة ومن ملفات المصانع القطرية العامة. اطلب عرض سعر لكميتك.", nf.format(P.length) + " products from platform members and from the public profiles of Qatari factories. Ask for a quote for your quantity."), T("تصفّح المنتجات", "Browse the products"), ""]];
+  [["food", "m2"], ["petro", "m1"], ["metal", "m4"]].forEach(function (x) { if (CNT[x[0]]) HS.push([x[1], "<span>" + esc(CN[x[0]]) + "</span>", T(nf.format(CNT[x[0]]) + " منتجاً في هذا القسم.", nf.format(CNT[x[0]]) + " products in this department."), T("تصفّح القسم", "Browse the department"), x[0]]); });
   $("#mslides").innerHTML = HS.map(function (h, i) { return '<div class="mslide' + (i ? "" : " on") + '"><span class="bg" style="background-image:url(img/' + h[0] + '.jpg)"></span><div class="wrap" style="width:100%"><div class="in"><h2>' + h[1] + '</h2><p>' + h[2] + '</p><button class="btn btn-gold" style="align-self:flex-start" data-hc="' + h[4] + '">' + h[3] + ' ←</button></div></div></div>'; }).join("");
   $("#hDots").innerHTML = HS.map(function (h, i) { return '<button aria-label="' + T("شريحة ", "Slide ") + (i + 1) + '"' + (i ? "" : ' class="on"') + '></button>'; }).join("");
   var hc = 0, hT;
@@ -350,7 +364,7 @@
   /* ---------- Tiles (real products of the largest departments) ---------- */
   function tileProducts(cat) { return P.filter(function (p) { return p.c === cat && p.sh >= 0; }).slice(0, 4).map(function (p) { return '<button data-open="' + p.id + '"><span class="th">' + thumb(p) + '</span><span>' + esc((EN && window.MIGTR ? String(MIGTR(p.n)) : p.n).split(" – ")[0].split(" ").slice(0, 3).join(" ")) + '</span></button>'; }).join(""); }
   var BIG = CATS.filter(function (c) { return c[0] !== "other"; }).sort(function (a, b) { return CNT[b[0]] - CNT[a[0]]; }).slice(0, 2);
-  var CIMG = { build: "cat-build", glass: "cat-glass", med: "e1", plastic: "cat-plastic", metal: "cat-metal", elec: "cat-ac", food: "m2", petro: "m1" };
+  var CIMG = { build: "m3", glass: "m0", med: "e1", plastic: "m3", metal: "m4", elec: "e2", food: "m2", petro: "m1" };  /* pictures that exist in img/ (the cat-*.jpg files were never there) */
   $("#tiles").innerHTML = BIG.map(function (c) { return '<div class="tile"><h3>' + esc(CN[c[0]]) + '</h3><div class="g4">' + tileProducts(c[0]) + '</div><button class="lnk" data-cat="' + c[0] + '">' + T("كل منتجات القسم", "All products of the department") + ' (' + nf.format(CNT[c[0]]) + ') ←</button></div>'; }).join("") +
     '<div class="tile"><h3>' + T("تسوّق حسب القسم", "Shop by department") + '</h3><div class="g4">' + ["build", "glass", "med", "plastic"].filter(function (k) { return CNT[k]; }).map(function (k) { return '<button data-cat="' + k + '"><span class="th"><img src="img/' + CIMG[k] + '.jpg" alt="' + esc(CN[k]) + '" loading="lazy"></span><span>' + esc(CN[k]) + '</span></button>'; }).join("") + '</div><button class="lnk" data-cat="">' + T("كل الأقسام", "All departments") + ' ←</button></div>' +
     '<div class="tile cta"><h3>' + T("هل لديك مصنع؟", "Do you run a factory?") + '</h3><p>' + T("سجّل مصنعك في المنصة واعرض منتجاتك في السوق بحسب حد باقتك، ويصلك المشترون بطلبات عروض الأسعار عبر المنصة.", "Register your factory on the platform and list your products in the market within your plan's limit; buyers reach you with quote requests through the platform.") + '</p><div style="display:flex;flex-direction:column;gap:8px"><a class="btn btn-gold" href="register.html#plans">' + T("سجّل مصنعك", "Register your factory") + '</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="factories.html">' + T("دليل المصانع", "Factory directory") + '</a></div></div>';
@@ -398,7 +412,7 @@
         '<button class="th" data-open="' + p.id + '" aria-label="' + esc(p.n) + '">' + thumb(p) + '</button>' +
         '<div class="b"><button class="t" data-open="' + p.id + '">' + esc(p.n) + '</button>' +
         '<span class="pcat">' + esc(CN[p.c]) + '</span>' +
-        (p.s ? '<a class="seller" href="' + sl + '">' + esc(KIND(p.k)) + ': ' + esc(p.s) + '</a>' : '<span class="pcat">' + esc(KIND("")) + '</span>') +
+        (p.s ? '<a class="seller" href="' + sl + '">' + esc(p.x ? T("مصنع من مصادر عامة", "Public-source factory") : KIND(p.k)) + ': ' + esc(p.s) + '</a>' : '<span class="pcat">' + esc(KIND("")) + '</span>') +
         (p.r ? '<a class="preg" href="region.html#' + p.r + '">📍 ' + esc(regName(p.r)) + '</a>' : '') +
         '<div class="acts"><button class="btn btn-rfq" type="button" data-add="' + p.id + '">' + (CART[p.id] != null ? "✓ " + T("في طلب السعر", "In the quote request") : T("أضف لطلب عرض السعر", "Add to a quote request")) + '</button></div></div></article>';
     }).join("") : '<div class="empty">' + T("لا توجد منتجات بهذه الفلاتر.", "No products match these filters.") + ' <button class="btn btn-sm btn-green" id="emptyClear" type="button">' + T("مسح الفلاتر", "Clear the filters") + '</button></div>';
@@ -428,11 +442,11 @@
     RECENT = [p.id].concat(RECENT.filter(function (x) { return x !== p.id; })).slice(0, 10); save(); renderRecent();
     var sl = SELLER(p);
     $("#modal").innerHTML = '<button class="x" id="mx" type="button" aria-label="' + T("إغلاق", "Close") + '">✕</button>' +
-      '<div class="mgal"><div class="main" id="mMain">' + thumb(p) + '</div><span class="note">' + T("صورة المنتج كما نشرها البائع.", "The product photo as the seller published it.") + '</span></div>' +
-      '<div class="minfo"><span class="chip chip-gold" style="align-self:flex-start">🏭 ' + T("منتج عضو في المنصة", "A platform member's product") + '</span><h2 id="mTitle">' + esc(p.n) + '</h2>' +
+      '<div class="mgal"><div class="main" id="mMain">' + thumb(p) + '</div><span class="note">' + (p.x ? T("لا توجد صورة: المنتج من الملف العام للمصنع.", "No photo: the product comes from the factory's public profile.") : T("صورة المنتج كما نشرها البائع.", "The product photo as the seller published it.")) + '</span></div>' +
+      '<div class="minfo"><span class="chip ' + (p.x ? 'chip-gray' : 'chip-gold') + '" style="align-self:flex-start">🏭 ' + (p.x ? T("بيانات من مصادر عامة – غير مسجّل في المنصة", "Public-source data – not registered on the platform") : T("منتج عضو في المنصة", "A platform member's product")) + '</span><h2 id="mTitle">' + esc(p.n) + '</h2>' +
       '<div class="price"><b style="font-size:.95rem;color:var(--green,#8A1538)">' + T("السعر عند الطلب", "Price on request") + '</b></div>' +
       '<table class="specs"><tr><th>' + T("القسم", "Department") + '</th><td>' + esc(CN[p.c]) + '</td></tr>' + (p.d ? '<tr><th>' + T("الوصف", "Description") + '</th><td>' + esc(p.d) + '</td></tr>' : '') +
-      '<tr><th>' + T("البائع", "Seller") + '</th><td>' + (p.s ? '<a href="' + sl + '">' + esc(p.s) + '</a> <small class="muted">(' + esc(KIND(p.k)) + ')</small>' : esc(KIND(""))) + '</td></tr>' + (p.r ? '<tr><th>' + T("البلدية", "Municipality") + '</th><td>' + esc(regName(p.r)) + '</td></tr>' : '') + '</table>' +
+      '<tr><th>' + T("البائع", "Seller") + '</th><td>' + (p.s ? '<a href="' + sl + '">' + esc(p.s) + '</a> <small class="muted">(' + esc(p.x ? T("مصنع من مصادر عامة", "Public-source factory") : KIND(p.k)) + ')</small>' : esc(KIND(""))) + '</td></tr>' + (p.r ? '<tr><th>' + T("البلدية", "Municipality") + '</th><td>' + esc(regName(p.r)) + '</td></tr>' : '') + '</table>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-green" type="button" id="mRfq">📝 ' + (CART[p.id] != null ? T("عرض طلب عرض السعر", "Open the quote request") : T("أضف لطلب عرض السعر", "Add to a quote request")) + '</button>' + (sl ? '<a class="btn btn-line" href="' + sl + '">' + T("ملف البائع", "Seller's profile") + '</a>' : '') + (p.u && !(window.MIGOWN && MIGOWN(p.u)) ? '<a class="btn btn-line" href="' + esc(p.u) + '" target="_blank" rel="noopener">' + T("صفحة المنتج ↗", "Product page ↗") + '</a>' : '') + '</div></div>';
     $("#ov").classList.add("open"); $("#ov").setAttribute("aria-hidden", "false"); document.body.style.overflow = "hidden";
     $("#mx").focus();
@@ -473,7 +487,7 @@
   function qerr(m, id) { var e = $("#qErr"); if (!e) return; e.textContent = m; e.hidden = !m; if (id && $("#" + id)) { try { $("#" + id).focus(); } catch (z) {} } }
   function payload() {
     var ids = Object.keys(CART), first = IMG[ids[0]], lines = [];
-    ids.forEach(function (id, i) { var p = IMG[id]; lines.push((i + 1) + ". " + p.n + (CART[id] ? " — " + T("الكمية: ", "Quantity: ") + CART[id] : "") + (p.s ? " — " + T("البائع: ", "Seller: ") + p.s + " (company.html#" + p.fi + ")" : "")); });
+    ids.forEach(function (id, i) { var p = IMG[id]; lines.push((i + 1) + ". " + p.n + (CART[id] ? " — " + T("الكمية: ", "Quantity: ") + CART[id] : "") + (p.s ? " — " + T("البائع: ", "Seller: ") + p.s + " (" + SELLER(p) + ")" : "")); });
     var more = ids.length - 1, prod = first.n + (more > 0 ? T(" و" + more + " منتجات أخرى", " and " + more + " more products") : "");
     var msg = T("المنتجات المطلوبة من السوق:", "Products requested from the market:") + NL + lines.join(NL) + (FORM.x.trim() ? NL + NL + FORM.x.trim() : "");
     return { product: prod.slice(0, 200), quantity: ids.length === 1 ? CART[ids[0]].slice(0, 100) : "", city: FORM.c.trim(), sector: ids.every(function (id) { return IMG[id].c === first.c; }) ? CN[first.c] : "", message: msg.slice(0, 5000),

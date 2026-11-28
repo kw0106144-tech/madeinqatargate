@@ -347,6 +347,10 @@ COUNTS = {'N_DIR': int(N_DIR), 'N_SEC': int(N_SEC), 'N_FAC': len([x for x in _da
           'N_AWARDS': len(_R.get('awards', [])), 'N_NEWS': len(_R.get('news', [])), 'N_EVENTS': len(_R.get('events', [])),
           'N_PROJ': len(_json.loads(_pj[0][len('MIG.PROJECTS_REAL = '):].strip().rstrip(';'))) if _pj else 0,
           'N_ZONES': len(_data('zones.js', 'window.MIGZONES')), 'N_VIDEOS': len(_data('videos.js', 'window.MIGVIDS'))}
+# the products of the public-source directory companies (data/factories.js main_products_ar, shown in the market with their company's
+# profile, labelled «من مصادر عامة»): N_XPROD; the market's whole catalogue (members' products + these): N_MPROD
+COUNTS['N_XPROD'] = sum(len(x.get('main_products_ar') or []) for x in _data('factories.js', 'window.MIGFAC') if x and x.get('slug'))
+COUNTS['N_MPROD'] = COUNTS['N_PROD'] + COUNTS['N_XPROD']
 for _k in ('N_DIR', 'N_PROD', 'N_TEND', 'N_RFQ'):
     COUNTS[_k + '_FLOOR'] = _floor(COUNTS[_k])
 def _fmt(n):

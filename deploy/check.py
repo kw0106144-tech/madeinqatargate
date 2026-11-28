@@ -34,7 +34,7 @@ _COUNT_KIND = [  # (kind, the word after the number), first match wins
     ('zones', r'منطقة صناعية وحرة|مناطق صناعية وحرة'),
     ('dir', r'منشآت|منشأة|مصانع|مصنعاً|مصنع|شركات|شركة'),
 ]
-_COUNT_KEYS = {'dir': ('N_DIR', 'N_DIR_FLOOR', 'N_FAC', 'N_PUB'), 'prod': ('N_PROD', 'N_PROD_FLOOR'),
+_COUNT_KEYS = {'dir': ('N_DIR', 'N_DIR_FLOOR', 'N_FAC', 'N_PUB'), 'prod': ('N_PROD', 'N_PROD_FLOOR', 'N_XPROD', 'N_MPROD'),
                'tend': ('N_TEND', 'N_TEND_FLOOR', 'N_ALL', 'N_OPEN'), 'rfq': ('N_RFQ', 'N_RFQ_FLOOR', 'N_ALL', 'N_OPEN'),
                'award': ('N_AWARDS',), 'proj': ('N_PROJ',), 'news': ('N_NEWS',), 'zones': ('N_ZONES',)}
 _CNUM = r'(?<![\w.,/:\-])([0-9٠-٩][0-9٠-٩,٬]*)(\s*ألف)?(\s*\+)?\s*'
