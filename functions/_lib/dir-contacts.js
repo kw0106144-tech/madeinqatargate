@@ -15,7 +15,6 @@
    a free mail provider (gmail, hotmail, outlook, yahoo …), or an address whose domain is not the company's own website domain.
    Every address was read on the company's own page named in source_url (6 on 2026-11-28, 55 more on 2026-11-29); nothing is guessed. */
 export const DIRECTORY_CONTACTS = Object.freeze([
-  {"name": "Qatar Steel", "name_ar": "قطر للصلب", "email": "procurement@qatarsteel.com.qa", "website": "qatarsteel.com.qa", "source_url": "https://www.qatarsteel.com.qa/contact/contact-details/", "sector": "الحديد والصلب", "products": "الحديد المختزل مباشرة والمكورات الحديدية (DRI/HBI), منتجات الصلب المدرفلة", "municipality": "WAK"},
   {"name": "Qatar National Cement Company", "name_ar": "شركة قطر الوطنية لصناعة الأسمنت", "email": "info@qatarcement.com", "website": "qatarcement.com", "source_url": "https://www.qatarcement.com/", "sector": "مواد البناء والأسمنت", "products": "الأسمنت البورتلاندي العادي, الأسمنت البورتلاندي المقاوم للكبريتات, الجير, الرمل المغسول", "municipality": "SHH"},
   {"name": "Baladna", "name_ar": "بلدنا", "email": "info@baladna.com", "website": "baladna.com", "source_url": "https://baladna.com/en/contact", "sector": "الأغذية والألبان", "products": "الحليب الطازج, الأجبان, العصائر المبردة", "municipality": "KHO"},
   {"name": "Widam Food Company", "name_ar": "ودام للأغذية", "email": "contact@widam.com.qa", "website": "widam.com.qa", "source_url": "https://www.widam.com.qa/", "sector": "الأغذية واللحوم", "products": "اللحوم الطازجة والمبردة والمجمدة, لحم الإبل المحلي", "municipality": ""},
