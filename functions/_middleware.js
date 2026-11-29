@@ -7,10 +7,16 @@
    - every answer gets the security headers (Pages does not apply _headers to Function responses), and the page rules of _headers
      (noindex on *.pages.dev and on the private pages, no-store on the payment pages).
    Search engines, AI search crawlers, browsers, Anam's tool calls (/api/…) and the deploy's smoke test (curl with Accept-Language) are
-   never refused here. */
+   never refused here.
+   - Pages has no cron, and GitHub's schedule (.github/workflows/rfq-followup.yml) fires late or not at all: a page answered here (GET,
+     never /api/) starts, in the background and at most once every 4 minutes per isolate, the follow-up of the buyer requests that are
+     due (functions/_lib/rfq-followup.js followupTick, itself at most once every 4 minutes in all and never throwing); only with D1
+     and the mail key, and never in the visitor's way (context.waitUntil, after the page was answered). */
 import { blocked } from "./_lib/guard.js";
+import { followupTick } from "./_lib/rfq-followup.js";
 import { COPIER, PROBE, WP_OLD, screen, apiScreen, stopPage } from "./_lib/shield.js";
 export { COPIER };
+let NEXT_TICK = 0;   // this isolate's next follow-up tick (ms)
 
 const SEC = {
   "X-Content-Type-Options": "nosniff",
@@ -126,6 +132,7 @@ export async function onRequest(context) {
   }
   const res = await context.next();
   if (api) return apiOut(res);
+  if (wait && m === "GET" && env && env.DB && env.RESEND_API_KEY && Date.now() >= NEXT_TICK) { NEXT_TICK = Date.now() + 240e3; wait(followupTick(env, url.origin).catch(() => null)); }
   if (res.status === 404 && (m === "GET" || m === "HEAD")) {
     const to = legacyTarget(await legacyMap(env, url), url);
     if (to) { try { await res.body?.cancel(); } catch (e) { /* ignore */ } return new Response(null, { status: 301, headers: { ...SEC, Location: to, "Cache-Control": "public, max-age=3600" } }); }

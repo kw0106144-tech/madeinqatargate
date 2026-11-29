@@ -11,7 +11,8 @@ import { setIndex } from "../_lib/lookup.js";
 import { onRequest as inquiries } from "../api/inquiries/[[path]].js";
 import { handleMail } from "../_lib/mail-api.js";
 import { closingDate } from "../_lib/rfq-route.js";
-import { followUpRun, closestFactories, makerUrls } from "../_lib/rfq-followup.js";
+import { followUpRun, followupTick, closestFactories, makerUrls, FOLLOW } from "../_lib/rfq-followup.js";
+import { onRequest as gate } from "../_middleware.js";
 import { stopUrl } from "../_lib/mail-center.js";
 
 const INDEX = {
@@ -231,5 +232,43 @@ test("fail soft: without the follow-up table or without the mail key nothing is 
     /* the endpoint: POST only */
     assert.equal((await handleMail(new Request(ORIGIN + "/api/mail/followup-run"), env2)).status, 405);
     assert.equal((await handleMail(new Request(ORIGIN + "/api/mail/followup-run", { method: "POST" }), env2)).status, 200);
+  } finally { n.restore(); }
+});
+
+test("the page gate's tick: a page answered starts ONE small run in the background (per isolate, and once per few minutes in all); never for /api/, without D1 or without the mail key; it never throws", async () => {
+  const env = envOf({ RESEND_API_KEY: "re_test_dummy", RFQ_TEASER: "off" }), n = net();
+  try {
+    await rfq(env, BUYER);
+    env.DB.db.prepare("UPDATE inquiries SET created_at = ?").run(new Date(Date.now() - 15 * MIN).toISOString());   // the request is 15 minutes old
+    const near = () => n.to("buyer@buyer-co.ae").filter(m => /شركات قريبة من طلبكم/.test(m.subject)).length;
+    assert.equal(near(), 0, "nothing yet: no cron ran");
+    const waits = [], H = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0", "Accept-Language": "ar,en;q=0.8", "Sec-Fetch-Mode": "navigate", "CF-Connecting-IP": "203.0.113.40" };
+    const page = () => new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html" } });
+    const visit = (path, e = env, method = "GET") => gate({ request: new Request(ORIGIN + path, { method, headers: H }), env: e, next: async () => page(), waitUntil: p => waits.push(p) });
+    /* who never starts it: an API call, a HEAD, a site without D1 or without the mail key, a caller without waitUntil */
+    assert.equal((await visit("/api/mail/health")).status, 200);
+    assert.equal((await visit("/", env, "HEAD")).status, 200);
+    assert.equal((await visit("/", { RESEND_API_KEY: "re_test_dummy" })).status, 200);
+    assert.equal((await visit("/", envOf())).status, 200);
+    assert.equal((await gate({ request: new Request(ORIGIN + "/", { headers: H }), env, next: async () => page() })).status, 200);
+    assert.equal(waits.length, 0);
+    /* two pages → one tick; the page itself is answered as before */
+    const a = await visit("/");
+    assert.equal(a.status, 200); assert.equal(await a.text(), "<html></html>");
+    assert.equal((await visit("/market.html")).status, 200);
+    assert.equal(waits.length, 1, "once per few minutes per isolate");
+    const done = await Promise.all(waits);
+    assert.equal(done[0].ok, true); assert.equal(done[0].requests, 1); assert.equal(done[0].buyers, 1);
+    assert.equal(near(), 1, "the tick did the follow-up that waited for a cron");
+    /* another isolate inside the same window: the counter in D1 says no; after the window a tick runs again and repeats nothing */
+    assert.equal(await followupTick(env, ORIGIN, Date.now()), null, "and once per few minutes in all");
+    const later = await followupTick(env, ORIGIN, Date.now() + (FOLLOW.tickSec + 1) * 1000);
+    assert.equal(later.ok, true); assert.equal(later.requests, 0); assert.equal(near(), 1, "once");
+    /* never throws: no env, a D1 that fails, no follow-up table */
+    assert.equal(await followupTick(null, ORIGIN), null);
+    assert.equal(await followupTick({ RESEND_API_KEY: "re_test_dummy", DB: { prepare() { throw new Error("D1 is down"); } } }, ORIGIN), null);
+    assert.equal(await followupTick(envOf(), ORIGIN), null, "no mail key: not even counted");
+    const bare = envOf({ RESEND_API_KEY: "re_test_dummy" }); bare.DB.db.exec("DROP TABLE rfq_followups");
+    assert.equal((await followupTick(bare, ORIGIN)).skipped, "store_off");
   } finally { n.restore(); }
 });

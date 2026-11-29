@@ -868,13 +868,19 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
     var L = [], R = window.REAL || {}, td = window.MIGTODAY ? MIGTODAY() : "";
     function dd(x) { x = String(x || "").slice(0, 10); return /^\d{4}-\d{2}-\d{2}$/.test(x) && (!td || x <= td) ? x : ""; }
     function cut(t) { t = String(t || "").replace(/\s+/g, " ").trim(); return t.length > 70 ? t.slice(0, 68) + "…" : t; }
-    function add(node, ic, lbl, t, d) { d = dd(d); if (t && d) L.push([node, ic + " " + lbl + ": " + cut(t), d]); }
-    (R.tenders || []).forEach(function (t) { add(2, "🏛️", "مناقصة", t.title_ar, t.publish_date); });
-    (window.MIGRFQ || []).forEach(function (r) { add(0, "📨", "طلب عرض سعر", r[2], r[1]); });
-    (R.tenders_intl || []).forEach(function (t) { add(2, "🌍", "مناقصة دولية", t.title_ar + (t.country_ar ? " – " + t.country_ar : ""), t.publish_date); });
-    (R.awards || []).forEach(function (a) { add(2, "🏆", "ترسية", a.title_ar, a.date); });
-    (R.news || []).forEach(function (n) { if (!n.locked) add(0, "📰", "خبر", n.title_ar, n.date); });
-    (window.MIGOFFERS || []).forEach(function (o) { if (!window.MIGOFFOK || MIGOFFOK(o)) add(1, "🏬", "عرض", o.product_ar + (o.store_ar ? " – " + o.store_ar : ""), o.valid_from); });
+    /* English (2026-11-29: this log showed Arabic news titles on the English home): a long title was cut BEFORE the language engine
+       (data/i18n.js) saw the line, and the dictionary knows a title only whole — so a title longer than the cut stayed Arabic here
+       while the same title was English in the news ticker. Now each text is put in English first — whole, by the dictionary
+       (MIGTR), else the item's own *_en — and cut after; Arabic stays only for a text that truly has no English. */
+    var EN = window.MIGLANG === "en", ARX = /[\u0600-\u06FF]/;
+    function en(ar, own) { ar = String(ar || ""); if (!EN || !ar) return ar; var t = window.MIGTR ? String(MIGTR(ar)) : ar; return ARX.test(t) && own ? String(own) : t; }
+    function add(node, ic, lbl, t, d) { d = dd(d); if (t && d) L.push([node, ic + " " + en(lbl) + ": " + cut(t), d]); }
+    (R.tenders || []).forEach(function (t) { add(2, "🏛️", "مناقصة", en(t.title_ar, t.title_en), t.publish_date); });
+    (window.MIGRFQ || []).forEach(function (r) { add(0, "📨", "طلب عرض سعر", en(r[2]), r[1]); });
+    (R.tenders_intl || []).forEach(function (t) { add(2, "🌍", "مناقصة دولية", en(t.title_ar, t.title_en) + (t.country_ar ? " – " + en(t.country_ar, t.country_en) : ""), t.publish_date); });
+    (R.awards || []).forEach(function (a) { add(2, "🏆", "ترسية", en(a.title_ar, a.title_en), a.date); });
+    (R.news || []).forEach(function (n) { if (!n.locked) add(0, "📰", "خبر", en(n.title_ar, n.title_en), n.date); });
+    (window.MIGOFFERS || []).forEach(function (o) { if (!window.MIGOFFOK || MIGOFFOK(o)) add(1, "🏬", "عرض", en(o.product_ar, o.product_en) + (o.store_ar ? " – " + en(o.store_ar, o.store_en) : ""), o.valid_from); });
     L.sort(function (a, b) { return a[2] < b[2] ? 1 : a[2] > b[2] ? -1 : 0; });
     var seen = {}, out = [];
     L.forEach(function (x) { if (out.length < 8 && !seen[x[1]]) { seen[x[1]] = 1; out.push([x[0], x[1] + " · " + x[2]]); } });
@@ -1186,9 +1192,12 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
   var AW = [];
   var RAW_ = window.REAL && REAL.awards ? REAL.awards.filter(function (a) { return inQatar(a.region_code); }) : [];
   /* an award of the Gulf or abroad (market ≠ local) carries its country and, when published, its value in its own currency */
-  function awWhere(a) { return a.market && a.market !== "local" ? (a.country_ar || "") + (a.city ? " – " + a.city : "") : ""; }
+  /* English: the language engine (data/i18n.js) puts a text node in English from the dictionary, which knows a title (or a place) only
+     whole — so each one is its own element here, never glued to the winner, the value or the «·» before the engine sees it. */
+  function awSp(t) { return t ? "<span>" + t + "</span>" : ""; }
+  function awWhere(a) { return a.market && a.market !== "local" ? awSp(a.country_ar) + (a.city ? " – " + awSp(a.city) : "") : ""; }
   function awFx(a) { return a.value_million && a.currency && a.currency !== "QAR" ? fmt.format(Math.round(a.value_million * 1e6)) + " " + a.currency : ""; }
-  if (RAW_.length) AW = RAW_.map(function (a) { var vm = a.value_aed_million != null ? a.value_aed_million : a.value_sar_million, fx = awFx(a); return [awWhere(a) || a.city || (window.MIGREG ? (a.region_code ? MIGREG.name(a.region_code) : MIGREG.country) : ""), a.title_ar + (a.winner_ar ? " — " + a.winner_ar : "") + (vm ? " · " + (vm >= 1000 ? (vm / 1000).toFixed(1) + " مليار" : vm + " مليون") + " ريال قطري" : fx ? " · " + fx : ""), a.source_url]; });
+  if (RAW_.length) AW = RAW_.map(function (a) { var vm = a.value_aed_million != null ? a.value_aed_million : a.value_sar_million, fx = awFx(a); return [awWhere(a) || awSp(a.city) || (window.MIGREG ? (a.region_code ? MIGREG.name(a.region_code) : MIGREG.country) : ""), awSp(a.title_ar) + (a.winner_ar ? " — " + awSp(a.winner_ar) : "") + (vm ? " · " + (vm >= 1000 ? (vm / 1000).toFixed(1) + " مليار" : vm + " مليون") + " ريال قطري" : fx ? " · " + fx : ""), a.source_url]; });
   var aw = AW.map(function (a) { return '<a class="aw" href="' + (a[2] || "winners.html") + '"' + (a[2] ? ' target="_blank" rel="noopener"' : '') + ' style="color:inherit"><span class="ic">🏆</span><div><b>' + a[1] + '</b><br><small class="muted">' + a[0] + ' · تفاصيل الترسية ←</small></div></a>'; }).join("");
   if (aw) $("#awrun").innerHTML = aw + aw; else { $("#awrun").style.animation = "none"; $("#awrun").innerHTML = '<a class="aw" href="winners.html" style="color:inherit"><span class="ic">🏆</span><div><b>لا توجد ترسيات منشورة حالياً</b><br><small class="muted">صفحة الترسيات المعلنة ←</small></div></a>'; }
   if (window.MIGSAMap) MIGSAMap.mount(document.getElementById("saMap"));

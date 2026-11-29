@@ -19,10 +19,15 @@
       member, never to a stopped address, inside the same daily cap;
    6. the catch-up: the requests of the LAST 7 DAYS (sent before this existed) that are open and unanswered get steps 2–4 once.
    Every step is claimed in D1 (rfq_followups, schema/mail-center.sql, applied by the deploy workflow) BEFORE its e-mail goes out. Without
-   the table, D1 or RESEND_API_KEY nothing is sent (fail soft). Never logs an address, a subject or a body. */
+   the table, D1 or RESEND_API_KEY nothing is sent (fail soft). Never logs an address, a subject or a body.
+   What starts a run: (a) .github/workflows/rfq-followup.yml POSTs /api/mail/followup-run every 15 minutes — but GitHub fires a schedule
+   late or not at all (2026-11-29: not one scheduled run in 5+ hours), so (b) the page gate (functions/_middleware.js) starts followupTick
+   (below) in the background when a page is answered, at most once every 4 minutes per isolate, and the tick itself runs at most once
+   every FOLLOW.tickSec seconds in all (the rate table in D1), and (c) every new request starts a small run too (api/inquiries). The
+   steps are claimed in D1, so the three never double a send. */
 import { sendMail, bilingual, mailOn } from "./mail.js";
 import { itemNames, moreOf } from "./rfq-items.js";
-import { line, keyHash } from "./db.js";
+import { line, keyHash, rateOk } from "./db.js";
 import { tokens, norm } from "./text.js";
 import { isEmail } from "./inquiries.js";
 import { SITE, qaDay, isStopped, stopParts, teamTo } from "./mail-center.js";
@@ -30,9 +35,10 @@ import { EM, ROUTE, teaserTitle, teaserMessage, teaserCap, teasersOn, registered
   directorySentToday, sentToAddressOn, matchScore, rfqText } from "./rfq-route.js";
 import { directoryContacts } from "./dir-contacts.js";
 import { dirIndex } from "./lookup.js";
+import { ordersRemind } from "./orders.js";
 
 export const FOLLOW = Object.freeze({ waitMin: 10, catchupDays: 7, openDays: 30, perCall: 5, maxPerCall: 20, buyerList: 5, candidates: 12, noAddress: 10,
-  reminderHours: 48, reminderMaxDays: 5, remindersPerCall: 25, rerouteScan: 300 });
+  reminderHours: 48, reminderMaxDays: 5, remindersPerCall: 25, rerouteScan: 300, tickSec: 240, tickRequests: 2, tickReminders: 10 });
 const CLOSED = /^(closed|blocked|spam|done|cancell?ed|answered|archived|ordered|completed)$/i;  // ordered / completed: a purchase order was issued (orders.js)
 const noTable = e => /no such table|no such column/i.test(String((e && e.message) || e || ""));
 const nowIso = () => new Date().toISOString();
@@ -220,13 +226,13 @@ export async function rerouteMembers(env, nowMs = Date.now(), members) {
 }
 
 /* ---------- 5) one reminder teaser 48 h after an address's first one ---------- */
-export async function teaserReminders(env, nowMs = Date.now(), members = []) {
+export async function teaserReminders(env, nowMs = Date.now(), members = [], max = FOLLOW.remindersPerCall) {
   const out = { sent: 0, skipped: 0, capped: false };
   if (!teasersOn(env)) return out;
   const day = qaDay(nowMs), cap = teaserCap(env);
   const rows = (await env.DB.prepare(`SELECT r.inquiry_ref, r.to_email, r.company FROM rfq_routes r WHERE r.member_id = '' AND r.tier = 'teaser' AND r.status = 'sent' AND r.created_at < ? AND r.created_at > ?
       AND NOT EXISTS (SELECT 1 FROM rfq_followups f WHERE f.inquiry_ref = r.inquiry_ref AND f.kind = 'reminder' AND f.to_email = r.to_email) ORDER BY r.created_at LIMIT ?`)
-    .bind(ago(nowMs, FOLLOW.reminderHours * HOUR), ago(nowMs, FOLLOW.reminderMaxDays * DAY), FOLLOW.remindersPerCall).all()).results || [];
+    .bind(ago(nowMs, FOLLOW.reminderHours * HOUR), ago(nowMs, FOLLOW.reminderMaxDays * DAY), Math.max(1, Math.min(FOLLOW.remindersPerCall, max | 0 || FOLLOW.remindersPerCall))).all()).results || [];
   if (!rows.length) return out;
   const memberDomains = new Set(members.map(m => String(m.email || "").split("@")[1]).filter(Boolean)), memberNames = new Set(members.map(m => norm(m.company)).filter(Boolean));
   const qs = new Map();
@@ -254,7 +260,7 @@ export async function teaserReminders(env, nowMs = Date.now(), members = []) {
 }
 
 /* ---------- the run: POST /api/mail/followup-run[?limit=N] (public and idempotent, like daily-run) ---------- */
-export async function followUpRun(env, nowMs = Date.now(), { limit = FOLLOW.perCall, light = false, contacts } = {}) {
+export async function followUpRun(env, nowMs = Date.now(), { limit = FOLLOW.perCall, light = false, contacts, reminders } = {}) {
   if (!env || !env.DB) return { status: 503, body: { ok: false, code: "db_off" } };
   if (!mailOn(env)) return { status: 200, body: { ok: false, skipped: "mail_off" } };
   const n = Math.max(1, Math.min(FOLLOW.maxPerCall, limit | 0 || FOLLOW.perCall));
@@ -280,11 +286,28 @@ export async function followUpRun(env, nowMs = Date.now(), { limit = FOLLOW.perC
     }
     if (!light) {
       out.rerouted = await rerouteMembers(env, nowMs, members);
-      out.reminders = await teaserReminders(env, nowMs, members);
+      out.reminders = await teaserReminders(env, nowMs, members, reminders);
     }
     return { status: 200, body: out };
   } catch (e) {
     if (noTable(e)) return { status: 200, body: { ok: false, skipped: "store_off" } };
     throw e;
   }
+}
+
+/* ---------- the page gate's tick (functions/_middleware.js): a small run that needs no cron ---------- */
+/* At most once every FOLLOW.tickSec seconds in all (one counter in the rate table in D1, whichever isolate asks): 2 requests, the companies
+   that registered since, 10 reminders, and the purchase orders' one reminder (functions/_lib/orders.js) — what the 15-minute run does,
+   smaller. `origin` is the site's own origin (the caller's url.origin; the directory is the build's index, so it is not fetched here).
+   Returns the run's body, or null when it did not run (no D1, no mail key, inside the window, or an error). Never throws. */
+export async function followupTick(env, origin, nowMs = Date.now()) {
+  try {
+    if (!env || !env.DB || typeof env.DB.prepare !== "function" || !mailOn(env)) return null;
+    if (!(await rateOk(env, "fup|tick", 1, FOLLOW.tickSec, nowMs))) return null;
+    const r = await followUpRun(env, nowMs, { limit: FOLLOW.tickRequests, reminders: FOLLOW.tickReminders });
+    const body = r && r.body && typeof r.body === "object" ? r.body : null;
+    if (!body || !body.ok) return body;
+    let orders = null; try { orders = await ordersRemind(env, nowMs); } catch (e) { console.warn("orders reminder failed", e && e.name); }
+    return { ...body, orders };
+  } catch (e) { console.warn("rfq follow-up tick failed", e && e.name); return null; }
 }
