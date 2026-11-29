@@ -45,11 +45,15 @@ not listed. To replace a picture: put the new file under the same name and updat
 | `img/sec/recycle.jpg` | بالات قوارير بلاستيكية لإعادة التدوير / Bales of plastic bottles for recycling | [File:Bales of PET bottles closeup.jpg](https://commons.wikimedia.org/wiki/File:Bales_of_PET_bottles_closeup.jpg) | Grendelkhan | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | cropped and resized to 600x400 |
 | `img/sec/pharma.jpg` | آلة كبس الأقراص الدوائية / A pharmaceutical tablet press | [File:Rundläuferpresse an der Uni Tübingen, in Betrieb 04.jpg](https://commons.wikimedia.org/wiki/File:Rundl%C3%A4uferpresse_an_der_Uni_T%C3%BCbingen,_in_Betrieb_04.jpg) | Robin Müller | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0) | cropped and resized to 600x400 |
 | `img/sec/agri.jpg` | زراعة الخضروات في بيت محمي / Vegetables grown in a greenhouse | [File:Rows of vegetables in a plastic greenhouse, Jordan Valley, Jordan, 2018.jpg](https://commons.wikimedia.org/wiki/File:Rows_of_vegetables_in_a_plastic_greenhouse,_Jordan_Valley,_Jordan,_2018.jpg) | MENA Water Review | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0) | cropped and resized to 600x400 |
+| `img/sec/jewellery.jpg` | قلادة من الذهب واللؤلؤ على حامل عرض / A gold-and-pearl necklace on a display stand | — (not a Commons file) | supplied by the platform owner (2026-11-29) | the owner's picture | cropped and resized to 600x400 |
 
 The sector pictures `img/sec/*.jpg` (2026-11-29, the owner: «صور كل القطاعات في الهوم بيدج») are new files, not replacements: each stands for a
 sector on the home page's factory and product cards and in the market (a product without a photo of its own shows its sector's picture,
 labelled «صورة توضيحية» / "Illustrative photo"); none of them shows a listed company. They are chosen in `home2.part.html` and
 `market.part.html` (`SECPIC`, `CATPIC`).
+
+`img/sec/jewellery.jpg` («المجوهرات» / Jewellery) was supplied by the platform owner (2026-11-29), in place of the metal-fabrication picture that sector had
+fallen back to; it is the owner's own picture, not a Commons file, so it is not in the legal centre's «مصادر الصور» list (`PHOTOS`).
 
 Licence texts: CC BY 2.0 / 3.0 / 4.0, CC BY-SA 2.0 / 2.5 / 3.0 / 4.0 at creativecommons.org; CC0 = no rights reserved;
 public domain = released without copyright by the author (as stated on the file page).
