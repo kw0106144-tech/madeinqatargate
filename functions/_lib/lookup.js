@@ -22,6 +22,8 @@ async function index(env, origin) {
   CACHE = await r.json(); CACHE_AT = Date.now();
   return CACHE;
 }
+/* the same index for the buyer-request follow-up (rfq-followup.js: the closest directory profiles, a product's maker) */
+export const dirIndex = (env, origin) => index(env, origin);
 const FIELDS = {
   factories: ["name", "en", "sector", "products", "place", "about"],
   products: ["name", "about", "cat"],

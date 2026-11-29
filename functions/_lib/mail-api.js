@@ -3,6 +3,9 @@
 //   GET | POST /api/mail/stop?t=&e=&k=        → the stop page (mail-center.js); POST = a mail app's one-click (RFC 8058)
 //   POST /api/mail/daily-run[?limit=N]        → the 10:00 member report (member-daily.js), public and idempotent
 //   POST /api/mail/owner-run                  → the owner's daily report (owner-report.js), public and idempotent
+//   POST /api/mail/followup-run[?limit=N]     → the follow-up of buyer requests (rfq-followup.js: directory teasers ~10 minutes after a
+//                                               request, the buyer's closest companies, the team's list, the 48 h reminder, members who
+//                                               registered since), public and idempotent; .github/workflows/rfq-followup.yml every 15 minutes
 //   POST /api/assist/register-help {what, …}  → the assistants' «could not register» tool (mail-center.js) → 200 {ok, text}
 //   GET  /api/me/requests                     → the buyer requests routed to the signed-in member (rfq-route.js)
 //   POST /api/me/requests/reply {ref, message}→ his answer to the buyer, through the platform
@@ -11,6 +14,7 @@ import { mailOn } from "./mail.js";
 import { mailStop, registerHelpTool } from "./mail-center.js";
 import { memberDailyRun } from "./member-daily.js";
 import { ownerRun } from "./owner-report.js";
+import { followUpRun } from "./rfq-followup.js";
 import { teasersOn, teaserCap, memberRequests, replyRequest } from "./rfq-route.js";
 import { authMember, effPlan, bearer, secretOf } from "./auth.js";
 import { checkTool, readBody } from "./websearch.js";
@@ -24,6 +28,7 @@ export async function handleMail(request, env) {
     if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env) });
     if (p === "/api/mail/stop") { if (M !== "GET" && M !== "POST") return json(405, { error: "GET / POST only", code: "method" }, { Allow: "GET, POST" }); return await mailStop(env, url); }
     if (p === "/api/mail/daily-run") { if (M !== "POST") return POST_ONLY(); const r = await memberDailyRun(env, url.origin, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
+    if (p === "/api/mail/followup-run") { if (M !== "POST") return POST_ONLY(); const r = await followUpRun(env, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
     if (p === "/api/mail/owner-run") { if (M !== "POST") return POST_ONLY(); const r = await ownerRun(env, url.origin); return json(r.status, r.body); }
     return json(404, { error: "غير موجود / not found", code: "not_found" });
   } catch (e) { return errOut(e, "mail"); }

@@ -10,7 +10,10 @@
    - directory companies that are NOT registered and have an OFFICIAL company e-mail (functions/_lib/dir-contacts.js) get the TEASER only:
      the title of the request (numbers taken out), sector, municipality, closing date — nothing else: no buyer, no contact, no quantity, no value —
      with the registration link (register.html#basic) and the line that they can answer within one business day once they have an account.
-     Switch: the Pages variable RFQ_TEASER=off stops them; at most TEASER_DAILY_CAP (default 100) a Qatar day, ROUTE.maxDirectory a request.
+     Switch: the Pages variable RFQ_TEASER=off stops them; at most TEASER_DAILY_CAP (default 100) a Qatar day, ROUTE.maxDirectory a request,
+     one a day per address. Since 2026-11-29 the members get the request at once and the directory's teasers follow ~10 minutes later from
+     functions/_lib/rfq-followup.js (the request's closest directory profiles first, the maker of a named product first), with the buyer's
+     closest companies, the team's list and one reminder at 48 h.
    One e-mail per request per recipient (rfq_routes is claimed BEFORE the e-mail goes out), a one-click stop link in every e-mail
    (mail-center.js: «requests» for members, «teaser» for directory companies), and a stopped address never gets that kind again.
    Without D1 / RESEND_API_KEY nothing is sent (fail soft). Never logs an address, a subject or a body. */
@@ -24,7 +27,7 @@ import { directoryContacts, domainOf } from "./dir-contacts.js";
 
 export const ROUTE = Object.freeze({ maxMembers: 40, maxDirectory: 10, teaserDailyCap: 100, minScore: 2, replyMax: 3000, repliesPerRoute: 5, repliesPerDay: 30 });
 export const FULL_FROM = "basic";
-const EM = { DOH: ["الدوحة", "Doha"], RAY: ["الريان", "Al Rayyan"], WAK: ["الوكرة", "Al Wakrah"], KHO: ["الخور والذخيرة", "Al Khor and Al Thakhira"], SHA: ["الشمال", "Al Shamal"], USL: ["أم صلال", "Umm Salal"], DAA: ["الضعاين", "Al Daayen"], SHH: ["الشحانية", "Al Shahaniya"] };
+export const EM = { DOH: ["الدوحة", "Doha"], RAY: ["الريان", "Al Rayyan"], WAK: ["الوكرة", "Al Wakrah"], KHO: ["الخور والذخيرة", "Al Khor and Al Thakhira"], SHA: ["الشمال", "Al Shamal"], USL: ["أم صلال", "Umm Salal"], DAA: ["الضعاين", "Al Daayen"], SHH: ["الشحانية", "Al Shahaniya"] };
 /* the registration form's sectors (functions/_lib/inquiries.js CATEGORIES) as words a request uses */
 const CAT_WORDS = { steel: ["حديد", "صلب", "معادن", "ألمنيوم", "steel", "metal", "aluminium"], wood: ["خشب", "أخشاب", "أثاث", "wood", "furniture"], plastic: ["بلاستيك", "بلاستيكية", "plastic", "pvc"],
   food: ["غذائية", "أغذية", "مواد غذائية", "food"], paper: ["ورق", "كرتون", "تغليف", "paper", "carton", "packaging"], chem: ["كيماويات", "كيميائية", "دهانات", "chemical", "paint"], oil: ["زيوت", "نفط", "بترول", "oil", "petroleum"] };
@@ -65,6 +68,16 @@ export function matchScore(words, cats, municipality, rt) {
 
 /* ---------- the two messages ---------- */
 const dateOnly = d => { const m = /(\d{4})-(\d{2})-(\d{2})/.exec(String(d || "")); return m ? m[0] : ""; };
+/* the closing date of a request: a date it names, else the form's «خلال أسبوع / أسبوعين / شهر» (Within a week / two weeks / a month) or
+   «خلال N يوم» counted from the day it was sent; "" when it names none */
+export function closingDate(deadline, createdIso) {
+  const d = dateOnly(deadline); if (d) return d;
+  const t = String(deadline || "").toLowerCase(), at = Date.parse(String(createdIso || ""));
+  if (!t || !Number.isFinite(at)) return "";
+  const n = /(\d{1,3})\s*(?:يوم|أيام|ايام|days?)/.exec(t);
+  const days = n ? Math.min(365, +n[1]) : /أسبوعين|اسبوعين|two weeks|2 weeks/.test(t) ? 14 : /أسبوع|اسبوع|week/.test(t) ? 7 : /شهرين|two months/.test(t) ? 60 : /شهر|month/.test(t) ? 30 : 0;
+  return days ? new Date(at + days * 864e5).toISOString().slice(0, 10) : "";
+}
 /* the teaser's title: the product asked for, without numbers (no quantity, no value), contacts or links */
 export function teaserTitle(product) {
   let s = maskPII(String(product || "")).replace(/إيميل محجوب|رقم محجوب/g, " ").replace(/https?:\/\/\S+|www\.\S+/gi, " ");
@@ -74,7 +87,7 @@ export function teaserTitle(product) {
 }
 const ASK = q => line(q.company, 160); // the asking company; a private buyer's own name is not passed on
 export function fullMessage(q, member, stop) {
-  const em = EM[q.municipality] || null, city = line(q.city, 100), dl = dateOnly(q.deadline) || line(q.deadline, 60);
+  const em = EM[q.municipality] || null, city = line(q.city, 100), dl0 = dateOnly(q.deadline), dl = dl0 || (q.closes ? `${line(q.deadline, 60)} (${q.closes})` : line(q.deadline, 60));
   const det = lines(maskPII(q.message || ""), 2500), dash = SITE + "/dashboard.html#myrfq";
   const ar = [`طلب عرض سعر جديد يطابق نشاط ${line(member.company, 160) || "شركتكم"} — رقم الطلب ${q.ref}`, "",
     `المنتج المطلوب: ${line(q.product, 200)}`, `الكمية: ${line(q.quantity, 100) || "غير محددة"}`, `القطاع: ${line(q.sector, 100) || "غير محدد"}`,
@@ -91,24 +104,25 @@ export function fullMessage(q, member, stop) {
     footEn: "Made in Qatar Gate — you received this because your company's registered activity matches the request.",
     button: { url: dash, ar: "الرد على الطلب", en: "Answer the request" } }) };
 }
-export function teaserMessage(q, rec, stop, upgrade) {
-  const title = teaserTitle(q.product), em = EM[q.municipality] || null, dl = dateOnly(q.deadline);
+/* reminder = true: the one reminder 48 h later (functions/_lib/rfq-followup.js), same facts */
+export function teaserMessage(q, rec, stop, upgrade, reminder) {
+  const title = teaserTitle(q.product), em = EM[q.municipality] || null, dl = q.closes || dateOnly(q.deadline);
   const region = em ? em : (() => { const c = line(String(q.city || "").replace(/[0-9٠-٩]+/g, " "), 40); return c ? [c, c] : ["قطر", "Qatar"]; })();
   const sector = line(q.sector, 80) || line(rec.sector, 80);
   const reg = SITE + "/register.html#basic";
-  const ar = [`طلب عرض سعر جديد على منصة صنع في قطر قد يهم ${line(rec.company || rec.name, 160) || "شركتكم"}`, "",
+  const ar = [...(reminder ? ["تذكير: هذا الطلب ما زال مفتوحاً ولم يصله رد بعد.", ""] : []), `طلب عرض سعر جديد على منصة صنع في قطر قد يهم ${line(rec.company || rec.name, 160) || "شركتكم"}`, "",
     `الطلب: ${title}`, `القطاع: ${sector || "غير محدد"}`, `البلدية: ${region[0]}`, `آخر موعد: ${dl || "غير محدد"}`, "",
     upgrade ? "تفاصيل الطلب كاملة (الكمية والمواصفات والجهة الطالبة) والرد عليه لمشتركي الباقة الأساسية فأعلى. رقّوا باقتكم وتصلكم الطلبات كاملة، وتقدرون تردّون على هذا الطلب خلال يوم عمل واحد من لوحة المصنع."
       : "تفاصيل الطلب كاملة والرد عليه لأعضاء المنصة. سجّلوا شركتكم في المنصة، وبعد إنشاء الحساب تقدرون تردّون على هذا الطلب خلال يوم عمل واحد من لوحة المصنع، وتصلكم الطلبات المطابقة لنشاطكم أولاً بأول.",
     reg].join("\n");
-  const en = [`A new request for quotation on Made in Qatar Gate that may interest ${line(rec.company || rec.name, 160) || "your company"}`, "",
+  const en = [...(reminder ? ["Reminder: this request is still open and has no answer yet.", ""] : []), `A new request for quotation on Made in Qatar Gate that may interest ${line(rec.company || rec.name, 160) || "your company"}`, "",
     `Request: ${title}`, `Sector: ${sector || "not given"}`, `Municipality: ${region[1]}`, `Closing date: ${dl || "not given"}`, "",
     upgrade ? "The full request (quantity, specifications and who is asking) and answering it are for the Basic plan or above. Upgrade your plan to receive requests in full; you can answer this one within one business day from your factory dashboard."
       : "The full request and answering it are for the platform's members. Register your company on the platform; once your account is created you can answer this request within one business day from your factory dashboard, and the requests that match your activity reach you as they come.",
     reg].join("\n");
-  return { subject: `طلب عرض سعر جديد في قطاعكم: ${title}`, ...bilingual({ lang: "ar", ar, en, stop,
-    footAr: upgrade ? "منصة صنع في قطر — إشعار لعضو مسجّل بطلب يطابق نشاطه." : "منصة صنع في قطر — أُرسل هذا الإشعار إلى البريد الرسمي المنشور لشركتكم، مرة واحدة لهذا الطلب.",
-    footEn: upgrade ? "Made in Qatar Gate — a notice to a registered member about a request that matches his activity." : "Made in Qatar Gate — this notice went to your company's published official e-mail, once for this request.",
+  return { subject: `${reminder ? "تذكير: " : ""}طلب عرض سعر جديد في قطاعكم: ${title}`, ...bilingual({ lang: "ar", ar, en, stop,
+    footAr: upgrade ? "منصة صنع في قطر — إشعار لعضو مسجّل بطلب يطابق نشاطه." : reminder ? "منصة صنع في قطر — تذكير واحد بهذا الطلب إلى البريد الرسمي المنشور لشركتكم، ولا يتكرر." : "منصة صنع في قطر — أُرسل هذا الإشعار إلى البريد الرسمي المنشور لشركتكم، مرة واحدة لهذا الطلب.",
+    footEn: upgrade ? "Made in Qatar Gate — a notice to a registered member about a request that matches his activity." : reminder ? "Made in Qatar Gate — one reminder of this request to your company's published official e-mail; it is not repeated." : "Made in Qatar Gate — this notice went to your company's published official e-mail, once for this request.",
     button: { url: reg, ar: upgrade ? "رقّوا باقتكم" : "سجّلوا شركتكم", en: upgrade ? "Upgrade your plan" : "Register your company" } }) };
 }
 
@@ -122,25 +136,50 @@ const done = (env, ref, email, status, id) => env.DB.prepare("UPDATE rfq_routes 
 export const teaserCap = env => { const n = parseInt(String((env && env.TEASER_DAILY_CAP) || ""), 10); return n >= 0 && n <= 2000 ? n : ROUTE.teaserDailyCap; };
 export const teasersOn = env => String((env && env.RFQ_TEASER) || "on").trim().toLowerCase() !== "off";
 
-/* routes one request (its row in inquiries) → {members, full, teaser, directory, skipped…}. Never throws on a missing table. */
+/* the directory teasers sent on one Qatar day (the first teasers and the 48 h reminders of functions/_lib/rfq-followup.js share the cap) */
+export async function directorySentToday(env, day) {
+  const n = await env.DB.prepare("SELECT COUNT(*) AS n FROM rfq_routes WHERE day = ? AND member_id = '' AND tier = 'teaser' AND status != 'failed'").bind(day).first("n");
+  let r = 0; try { r = await env.DB.prepare("SELECT COUNT(*) AS n FROM rfq_followups WHERE day = ? AND kind = 'reminder' AND status IN ('claimed', 'sent')").bind(day).first("n"); } catch (e) { r = 0; }
+  return (n || 0) + (r || 0);
+}
+/* one directory address already got a teaser or a reminder on this Qatar day */
+export async function sentToAddressOn(env, email, day) {
+  if (await env.DB.prepare("SELECT 1 AS x FROM rfq_routes WHERE to_email = ? AND day = ? AND member_id = '' AND status != 'failed'").bind(email, day).first("x")) return true;
+  try { return !!(await env.DB.prepare("SELECT 1 AS x FROM rfq_followups WHERE to_email = ? AND day = ? AND kind = 'reminder' AND status IN ('claimed', 'sent')").bind(email, day).first("x")); } catch (e) { return false; }
+}
+/* one request's row → the fields the messages use (closes = its closing date, given or counted from «خلال أسبوع …») */
+export function requestFromRow(row) {
+  if (!row || row.kind !== "rfq") return null;
+  const f = jp(row.payload_json, {});
+  return { ref: row.ref, product: f.product || row.subject, quantity: f.quantity, city: f.city, sector: f.sector, deadline: f.deadline, message: f.message || row.message,
+    name: f.name || row.name, company: f.company || row.company, municipality: row.municipality || "", buyer: String(row.email || "").toLowerCase(), lang: row.lang === "en" ? "en" : "ar",
+    status: row.status || "", created_at: row.created_at || "", closes: closingDate(f.deadline, row.created_at) };
+}
+export const REQUEST_COLS = "ref, kind, status, name, company, email, municipality, subject, message, payload_json, lang, created_at";
+export async function requestOf(env, ref) {
+  return requestFromRow(await env.DB.prepare(`SELECT ${REQUEST_COLS} FROM inquiries WHERE ref = ?`).bind(ref).first());
+}
+
+/* routes one request (its row in inquiries) → {members, full, teaser, directory, skipped…}. Never throws on a missing table.
+   opts: directory (default true; false = the registered members only: the directory's teasers wait ~10 minutes, rfq-followup.js),
+   first (directory entries to invite before the word matches: the request's closest directory profiles, the maker of a named product
+   first), members (the registered members, read once by a caller that routes many requests), contacts (tests: their own list). */
 export async function routeRequest(env, ref, opts = {}) {
-  const out = { ok: true, ref, full: 0, teaser_members: 0, directory: 0, stopped: 0, already: 0, failed: 0, capped: 0 };
+  const out = { ok: true, ref, full: 0, teaser_members: 0, directory: 0, stopped: 0, already: 0, failed: 0, capped: 0, busy: 0 };
   if (!env || !env.DB) return { ...out, ok: false, skipped: "db_off" };
   if (!mailOn(env)) return { ...out, ok: false, skipped: "mail_off" };
   const nowMs = opts.nowMs || Date.now(), day = qaDay(nowMs);
   try {
-    const row = await env.DB.prepare("SELECT ref, kind, name, company, email, municipality, subject, message, payload_json FROM inquiries WHERE ref = ?").bind(ref).first();
-    if (!row || row.kind !== "rfq") return { ...out, ok: false, skipped: "not_rfq" };
-    const f = jp(row.payload_json, {});
-    const q = { ref: row.ref, product: f.product || row.subject, quantity: f.quantity, city: f.city, sector: f.sector, deadline: f.deadline, message: f.message || row.message,
-      name: f.name || row.name, company: f.company || row.company, municipality: row.municipality || "", buyer: String(row.email || "").toLowerCase() };
+    const q = await requestOf(env, ref);
+    if (!q) return { ...out, ok: false, skipped: "not_rfq" };
     const rt = rfqText(q);
-    const all = await registeredMembers(env, nowMs);
+    const all = opts.members || await registeredMembers(env, nowMs);
     const members = all.filter(m => m.email && m.email !== q.buyer)
       .map(m => ({ ...m, score: matchScore(m.words, m.cats, m.municipality, rt) })).filter(m => m.score >= ROUTE.minScore)
       .sort((a, b) => (PLAN_LV[b.plan] || 0) - (PLAN_LV[a.plan] || 0) || b.score - a.score).slice(0, ROUTE.maxMembers);
     for (const m of members) {
       const full = (PLAN_LV[m.plan] || 0) >= PLAN_LV[FULL_FROM];
+      if (opts.routed && opts.routed.has(m.email)) { out.already++; continue; }
       if (await isStopped(env, m.email, "requests")) { out.stopped++; continue; }
       if (!(await claim(env, q.ref, { email: m.email, member_id: m.id, company: m.company, name: m.name }, full ? "full" : "teaser", day))) { out.already++; continue; }
       const sp = await stopParts(env, "requests", m.email);
@@ -150,30 +189,39 @@ export async function routeRequest(env, ref, opts = {}) {
       await done(env, q.ref, m.email, r.sent ? "sent" : "failed", r.id);
       if (r.sent) { if (full) out.full++; else out.teaser_members++; } else out.failed++;
     }
-    /* directory companies that are not registered: the teaser only, under the switch and the daily cap */
-    if (teasersOn(env)) {
-      const memberDomains = new Set(all.map(m => m.email.split("@")[1]).filter(Boolean));
-      const memberNames = new Set(all.map(m => norm(m.company)).filter(Boolean));
-      const list = directoryContacts(opts.contacts)
-        .filter(c => !memberDomains.has(c.email.split("@")[1]) && !memberDomains.has(domainOf(c.website)) && !memberNames.has(norm(c.name)) && c.email !== q.buyer)
-        .map(c => ({ ...c, score: matchScore([c.products, c.sector].filter(Boolean), [], c.municipality, rt) })).filter(c => c.score >= ROUTE.minScore)
-        .sort((a, b) => b.score - a.score).slice(0, ROUTE.maxDirectory);
-      const cap = teaserCap(env);
-      for (const c of list) {
-        const used = await env.DB.prepare("SELECT COUNT(*) AS n FROM rfq_routes WHERE day = ? AND member_id = '' AND tier = 'teaser' AND status != 'failed'").bind(day).first("n");
-        if ((used || 0) >= cap) { out.capped++; continue; }
-        if (await isStopped(env, c.email, "teaser")) { out.stopped++; continue; }
-        if (!(await claim(env, q.ref, { email: c.email, member_id: "", company: c.name }, "teaser", day))) { out.already++; continue; }
-        const sp = await stopParts(env, "teaser", c.email);
-        const msg = teaserMessage(q, { company: c.name, sector: c.sector }, sp.stop, false);
-        const r = await sendMail(env, { to: c.email, id: "rfqt-" + q.ref + "-" + (await keyHash(env, c.email)).slice(0, 12), subject: msg.subject, text: msg.text, html: msg.html, headers: sp.headers,
-          log: { kind: "rfq_teaser", company: c.name, what: "إشعار طلب عرض سعر (عنوان + رابط التسجيل) / RFQ notice (title + registration link) " + q.ref } });
-        await done(env, q.ref, c.email, r.sent ? "sent" : "failed", r.id);
-        if (r.sent) out.directory++; else out.failed++;
-      }
-    }
+    if (opts.directory !== false) await teaseDirectory(env, q, all, opts, out, day);
     return out;
   } catch (e) { if (noTable(e)) return { ...out, ok: false, skipped: "store_off" }; throw e; }
+}
+
+/* directory companies that are not registered: the teaser only, at their official address, under the switch and the daily cap; one per
+   request per address, one a day per address (another request's teaser the same day waits: that request is not sent to it) */
+async function teaseDirectory(env, q, all, opts, out, day) {
+  if (!teasersOn(env)) return;
+  const rt = rfqText(q);
+  const memberDomains = new Set(all.map(m => m.email.split("@")[1]).filter(Boolean));
+  const memberNames = new Set(all.map(m => norm(m.company)).filter(Boolean));
+  const usable = c => !memberDomains.has(c.email.split("@")[1]) && !memberDomains.has(domainOf(c.website)) && !memberNames.has(norm(c.name)) && !memberNames.has(norm(c.name_ar)) && c.email !== q.buyer;
+  const first = directoryContacts(opts.first || []).filter(usable);
+  const scored = directoryContacts(opts.contacts).filter(usable)
+    .map(c => ({ ...c, score: matchScore([c.products, c.sector].filter(Boolean), [], c.municipality, rt) })).filter(c => c.score >= ROUTE.minScore)
+    .sort((a, b) => b.score - a.score);
+  const seen = new Set(), list = [];
+  for (const c of [...first, ...scored]) if (!seen.has(c.email) && list.length < ROUTE.maxDirectory) { seen.add(c.email); list.push(c); }
+  const cap = teaserCap(env);
+  for (const c of list) {
+    if ((await directorySentToday(env, day)) >= cap) { out.capped++; continue; }
+    if (await isStopped(env, c.email, "teaser")) { out.stopped++; continue; }
+    if (await env.DB.prepare("SELECT 1 AS x FROM rfq_routes WHERE inquiry_ref = ? AND to_email = ?").bind(q.ref, c.email).first("x")) { out.already++; continue; }
+    if (await sentToAddressOn(env, c.email, day)) { out.busy++; continue; }
+    if (!(await claim(env, q.ref, { email: c.email, member_id: "", company: c.name }, "teaser", day))) { out.already++; continue; }
+    const sp = await stopParts(env, "teaser", c.email);
+    const msg = teaserMessage(q, { company: c.name, sector: c.sector }, sp.stop, false);
+    const r = await sendMail(env, { to: c.email, id: "rfqt-" + q.ref + "-" + (await keyHash(env, c.email)).slice(0, 12), subject: msg.subject, text: msg.text, html: msg.html, headers: sp.headers,
+      log: { kind: "rfq_teaser", company: c.name, what: "إشعار طلب عرض سعر (عنوان + رابط التسجيل) / RFQ notice (title + registration link) " + q.ref } });
+    await done(env, q.ref, c.email, r.sent ? "sent" : "failed", r.id);
+    if (r.sent) out.directory++; else out.failed++;
+  }
 }
 
 /* ---------- the member's side: GET /api/me/requests, POST /api/me/requests/reply ---------- */

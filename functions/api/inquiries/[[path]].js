@@ -5,6 +5,7 @@ import { json, errOut, readJson, sameOrigin, needDb } from "../../_lib/db.js";
 import { createInquiry } from "../../_lib/inquiries.js";
 import { mailInquiry } from "../../_lib/inquiry-mail.js";
 import { routeRequest } from "../../_lib/rfq-route.js";
+import { followUpRun } from "../../_lib/rfq-followup.js";
 import { registerTrouble, registerHelpAlert } from "../../_lib/mail-center.js";
 
 export async function onRequest(context) {
@@ -23,12 +24,15 @@ export async function onRequest(context) {
   } catch (e) { return errOut(e, "inquiries"); }
 }
 
-/* after the answer, in the background: the sender's and the team's e-mails; a buyer request (rfq) routed to the matching companies
-   (functions/_lib/rfq-route.js); and an instant alert to info@ when the message says its sender wanted to register but could not */
+/* after the answer, in the background: the sender's and the team's e-mails; a buyer request (rfq) routed to the matching REGISTERED
+   members at once (functions/_lib/rfq-route.js; the directory's teasers, the buyer's closest companies and the team's list follow ~10
+   minutes later, functions/_lib/rfq-followup.js, whose small run here also moves the older requests on); and an instant alert to info@
+   when the message says its sender wanted to register but could not */
 async function afterInquiry(env, origin, body, answer) {
   try { await mailInquiry(env, origin, body, answer); } catch (e) { /* never changes the request */ }
   const f = (body && body.fields && typeof body.fields === "object" ? body.fields : body) || {};
-  if (body && body.kind === "rfq") { try { await routeRequest(env, answer.ref); } catch (e) { console.warn("rfq routing failed", e && e.name); } }
+  if (body && body.kind === "rfq") { try { await routeRequest(env, answer.ref, { directory: false }); } catch (e) { console.warn("rfq routing failed", e && e.name); } }
+  try { await followUpRun(env, Date.now(), { limit: 2, light: true }); } catch (e) { console.warn("rfq follow-up failed", e && e.name); }
   const said = [f.subject, f.message].filter(x => typeof x === "string").join("\n");
   if (body && body.kind !== "signup" && registerTrouble(said)) {
     try { await registerHelpAlert(env, { what: said, name: f.name, company: f.company, email: f.email, phone: f.phone, persona: body.source === "maryam" ? "maryam" : "form", page: body.page, verified: true, ref: answer.ref }); } catch (e) { /* the team's copy went anyway */ }

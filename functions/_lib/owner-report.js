@@ -18,7 +18,7 @@ import { NAMES as N } from "./names.js";
 export const OWNER = Object.freeze({ hourQa: 23, titlesPerSection: 60, mailLines: 1500, keepDays: 400 });
 const SEC = { tenders: ["المناقصات", "Tenders"], rfqs: ["طلبات عروض الأسعار", "RFQs"], projects: ["المشاريع", "Projects"], news: ["الأخبار", "News"],
   awards: ["ترسيات العقود", "Contract awards"], factories: ["الشركات في الدليل", "Directory companies"], products: ["المنتجات", "Products"] };
-const KIND_AR = { rfq_full: "طلب مشترٍ كامل لعضو", rfq_teaser: "إشعار طلب (عنوان + رابط التسجيل)", rfq_reply: "رد عضو على مشترٍ", member_daily: "التقرير اليومي لعضو",
+const KIND_AR = { rfq_full: "طلب مشترٍ كامل لعضو", rfq_teaser: "إشعار طلب (عنوان + رابط التسجيل)", rfq_reminder: "تذكير بطلب مفتوح (عنوان + رابط التسجيل)", rfq_buyer_list: "أقرب الشركات لمشترٍ + رابط المتابعة", rfq_team_list: "متابعة طلب للفريق (من وصله الإشعار)", rfq_reply: "رد عضو على مشترٍ", member_daily: "التقرير اليومي لعضو",
   jassim_daily: ("تقرير " + N.advisor.ar + " اليومي + PDF"), jassim_mail: ("إيميل " + N.advisor.ar + " نيابة عن عضو"), inquiry: "تأكيد طلب / فاتورة", signin_code: "رمز الدخول", bank_proof: "إيصال تحويل للفريق",
   activation: "تفعيل حساب", transfer_rejected: "تحويل لم يتأكد", guard_alert: "تنبيه حماية الموقع", alert: "تنبيه فوري للمالك", owner_report: "تقرير المالك", other: "أخرى" };
 

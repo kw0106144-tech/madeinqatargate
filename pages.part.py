@@ -492,6 +492,8 @@ var EN = window.MIGLANG === "en", T = function (a, e) { return EN ? e : a; }, NL
 function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
 function fv(id) { return String($("#" + id).value || "").trim(); }
 var key = window.MIGINQ ? MIGINQ.key() : "", busy = false;
+/* track.html#MQA-… (the link in the platform's e-mails about a request) fills the reference */
+try { var hr = /^#?(MQA-[0-9]{4}-[0-9]{6,})$/i.exec(decodeURIComponent(location.hash || "")); if (hr && $("#tn")) $("#tn").value = hr[1].toUpperCase(); } catch (z) {}
 function err(m, id) { var e = $("#tErr"); e.textContent = m; e.hidden = !m; if (id) { $("#" + id).setAttribute("aria-invalid", "true"); try { $("#" + id).focus(); } catch (z) {} } }
 $("#tf").addEventListener("input", function (e) { if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid"); });
 $("#tf").addEventListener("submit", function (e) {

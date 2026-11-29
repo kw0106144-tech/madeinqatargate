@@ -136,8 +136,10 @@ test("a buyer request: matching members get the FULL request, the company-data p
     assert.ok(n.mail.indexOf(prem) < n.mail.indexOf(full), "the higher plan first");
     assert.ok(prof, "the company-data plan gets the teaser"); assert.doesNotMatch(prof.text, /500|مطلية|شركة المشتري|buyer@/); assert.match(prof.text, /رقّوا باقتكم|register\.html#basic/);
     assert.equal(n.to("food@food-member.qa").length, 0); assert.equal(n.to("old@alu-old.qa").length, 0);
+    /* the directory's teasers wait for the follow-up (~10 minutes, rfq-followup.js): none went with the members' routing */
+    assert.equal(n.mail.filter(m => /^طلب عرض سعر جديد في قطاعكم/.test(m.subject) && !/alu-three/.test(m.to[0])).length, 0);
     /* nobody twice: routing the same request again sends nothing */
-    const before = n.mail.length, again = await routeRequest(env, ref);
+    const before = n.mail.length, again = await routeRequest(env, ref, { directory: false });
     assert.equal(n.mail.length, before); assert.ok(again.already >= 3);
     /* the member's dashboard: the full request; his answer reaches the buyer through the platform (Reply-To = the member) */
     const tb = await signIn(env, n, "basic@alu-member.qa");
@@ -177,8 +179,11 @@ test("directory companies: the teaser only, at their official address, one per r
     assert.equal((await handleMail(new Request(ORIGIN + url.pathname + url.search), env)).status, 200);
     const b = await rfq(env, { ...BUYER, product: "مقاطع ألمنيوم للأبواب" });
     await routeRequest(env, b.ref, { contacts: DIR });
+    assert.equal(n.to("sales@oasis-alu.com").length, 1, "one teaser a day per address: the second request waits");
+    await env.DB.prepare("DELETE FROM rfq_routes WHERE inquiry_ref = ?").bind(b.ref).run();
+    await routeRequest(env, b.ref, { contacts: DIR, nowMs: Date.now() + 864e5 });
     assert.equal(n.to("info@gulf-alu.qa").length, 1, "a stopped address never gets another teaser");
-    assert.equal(n.to("sales@oasis-alu.com").length, 2);
+    assert.equal(n.to("sales@oasis-alu.com").length, 2, "the next day it does");
     /* the daily cap */
     const env2 = envOf({ RESEND_API_KEY: "re_test_dummy", TEASER_DAILY_CAP: "1" });
     const c = await rfq(env2, BUYER); await env2.DB.prepare("DELETE FROM rfq_routes").run();

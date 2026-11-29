@@ -28,7 +28,11 @@ const idx = { built: today, factories: [], products: [], tenders: [], rfqs: [], 
 
 (box.MIGFAC || []).forEach((f, i) => idx.factories.push({ id: "x" + i, name: s(f.name_ar), en: s(f.name_en), sector: s(f.sector_ar), place: s(f.city), products: (f.main_products_ar || []).join("، "), kind: "public_source", url: f.slug ? "/company.html#x-" + encodeURIComponent(f.slug) : "/factories.html" }));
 (box.MIGOLDFAC || []).forEach((f, i) => idx.factories.push({ id: String(i), name: s(f[0]), sector: s(f[1]), place: s(f[2]), products: (f[9] || []).join("، "), about: s(f[8]).slice(0, 300), kind: "member", url: "/company.html#" + i }));
-(box.MIGOLDP || []).forEach((p, i) => idx.products.push({ id: "p" + i, name: s(p[0]), about: s(p[1]).slice(0, 200), cat: s(p[2]), url: "/market.html" }));
+/* a product's maker: data/oldprod.js MIGP2F[i] = the old URL of its company (data/oldfac.js field 7) → that company's profile, so a
+   request naming the product reaches its maker first (functions/_lib/rfq-followup.js) */
+const OLDURL = new Map(); (box.MIGOLDFAC || []).forEach((f, i) => { if (f && f[7]) OLDURL.set(s(f[7]), i); });
+const P2F = box.MIGP2F || [];
+(box.MIGOLDP || []).forEach((p, i) => { const fi = OLDURL.get(s(P2F[i])); idx.products.push({ id: "p" + i, name: s(p[0]), about: s(p[1]).slice(0, 200), cat: s(p[2]), url: "/market.html", ...(fi !== undefined ? { maker: "/company.html#" + fi } : {}) }); });
 
 const seen = new Set();
 const tender = t => { if (!t.title || seen.has(t.key)) return; seen.add(t.key); delete t.key; idx.tenders.push(t); };

@@ -1,0 +1,36 @@
+name: rfq-followup
+
+# «متابعة طلبات المشترين» (functions/_lib/rfq-followup.js, owner 2026-11-29): every 15 minutes the platform moves the buyer requests on —
+# about 10 minutes after a request: the teaser to the matching directory companies at their official address (the maker of a named
+# product first), the buyer of a request no registered member matched gets the closest companies of the directory and the tracking
+# link (once), the team's inbox gets who was notified and who has no usable address (once); one reminder 48 hours later while the request
+# is open and unanswered; a company that registers while a request is open gets it in full; the requests of the last 7 days are caught up.
+# The endpoint is public and idempotent (every step is claimed in D1 before its e-mail, the daily cap and the stop links apply); it handles
+# a few requests a call and answers more:true while some are waiting, so this job calls it until done. No secret is needed here.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rfq-followup
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Follow up the buyer requests
+        run: |
+          set -e
+          echo "### متابعة طلبات المشترين" >> "$GITHUB_STEP_SUMMARY"
+          for i in $(seq 1 12); do
+            out=$(curl -fsS --max-time 120 -X POST -H "Content-Type: application/json" -d '{}' "https://madeinqatargate.pages.dev/api/mail/followup-run?limit=5")
+            echo "$out"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"; echo "$out" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
+            case "$out" in *'"more":true'*) sleep 2 ;; *) break ;; esac
+          done

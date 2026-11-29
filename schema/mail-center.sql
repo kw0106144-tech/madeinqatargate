@@ -94,3 +94,22 @@ CREATE TABLE IF NOT EXISTS mail_alerts (
 );
 CREATE INDEX IF NOT EXISTS mail_alerts_day ON mail_alerts(day, kind);
 CREATE UNIQUE INDEX IF NOT EXISTS mail_alerts_dedupe ON mail_alerts(dedupe) WHERE dedupe != '';
+
+-- the follow-up of a buyer request (owner 2026-11-29 «مفيش ولا طلب اترد عليه»; functions/_lib/rfq-followup.js), one row per step, claimed
+-- BEFORE its e-mail goes out so nothing is sent twice:
+--   run      = the request's follow-up was done (its directory teasers ~10 minutes after it arrived, and the next two rows)
+--   buyer    = the buyer of a request no registered member matched got the closest directory profiles + the tracking link (once)
+--   team     = the team's inbox got who was invited and who has no usable address (once)
+--   reminder = the one reminder teaser to a directory address 48 h after its first teaser (to_email = that address; in the daily cap)
+CREATE TABLE IF NOT EXISTS rfq_followups (
+  inquiry_ref  TEXT NOT NULL,
+  kind         TEXT NOT NULL,                   -- run | buyer | team | reminder
+  to_email     TEXT NOT NULL DEFAULT '',        -- lower case; '' for run / buyer / team
+  day          TEXT NOT NULL,                   -- Qatar day (the reminders share the teasers' daily cap)
+  status       TEXT NOT NULL DEFAULT 'claimed', -- claimed | sent | failed | done | none
+  mail_id      TEXT NOT NULL DEFAULT '',
+  created_at   TEXT NOT NULL,
+  PRIMARY KEY (inquiry_ref, kind, to_email)
+);
+CREATE INDEX IF NOT EXISTS rfq_followups_day ON rfq_followups(day, kind);
+CREATE INDEX IF NOT EXISTS rfq_routes_teasers ON rfq_routes(member_id, tier, status, created_at);
