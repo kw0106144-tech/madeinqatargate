@@ -34,7 +34,7 @@ export async function onRequest(context) {
     }
     /* a tool answers 200 even when nothing matched. Members only (owner 2026-11-28): the full records only with a member's own Bearer
        whose plan includes them; Anam's server call (Maryam talks to visitors) gets the teaser + the members_only hint */
-    if (p === "/api/maryam/lookup") return json(200, await lookup(env, url.origin, body, { full: !!(await oppsMember(request, env)) }));
+    if (p === "/api/maryam/lookup") return json(200, await lookup(env, url.origin, body, { full: !!(await oppsMember(request, env)), persona: "assistant" }));
     return json(404, { error: "not found", code: "not_found" });
   } catch (e) {
     console.error("api error", p, e && e.message);

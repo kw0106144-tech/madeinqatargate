@@ -8,6 +8,8 @@ import { norm, tokens } from "./text.js";
 import { MEMBERS_ONLY_HINT, REGISTER } from "./opps.js";
 import { webOpps, asIndexRows, companyKey } from "./webopps.js";
 import { wnorm } from "./webclassify.js";
+import { readQuery, COUNTRY } from "./lookup-words.js";
+import { nextStep, stepText } from "./next-step.js";
 
 let CACHE = null, CACHE_AT = 0, MOD;
 export function setIndex(idx) { MOD = idx || null; CACHE = null; }
@@ -46,21 +48,29 @@ const MARKETS = { qa: ["qa", ""], qatar: ["qa", ""], local: ["qa", ""], gcc: ["g
 const LABEL = { factories: "شركة", products: "منتج", tenders: "مناقصة", rfqs: "طلب عرض سعر", projects: "مشروع", news: "خبر", zones: "منطقة صناعية", buyers: "شركة ممكن تصير عميل" };
 const STATUS_AR = { open: "مفتوحة", closing_soon: "قربت تقفل", closed: "مقفولة", unknown: "الموعد غير منشور" };
 
+/* opts.persona ("assistant" = Maryam's tool, "advisor" = Jassim's) — the persona rules of 2026-11-29 (lookup-words.js, next-step.js):
+   a place named in the words is the place; a place with nothing is widened (its municipality, then all of Qatar) and `text` SAYS so
+   first; a place the platform does not know is no filter and is said; every answer carries `next_step` and its `text` ends with that one
+   step. Without a persona (the daily reports) the place filters as before. */
 export async function lookup(env, origin, body, opts) {
-  const full = !!(opts && opts.full);
+  const full = !!(opts && opts.full), persona = String((opts && opts.persona) || ""), advisor = persona === "advisor";
   const sectionIn = String(body.section || "").toLowerCase().trim();
   const section = FIELDS[sectionIn] ? sectionIn : ALIAS[sectionIn] || "";
-  const q = String(body.query || "").slice(0, 200);
   if (!section) return { ok: false, text: "حدّد القسم: factories, products, tenders, rfqs, projects, news, zones, buyers.", results: [] };
   const idx = await index(env, origin);
   /* the opportunities the assistants found outside and published (webopps.js, D1 web_opps): merged at request time, same gating */
   const web = WEB_SECTIONS.includes(section) ? asIndexRows(await webOpps(env), section) : [];
   const rows = web.length ? (idx[section] || []).concat(web) : idx[section] || [];
-  const toks = tokens(q), place = norm(body.municipality || body.place || "");
+  const placeRaw = body.municipality || body.place || body.municipality || body.governorate || body.emirate || body.region || body.city || "";
+  const W = readQuery(body.query, placeRaw, { persona: !!persona });
+  const toks = W.fz && section === "zones" ? W.toks.concat(["حره"]) : W.toks, P = W.place;
   const limit = Math.min(10, Math.max(1, parseInt(body.limit, 10) || 6)), page = Math.max(1, parseInt(body.page, 10) || 1);
   const mk = MARKETS[String(body.market || "").toLowerCase()];
   const withClosed = body.include_closed === true || body.include_closed === "true";
-  const scored = [];
+  const lang = String(body.lang || "").toLowerCase() === "en" ? "en" : "ar";
+  const placeOf = r => norm((!full && section === "rfqs" ? r.municipality : r.place) + " " + (r.country || ""));
+  const inAlts = (pt, alts) => alts.some(a => a.length && a.every(t => pt.has(t)));
+  let scored = [];
   for (const r of rows) {
     if ((section === "tenders" || section === "rfqs") && !withClosed && r.status === "closed") continue; // an expired one is never offered as open
     if (section === "tenders" && mk && !mk.includes(r.market || "")) continue;
@@ -71,22 +81,46 @@ export async function lookup(env, origin, body, opts) {
       for (const t of toks) { if (title.includes(t)) sc += 3; else if (hay.includes(t)) sc += 1; }
       if (!sc) continue;
     } else sc = 1;
-    if (place) { if (norm(!full && section === "rfqs" ? r.municipality : r.place).includes(place) || norm(r.country).includes(place)) sc += 2; else if (toks.length) sc -= 1; else continue; }
+    let where = 0;
+    if (P) {
+      const pt = new Set(tokens(placeOf(r)));
+      where = inAlts(pt, P.alts) ? 2 : P.regionAlts.length && inAlts(pt, P.regionAlts) ? 1 : 0;
+      if (!persona) { if (where === 2) sc += 2; else if (toks.length) sc -= 1; else continue; } // as before: the place ranks, or filters a bare listing
+    }
+    if (W.fz && section !== "zones" && /(^| )(ال)?حره( |$)/.test(placeOf(r))) sc += 1;
     if (r.status === "open" || r.status === "closing_soon") sc += 0.5;
-    scored.push([sc, r]);
+    scored.push([sc, r, where]);
+  }
+  /* a persona's place: the rows in it; none → its municipality; none → all of Qatar — said FIRST in `text` (never as if they were there) */
+  let pre = "", relaxed = "", unknown = "";
+  const say = advisor ? "وضّح هذا للعضو" : "وضّحي هذا للعميل";
+  if (P && persona && scored.length) {
+    const lv = scored.some(x => x[2] === 2) ? 2 : scored.some(x => x[2] === 1) ? 1 : 0;
+    if (lv) scored = scored.filter(x => x[2] >= lv);
+    if (lv === 1) { relaxed = P.label; pre = `«${P.label}» نفسها ما طلع فيها شي من هذا، فوسّعت البحث لـ${P.region}: النتايج هذي في ${P.region} ومب في ${P.label} نفسها، ${say}. `; }
+    else if (!lv && P.known) { relaxed = P.label; pre = `«${P.label}» نفسها ما طلع فيها شي من هذا، فوسّعت البحث لكل ${COUNTRY.ar}: النتايج هذي مب في ${P.label}، ${say}. `; }
+    else if (!lv) { unknown = P.label; pre = `«${P.label}» مب مكان في دليل المنصة، فدوّرت في كل ${COUNTRY.ar}. `; }
   }
   scored.sort((a, b) => b[0] - a[0] || String(b[1].deadline || b[1].date || "").localeCompare(String(a[1].deadline || a[1].date || "")));
   const from = (page - 1) * limit, pick = scored.slice(from, from + limit).map(x => shape(section, x[1], full));
-  const n = scored.length, lang = String(body.lang || "").toLowerCase() === "en" ? "en" : "ar";
+  const n = scored.length;
+  /* the directory has no free-zone mark: a «free zone» search is said to be the place's (or the country's) companies; the zones themselves are in section=zones */
+  if (persona && W.fz && section !== "zones" && n && !scored.slice(from, from + limit).some(x => /(^| )(ال)?حره( |$)/.test(placeOf(x[1]))))
+    pre += `الدليل ما يحدد لكل شركة إذا هي داخل منطقة حرة، فهذي نتايج ${P && !relaxed && !unknown ? P.label : "كل " + COUNTRY.ar}؛ والمناطق الحرة نفسها في قسم المناطق (section=zones). `;
+  const tail = persona ? " " + stepText(section, { advisor, lang }) : "";
+  const step = persona ? { next_step: nextStep(section, { advisor }) } : {};
   const text = n
     ? `في المنصة ${n} ${LABEL[section]} مطابقة${section === "tenders" || section === "rfqs" ? " (المفتوحة فقط)" : ""}. هذه ${pick.length} منها.`
     : "خلني أدوّر لك على هذا أوسع، لحظة."; // never «ما لقيت» (owner 2026-11-28): the persona searches outside in the same reply (search_outside)
   const locked = !full && (LOCKED_SECTIONS.includes(section) || (section === "news" && pick.some(x => x.members_only)));
-  if (!n) return { ok: true, section, total: 0, page, has_more: false, text: lang === "en" ? "Let me search wider for this, one moment." : text, results: [], search_outside: true,
-    hint: "Nothing in the platform's own data for these words yet. In this SAME reply call maryam_web_hunt (a seller's product: tenders, RFQs, buyers, new projects) or maryam_web_search (a company, a price, a regulation, news) and answer with what it finds, like a search assistant. Never say «ما لقيت», «ما في», «مب موجود» or \"not found\". The opportunities it finds with an official page are added to the platform by themselves: say the platform has their details.",
+  if (!n) return { ok: true, section, total: 0, page, has_more: false, text: (lang === "en" ? "Let me search wider for this, one moment." : text) + tail, results: [], search_outside: true, ...step,
+    hint: "Nothing in the platform's own data for these words yet. In this SAME reply call maryam_web_hunt (a seller's product: tenders, RFQs, buyers, new projects) or maryam_web_search (a company, a price, a regulation, news) and answer with what it finds, like a search assistant. Never say «ما لقيت», «ما في», «مب موجود» or \"not found\". The opportunities it finds with an official page are added to the platform by themselves: say the platform has their details." +
+      (persona ? " If that web tool answers that it is not switched on, used up or unavailable, never search the platform again with the same words: offer `next_step` at once." : "") +
+      (persona && (section === "factories" || section === "products") ? " If the words are a company's name: that name is not in the platform's directory, which does not mean the company does not exist; ask what it makes (product or activity) and search with that in the same reply." : ""),
     note: "Platform data. Never read links aloud, never name a source." };
   return { ok: true, section, total: n, page, has_more: from + limit < n,
-    text: locked && n ? text + (lang === "en" ? " The details are for members." : " التفاصيل للأعضاء المشتركين.") : text, results: pick,
+    text: pre + (locked && n ? text + (lang === "en" ? " The details are for members." : " التفاصيل للأعضاء المشتركين.") : text) + tail, results: pick,
+    ...(relaxed ? { relaxed_from: relaxed } : {}), ...(unknown ? { place_unknown: unknown } : {}), ...step,
     ...(locked ? { members_only: MEMBERS_ONLY_HINT[lang], register: REGISTER } : {}),
     note: "Platform data. Say only what is here. Never read links aloud, never name a source; kind=public_source means NOT registered on the platform. Status comes from the deadline: never call a closed one open." +
       (locked ? " Members only: these results carry no buyer, value, link, quantity or contact; never guess them, never say who issued it. Read `members_only` (for you, never aloud) and invite registration." : "") };

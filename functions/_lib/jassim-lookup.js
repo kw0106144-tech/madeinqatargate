@@ -41,6 +41,6 @@ export async function jassimLookup(request, env) {
   if (++n > 600) return out(429, { ok: false, code: "rate_limited", text: "طلبات كثيرة، خلني أجرّب بعد شوي.", results: [] });
   const body = await readBody(request);
   if (!body) return out(413, { ok: false, code: "too_large", results: [] });
-  try { return out(200, await lookup(env, new URL(request.url).origin, body, { full: true })); }
+  try { return out(200, await lookup(env, new URL(request.url).origin, body, { full: true, persona: "advisor" })); }
   catch (e) { console.error("jassim lookup", e && e.message); return out(200, { ok: false, text: "صار خلل بسيط، خلني أجرّب مرة ثانية بعد شوي.", results: [] }); }
 }
