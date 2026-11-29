@@ -17,7 +17,7 @@ export const fmtFrom = f => { const n = String((f && f.name) || "").replace(/["\
 /* what the owner's daily report says about a message (functions/_lib/owner-report.js): its kind from the id, one line of what it was.
    A sign-in code is never written down (the subject holds it). */
 const KIND_OF = [[/^code-/, "signin_code"], [/^inq-/, "inquiry"], [/^jassim-daily-/, "jassim_daily"], [/^jassim-/, "jassim_mail"], [/^proof-/, "bank_proof"],
-  [/^act-/, "activation"], [/^rej-/, "transfer_rejected"], [/^guard-/, "guard_alert"]];
+  [/^act-/, "activation"], [/^rej-/, "transfer_rejected"], [/^guard-/, "guard_alert"], [/^inbox-/, "inbox_reply"]];
 export function logLine(m) {
   const id = String((m && m.id) || ""), k = (m && m.log && m.log.kind) || (KIND_OF.find(x => x[0].test(id)) || [0, "other"])[1];
   const what = k === "signin_code" ? "رمز الدخول / Sign-in code" : line1((m && m.log && m.log.what) || (m && m.subject) || "", 300);
@@ -41,7 +41,8 @@ export async function sendMail(env, m) {
   if (r.error !== "mail_off" && r.error !== "bad_message") await logMail(env, m, r);
   return r;
 }
-const HEADER_OK = /^(List-Unsubscribe|List-Unsubscribe-Post|List-Id|X-Entity-Ref-ID)$/;
+/* the automatic answer to the mailbox (inbox-auto.js) also sets the thread and «this is an automatic answer» headers */
+const HEADER_OK = /^(List-Unsubscribe|List-Unsubscribe-Post|List-Id|X-Entity-Ref-ID|Auto-Submitted|X-Auto-Response-Suppress|In-Reply-To|References)$/;
 async function deliver(env, m) {
   if (!mailOn(env)) return { sent: false, error: "mail_off" };
   if (!m || !m.to || !m.subject) return { sent: false, error: "bad_message" };

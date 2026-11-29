@@ -1,0 +1,23 @@
+# The e-mail Worker "madeinqatargate-inbox" (worker-inbox/src/index.js): Cloudflare Email Routing hands it the copy of the platform mailbox
+# that the owner's mail server forwards to inbox@reply.madeinqatar.qa; it writes one row into inbox_queue (schema/inbox.sql) and pings
+# the site, which answers (functions/_lib/inbox-auto.js). Deployed by .github/workflows/deploy-inbox.yml (never by hand from a session).
+# No secrets, no routes, no HTTP address: the only way in is the Email Routing rule «Send to a Worker» (docs/inbox-auto-reply.md).
+name = "madeinqatargate-inbox"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+preview_urls = false
+
+# The site the Worker pings after it stored a message (public, idempotent POST /api/mail/inbox-run); the second address is tried when the
+# first one does not answer. Not secrets. The domain madeinqatar.qa is not on Cloudflare yet (pending, 2026-11-29) and still serves the
+# old site, so the Worker pings the Pages address only (it keeps working after the domain moves); SITE_FALLBACK stays empty.
+[vars]
+SITE_ORIGIN = "https://madeinqatargate.pages.dev"
+SITE_FALLBACK = ""
+
+# The SAME D1 database as the site (wrangler.toml at the repository root). The deploy workflow looks the id up by name and writes it
+# into the runner's copy, like deploy/ci-deploy.sh does for the site.
+[[d1_databases]]
+binding = "DB"
+database_name = "mqa-db"
+database_id = "00000000-0000-0000-0000-000000000000"

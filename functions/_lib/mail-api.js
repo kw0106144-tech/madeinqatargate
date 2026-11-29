@@ -1,5 +1,5 @@
 // The mail centre's endpoints (functions/api/mail/[[path]].js, functions/api/assist/[[path]].js, functions/api/me/requests/[[path]].js):
-//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap}   (booleans and the cap only)
+//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap, inbox}   (booleans and the cap only)
 //   GET | POST /api/mail/stop?t=&e=&k=        → the stop page (mail-center.js); POST = a mail app's one-click (RFC 8058)
 //   POST /api/mail/daily-run[?limit=N]        → the 10:00 member report (member-daily.js), public and idempotent
 //   POST /api/mail/owner-run                  → the owner's daily report (owner-report.js), public and idempotent
@@ -7,16 +7,20 @@
 //                                               request, the buyer's closest companies, the team's list, the 48 h reminder, members who
 //                                               registered since), public and idempotent; .github/workflows/rfq-followup.yml every 15 minutes
 //                                               + the one order reminder of functions/_lib/orders.js (3 days after «تم التسليم»)
+//                                               + the mailbox's waiting messages (the next line)
+//   POST /api/mail/inbox-run[?limit=N]        → the automatic answer to the platform's mailbox (inbox-auto.js): the rows the e-mail Worker
+//                                               worker-inbox/ queued; public, idempotent, rate-limited; the Worker pings it after each message
 //   POST /api/assist/register-help {what, …}  → the assistants' «could not register» tool (mail-center.js) → 200 {ok, text}
 //   GET  /api/me/requests                     → the buyer requests routed to the signed-in member (rfq-route.js)
 //   POST /api/me/requests/reply {ref, message}→ his answer to the buyer, through the platform
-import { json, errOut, readJson, sameOrigin, needDb } from "./db.js";
+import { json, errOut, readJson, sameOrigin, needDb, ipHash, rateOk } from "./db.js";
 import { mailOn } from "./mail.js";
 import { mailStop, registerHelpTool } from "./mail-center.js";
 import { memberDailyRun } from "./member-daily.js";
 import { ownerRun } from "./owner-report.js";
 import { followUpRun } from "./rfq-followup.js";
 import { ordersRemind } from "./orders.js";
+import { inboxRun, inboxOn } from "./inbox-auto.js";
 import { teasersOn, teaserCap, memberRequests, replyRequest } from "./rfq-route.js";
 import { authMember, effPlan, bearer, secretOf } from "./auth.js";
 import { checkTool, readBody } from "./websearch.js";
@@ -27,7 +31,7 @@ export async function handleMail(request, env) {
   env = env || {};
   const url = new URL(request.url), p = url.pathname.replace(/\/+$/, ""), M = request.method;
   try {
-    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env) });
+    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env), inbox: inboxOn(env) });
     if (p === "/api/mail/stop") { if (M !== "GET" && M !== "POST") return json(405, { error: "GET / POST only", code: "method" }, { Allow: "GET, POST" }); return await mailStop(env, url); }
     if (p === "/api/mail/daily-run") { if (M !== "POST") return POST_ONLY(); const r = await memberDailyRun(env, url.origin, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
     if (p === "/api/mail/followup-run") {
@@ -35,7 +39,17 @@ export async function handleMail(request, env) {
       const r = await followUpRun(env, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 });
       /* the one reminder to buyers to confirm receipt / rate a purchase order (functions/_lib/orders.js) rides on the same 15-minute run */
       let orders = null; try { orders = await ordersRemind(env, Date.now()); } catch (e) { console.warn("orders reminder failed", e && e.name); }
-      return json(r.status, r.body && typeof r.body === "object" ? { ...r.body, orders } : r.body);
+      /* and the mailbox's waiting messages (functions/_lib/inbox-auto.js), so a lost ping of the e-mail Worker leaves nothing behind */
+      let inbox = null; try { inbox = (await inboxRun(env, Date.now())).body; } catch (e) { console.warn("inbox run failed", e && e.name); }
+      return json(r.status, r.body && typeof r.body === "object" ? { ...r.body, orders, inbox } : r.body);
+    }
+    if (p === "/api/mail/inbox-run") {
+      if (M !== "POST") return POST_ONLY();
+      /* public on purpose (the e-mail Worker worker-inbox/ has no secret): idempotent — every row is claimed in D1 before anything is
+         sent — and rate-limited per network; it answers counts only */
+      if (env.DB) { const net = await ipHash(request, env).catch(() => ""); if (!(await rateOk(env, "inboxrun|" + net, 30, 60).catch(() => true))) return json(429, { error: "طلبات كثيرة، حاول بعد قليل / Too many requests, try again shortly", code: "rate_limited" }, { "Retry-After": "60" }); }
+      const r = await inboxRun(env, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 });
+      return json(r.status, r.body);
     }
     if (p === "/api/mail/owner-run") { if (M !== "POST") return POST_ONLY(); const r = await ownerRun(env, url.origin); return json(r.status, r.body); }
     return json(404, { error: "غير موجود / not found", code: "not_found" });

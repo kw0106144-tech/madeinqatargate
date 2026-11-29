@@ -1,0 +1,15 @@
+{
+  "name": "madeinqatargate-inbox",
+  "private": true,
+  "type": "module",
+  "description": "E-mail Worker of Made in Qatar Gate: writes a forwarded copy of the platform mailbox into D1 (inbox_queue); the site answers it",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "postal-mime": "4.2.1"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
