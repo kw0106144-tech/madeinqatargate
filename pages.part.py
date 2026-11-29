@@ -253,7 +253,7 @@ PAGES['cities'] = ('المناطق الصناعية والحرة – صنع في
 <main class="wrap pbody2" id="top">
   <div class="ctabs" id="ctabs" role="tablist"></div>
   <div id="city"></div>
-  <div class="card2"><h2>المناطق الصناعية والحرة حسب البلدية</h2><p class="muted">اختر منطقة لعرض مصانع إمارتها في دليل المصانع، أو افتح صفحة البلدية لعرض مناقصاتها ومنتجاتها ومشاريعها.</p><div class="allc" id="allc"></div></div>
+  <div class="card2"><h2>المناطق الصناعية والحرة حسب البلدية</h2><p class="muted">اختر منطقة لعرض مصانع بلديتها في دليل المصانع، أو افتح صفحة البلدية لعرض مناقصاتها ومنتجاتها ومشاريعها.</p><div class="allc" id="allc"></div></div>
 </main>
 ''', '''
 var CITY = [
