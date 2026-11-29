@@ -302,6 +302,7 @@ test("the owner's daily report has the line: answered / not answered by reason (
     await one(env, { from: "sales@news.example", subject: "Offers", body: "x", headers: [["list-id", "<news.example>"]] });
     await one(env, { from: "billing@payments-portal.example", subject: "Payment Successful", body: "Your payment was successful." });
     await put(env, { from: "late@late-co.example", subject: "hi", body: "hi" });                                        // still waiting
+    await env.DB.prepare("UPDATE mail_log SET day = '2026-11-29'").run();           // the mail log stamps the real clock's day: pin it to the test's day
     const rep = await ownerReport(env, ORIGIN, T0, "2026-11-29");
     assert.match(rep.text, /الرد التلقائي على بريد المنصة اليوم \/ Mailbox auto-answer today: 1 رد \/ answered · 2 بلا رد \/ not answered · 0 لم يُرسل \/ failed · 1 في الانتظار \/ waiting/);
     assert.match(rep.text, /قائمة بريدية \/ list or bulk: 1/); assert.match(rep.text, /عبارات احتيال \/ phishing words: 1/);
