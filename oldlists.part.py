@@ -115,8 +115,9 @@ RIN.forEach(function (t, i) { if (t && catOf(t) === KIND) add(real(t, i, true));
 
 function stOf(o) {
   if (!o.close) return KIND === "t" && o.k === "old" && o.x[2] === "منتهية" ? "منتهية" : "الموعد غير منشور";
-  var n = ddays(o.close);
-  return KIND === "t" ? (n <= 0 ? "منتهية" : n <= 7 ? "تنتهي قريباً" : "سارية") : (n <= 0 ? "مغلق" : "مفتوح");
+  /* the one rule (site.py MIGOPEN = functions/_lib/open.js): open only while the closing date is after today's Qatar date */
+  var open = window.MIGOPEN ? MIGOPEN(o.close) : ddays(o.close) > 0, n = ddays(o.close);
+  return KIND === "t" ? (!open ? "منتهية" : n <= 7 ? "تنتهي قريباً" : "سارية") : (!open ? "مغلق" : "مفتوح");
 }
 D.forEach(function (o) { o.st = stOf(o); });
 function isOpen(s) { return s === "سارية" || s === "تنتهي قريباً" || s === "مفتوح"; }

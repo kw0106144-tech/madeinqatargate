@@ -134,14 +134,17 @@ test("a buyer request: matching members get the FULL request, the company-data p
       assert.match(m.text, /api\/mail\/stop\?t=requests/); assert.match(m.html, /api\/mail\/stop\?t=requests/);
     }
     assert.ok(n.mail.indexOf(prem) < n.mail.indexOf(full), "the higher plan first");
-    assert.ok(prof, "the company-data plan gets the teaser"); assert.doesNotMatch(prof.text, /500|مطلية|شركة المشتري|buyer@/); assert.match(prof.text, /رقّوا باقتكم|register\.html#basic/);
+    /* the company-data plan gets the teaser: the product with its quantity (owner 2026-11-29), never the buyer, his notes or a contact */
+    assert.ok(prof, "the company-data plan gets the teaser"); assert.match(prof.text, /الكمية: 500 قطعة/); assert.doesNotMatch(prof.text + prof.html, /مطلية|شركة المشتري|سالم|buyer@|0501234567|123 4567/);
+    assert.match(prof.text, /ترقية باقتكم إلى الباقة الأساسية فأعلى:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/); assert.match(prof.text, /please upgrade to the Basic plan or above/);
     assert.equal(n.to("food@food-member.qa").length, 0); assert.equal(n.to("old@alu-old.qa").length, 0);
     /* the directory's teasers wait for the follow-up (~10 minutes, rfq-followup.js): none went with the members' routing */
     assert.equal(n.mail.filter(m => /^طلب عرض سعر جديد في قطاعكم/.test(m.subject) && !/alu-three/.test(m.to[0])).length, 0);
     /* nobody twice: routing the same request again sends nothing */
     const before = n.mail.length, again = await routeRequest(env, ref, { directory: false });
     assert.equal(n.mail.length, before); assert.ok(again.already >= 3);
-    /* the member's dashboard: the full request; his answer reaches the buyer through the platform (Reply-To = the member) */
+    /* the member's dashboard: the full request; his answer reaches the buyer through the platform — the buyer's reply goes to the
+       platform's team mailbox, never to the supplier's own (owner 2026-11-29) */
     const tb = await signIn(env, n, "basic@alu-member.qa");
     const list = await (await handleMeRequests(rq("/api/me/requests", { token: tb }), env)).json();
     assert.equal(list.requests.length, 1); assert.equal(list.requests[0].ref, ref); assert.equal(list.requests[0].quantity, "500 قطعة");
@@ -149,10 +152,15 @@ test("a buyer request: matching members get the FULL request, the company-data p
     const rep = await handleMeRequests(rq("/api/me/requests/reply", { method: "POST", token: tb, body: { ref, message: "نقدر نورّد خلال أسبوعين، السعر حسب المواصفات." } }), env);
     assert.equal(rep.status, 200);
     const toBuyer = n.to("buyer@buyer-co.qa").pop();
-    assert.match(toBuyer.text, /نقدر نورّد خلال أسبوعين/); assert.equal(toBuyer.reply_to, "basic@alu-member.qa");
+    assert.match(toBuyer.text, /نقدر نورّد خلال أسبوعين/); assert.equal(toBuyer.reply_to, "info@madeinqatar.qa");
+    assert.doesNotMatch(JSON.stringify(toBuyer), /basic@alu-member\.qa|alu-member/, "the supplier's mailbox is nowhere in the buyer's e-mail (not even inside a company name)");
+    assert.doesNotMatch(toBuyer.text, /اضغط «رد»|press «Reply»/);
+    assert.match(toBuyer.text, /للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html/);
+    assert.match(toBuyer.text, /For direct dealing with suppliers, more quotes and following tenders, please register on the platform:\nhttps:\/\/madeinqatar\.qa\/register\.html/);
     const tp = await signIn(env, n, "profile@alu-three.qa");
     const pl = await (await handleMeRequests(rq("/api/me/requests", { token: tp }), env)).json();
-    assert.equal(pl.requests[0].locked, true); assert.equal(pl.requests[0].quantity, undefined);
+    assert.equal(pl.requests[0].locked, true); assert.equal(pl.requests[0].quantity, undefined); assert.equal(pl.requests[0].from, undefined); assert.equal(pl.requests[0].details, undefined);
+    assert.equal(pl.requests[0].items[0].qty, "500 قطعة"); assert.doesNotMatch(JSON.stringify(pl), /شركة المشتري|سالم|مطلية|buyer@|0501234567/);   // what the invitation shows, nothing more
     assert.equal((await handleMeRequests(rq("/api/me/requests/reply", { method: "POST", token: tp, body: { ref, message: "نقدر نورّد هذا المنتج بسرعة." } }), env)).status, 403);
     assert.equal((await handleMeRequests(rq("/api/me/requests"), env)).status, 401);
   } finally { n.restore(); }
@@ -169,7 +177,11 @@ test("directory companies: the teaser only, at their official address, one per r
     assert.ok(t); assert.equal(n.to("ahmed.k@person-alu.qa").length + n.to("info@gmail.com").length + n.to("info@food.qa").length, 0);
     assert.match(t.text, /الطلب: توريد قطعة مقاطع ألمنيوم للنوافذ|الطلب: توريد مقاطع ألمنيوم للنوافذ/); assert.match(t.text, /القطاع: المعادن/); assert.match(t.text, /البلدية: الدوحة/);
     assert.match(t.text, /آخر موعد: 2099-12-15/); assert.match(t.text, /register\.html#basic/); assert.match(t.text, /خلال يوم عمل واحد/); assert.match(t.text, /within one business day/);
-    for (const x of [/500/, /مطلية/, /شركة المشتري/, /سالم/, /buyer@/, /0501234567/, new RegExp(a.ref)]) assert.doesNotMatch(t.text + t.html + t.subject, x);
+    /* owner 2026-11-29: the invitation shows the product with its quantity, then the registration line; never the buyer, his notes or a contact */
+    assert.match(t.text, /الأصناف المطلوبة \(1\):\n1\. .*مقاطع ألمنيوم للنوافذ — الكمية: 500 قطعة/); assert.match(t.text, /Requested items \(1\):\n1\. .* — Quantity: 500 قطعة/);
+    assert.match(t.text, /للاطلاع على طلب عرض السعر كاملاً وإرسال عرضكم للمشتري يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
+    assert.match(t.text, /To see the full request for quotation and send your quote to the buyer, please register on the platform:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
+    for (const x of [/مطلية/, /شركة المشتري/, /سالم/, /buyer@/, /buyer-co/, /0501234567/, /123 4567/, new RegExp(a.ref)]) assert.doesNotMatch(t.text + t.html + t.subject, x);
     assert.match(t.headers["List-Unsubscribe"], /t=teaser/);
     /* one per request */
     r = await routeRequest(env, a.ref, { contacts: DIR }); assert.equal(r.directory, 0); assert.equal(n.to("info@gulf-alu.qa").length, 1);

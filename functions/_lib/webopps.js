@@ -33,6 +33,7 @@
    The static data files change only with the daily commit; these rows appear at once. */
 import { wnorm, canonUrl, bareHost, onHost, PORTALS, ENTITIES, AGGREGATORS, DIRECTORIES, MARKETS_B2B, NEWS, isAward, urlPII, personalLink } from "./webclassify.js";
 import { maskPII, MASK_EMAIL, MASK_PHONE, plain, qaDay, sha256 } from "./websearch.js";
+import { statusOf as openStatus } from "./open.js";
 
 export const WO_KINDS = Object.freeze({ tender: "tenders", rfq: "rfqs", project: "projects", award: "awards", buyer: "buyers", news: "news" });
 export const DAILY_CAP = 60, PER_HUNT = 10, MAX_AHEAD_DAYS = 400, PROJECT_DAYS = 180, AWARD_DAYS = 120, READ_TTL_MS = 60e3;
@@ -198,7 +199,7 @@ export async function publish(env, recs, { known = null, nowMs = Date.now() } = 
   return res;
 }
 
-/* the rows still worth showing: tenders / RFQs until their closing date, projects 180 days, awards 120 days, news 30 days, buyers 365 days
+/* the rows still worth showing: tenders / RFQs while they are open (the closing date strictly after today: functions/_lib/open.js), projects 180 days, awards 120 days, news 30 days, buyers 365 days
    (cached a minute) */
 export async function webOpps(env, nowMs = Date.now()) {
   const db = dbOf(env); if (!db) return [];
@@ -206,17 +207,14 @@ export async function webOpps(env, nowMs = Date.now()) {
   const today = TODAY(nowMs), pj = TODAY(nowMs - PROJECT_DAYS * 864e5), aw = TODAY(nowMs - AWARD_DAYS * 864e5), nw = TODAY(nowMs - NEWS_SHOW_DAYS * 864e5), by = TODAY(nowMs - BUYER_DAYS * 864e5);
   let rows = [];
   try {
-    rows = ((await db.prepare("SELECT id, kind, title, place, market, sector, deadline, published, url, host, about, created_day FROM web_opps WHERE hidden = 0 AND ((kind IN ('tenders','rfqs') AND deadline >= ?) OR (kind = 'projects' AND created_day >= ?) OR (kind = 'awards' AND created_day >= ?) OR (kind = 'news' AND created_day >= ?) OR (kind = 'buyers' AND created_day >= ?)) ORDER BY created_at DESC LIMIT 400")
+    rows = ((await db.prepare("SELECT id, kind, title, place, market, sector, deadline, published, url, host, about, created_day FROM web_opps WHERE hidden = 0 AND ((kind IN ('tenders','rfqs') AND deadline > ?) OR (kind = 'projects' AND created_day >= ?) OR (kind = 'awards' AND created_day >= ?) OR (kind = 'news' AND created_day >= ?) OR (kind = 'buyers' AND created_day >= ?)) ORDER BY created_at DESC LIMIT 400")
       .bind(today, pj, aw, nw, by).all()) || {}).results || [];
   } catch (e) { if (!noTable(e)) console.error("web-opps read", (e && e.message) || e); rows = []; }
   READ = { at: nowMs, rows, db };
   return rows;
 }
-export function statusOf(deadline, nowMs = Date.now()) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(deadline || ""))) return "unknown";
-  const today = TODAY(nowMs); if (deadline < today) return "closed";
-  return (Date.parse(deadline) - Date.parse(today)) / 864e5 <= 7 ? "closing_soon" : "open";
-}
+/* the one rule of functions/_lib/open.js: a notice that closes today is closed */
+export const statusOf = (deadline, nowMs = Date.now()) => openStatus(/^\d{4}-\d{2}-\d{2}$/.test(String(deadline || "")) ? deadline : "", nowMs);
 /* what a visitor may see of a row (the teaser): a buyer's teaser is its sector and place only (its name is a member's detail);
    a news item's is its title and date */
 export const teaser = (r, nowMs = Date.now()) => r.kind === "buyers"

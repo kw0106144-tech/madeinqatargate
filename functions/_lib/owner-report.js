@@ -17,11 +17,12 @@ import { awards } from "./member-daily.js";
 import { ordersDayBlock } from "./orders.js";
 import { inboxDayBlock } from "./inbox-auto.js";
 import { NAMES as N } from "./names.js";
+import { closingDay } from "./open.js";
 
 export const OWNER = Object.freeze({ hourQa: 23, titlesPerSection: 60, mailLines: 1500, keepDays: 400 });
 const SEC = { tenders: ["المناقصات", "Tenders"], rfqs: ["طلبات عروض الأسعار", "RFQs"], projects: ["المشاريع", "Projects"], news: ["الأخبار", "News"],
   awards: ["ترسيات العقود", "Contract awards"], factories: ["الشركات في الدليل", "Directory companies"], products: ["المنتجات", "Products"] };
-const KIND_AR = { rfq_full: "طلب مشترٍ كامل لعضو", rfq_teaser: "إشعار طلب (عنوان + رابط التسجيل)", rfq_reminder: "تذكير بطلب مفتوح (عنوان + رابط التسجيل)", rfq_buyer_list: "أقرب الشركات لمشترٍ + رابط المتابعة", rfq_team_list: "متابعة طلب للفريق (من وصله الإشعار)", rfq_reply: "رد عضو على مشترٍ", order_mail: "الطلبيات وأوامر الشراء", member_daily: "التقرير اليومي لعضو",
+const KIND_AR = { rfq_full: "طلب مشترٍ كامل لعضو", rfq_teaser: "دعوة لطلب (الأصناف والكميات + رابط التسجيل)", rfq_reminder: "تذكير بطلب مفتوح (الأصناف والكميات + رابط التسجيل)", rfq_buyer_list: "أقرب الشركات لمشترٍ + رابط المتابعة", rfq_team_list: "متابعة طلب للفريق (من وصله الإشعار)", rfq_reply: "رد عضو على مشترٍ", order_mail: "الطلبيات وأوامر الشراء", member_daily: "التقرير اليومي لعضو",
   jassim_daily: ("تقرير " + N.advisor.ar + " اليومي + PDF"), jassim_mail: ("إيميل " + N.advisor.ar + " نيابة عن عضو"), inquiry: "تأكيد طلب / فاتورة", signin_code: "رمز الدخول", bank_proof: "إيصال تحويل للفريق",
   activation: "تفعيل حساب", transfer_rejected: "تحويل لم يتأكد", guard_alert: "تنبيه حماية الموقع", inbox_reply: "رد تلقائي على بريد المنصة", alert: "تنبيه فوري للمالك", owner_report: "تقرير المالك", other: "أخرى" };
 
@@ -42,6 +43,13 @@ export async function published(env, origin) {
   for (const s of ["tenders", "rfqs", "projects", "news", "factories", "products"]) out[s] = (idx[s] || []).map(x => ({ k: h32(s + "|" + (x.id || "") + "|" + (x.title || x.name || "")), t: x.title || x.name || "", d: dateOf(s, x), place: x.place || x.municipality || x.country || "" }));
   out.awards = (await awards(env, origin)).map(a => ({ k: h32("awards|" + a.key), t: a.title, d: a.date, place: a.place }));
   return out;
+}
+
+/* what is OPEN on the report's day, by the one rule of functions/_lib/open.js (the closing date strictly after that day: a notice that
+   closes that day is closed) — the same count the pages show; a row without a closing date is not counted as open */
+export async function openCounts(env, origin, day) {
+  const idx = await index(env, origin), n = s => (idx[s] || []).filter(x => { const c = closingDay(x.deadline); return !!c && c > day; }).length;
+  return { tenders: n("tenders"), rfqs: n("rfqs") };
 }
 
 const csvCell = v => { const s = String(v == null ? "" : v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
@@ -71,6 +79,8 @@ export async function ownerReport(env, origin, nowMs = Date.now(), forDay) {
     for (const x of xs.slice(0, OWNER.titlesPerSection)) L.push(`  - ${line(x.t, 160)}${x.place ? " · " + line(x.place, 60) : ""}`);
     if (xs.length > OWNER.titlesPerSection) L.push(`  … +${xs.length - OWNER.titlesPerSection}`);
   }
+  const open = await openCounts(env, origin, day);
+  L.push("", `المفتوح الآن (موعد الإغلاق بعد ${day}؛ ما يُغلق اليوم مغلق) / Open now (closing after ${day}; a notice closing today is closed): مناقصات / tenders ${open.tenders} · طلبات عروض أسعار / RFQs ${open.rfqs}`);
   const byKind = {}; for (const m of mails) byKind[m.kind] = (byKind[m.kind] || 0) + 1;
   L.push("", `الرسائل المرسلة اليوم / E-mails today: ${mails.length} (${sent} أُرسلت / sent, ${mails.length - sent} لم تُرسل / failed)`);
   for (const [k, n] of Object.entries(byKind).sort((a, b) => b[1] - a[1])) L.push(`  ${KIND_AR[k] || k} / ${k}: ${n}`);
@@ -89,7 +99,7 @@ export async function ownerReport(env, origin, nowMs = Date.now(), forDay) {
   for (const s of stops) L.push(`  ${String(s.stopped_at).slice(11, 16)}Z · ${line(s.company, 80) || "-"} · ${s.to_email} · ${s.kind}`);
   for (const s of jassimStops) L.push(`  ${String(s.updated_at).slice(11, 16)}Z · ${line(s.company, 80) || "-"} · ${s.email || s.member_id} · jassim_daily`);
   const csv = "time_utc,kind,company,email,what,status\n" + mails.map(m => [m.created_at, m.kind, m.co, m.to_email, m.what, m.status].map(csvCell).join(",")).join("\n") + "\n";
-  return { day, snap, text: L.join("\n"), csv, counts: { published: totalNew, ...Object.fromEntries(Object.keys(SEC).map(s => [s, fresh[s].length])), mails: mails.length, sent, alerts: alerts.length, stops: stops.length + jassimStops.length, ...(ord.counts ? { orders: ord.counts } : {}), ...(box.counts ? { inbox: box.counts } : {}) }, baseline: !old };
+  return { day, snap, text: L.join("\n"), csv, counts: { published: totalNew, open, ...Object.fromEntries(Object.keys(SEC).map(s => [s, fresh[s].length])), mails: mails.length, sent, alerts: alerts.length, stops: stops.length + jassimStops.length, ...(ord.counts ? { orders: ord.counts } : {}), ...(box.counts ? { inbox: box.counts } : {}) }, baseline: !old };
 }
 
 export async function ownerRun(env, origin, nowMs = Date.now()) {

@@ -5,9 +5,11 @@
    also a small run after each new request):
    1. the request's closest profiles in the platform's directory (the build's index, functions/_gen/maryam-index.js), the MAKER of a
       product it names first (a market product → its company, data/oldprod.js MIGP2F; a «company.html#N» the market basket wrote);
-   2. ~10 minutes after it arrived (so a spam request can be seen first) and only while it is open (not past its closing date, at most 30
-      days, no member's answer yet), the directory teaser (rfq-route.js teaserMessage: title, sector, municipality, closing date, the
-      registration link and «answer within one business day once registered»; never the buyer, a contact, a quantity or a value) goes to
+   2. ~10 minutes after it arrived (so a spam request can be seen first) and only while it is open (its closing date after today — a
+      request that closes today is closed: functions/_lib/open.js — at most 30 days, no member's answer yet), the directory teaser
+      (rfq-route.js teaserMessage: title, sector, municipality, closing date, the requested items with quantity, specifications and delivery
+      time, then «للاطلاع على طلب عرض السعر كاملاً وإرسال عرضكم للمشتري يرجى التسجيل» and the registration link; never the buyer's name,
+      company, contact or exact address, never a price or the request's free notes — owner 2026-11-29) goes to
       those profiles that have an OFFICIAL company address (functions/_lib/dir-contacts.js: a role mailbox on the company's own domain,
       read on its own page; never a person, never free mail), then to the other matching directory addresses as before: one per request
       per address, one a day per address, the daily cap TEASER_DAILY_CAP, the stop link «teaser», the switch RFQ_TEASER;
@@ -31,6 +33,7 @@ import { line, keyHash, rateOk } from "./db.js";
 import { tokens, norm } from "./text.js";
 import { isEmail } from "./inquiries.js";
 import { SITE, qaDay, isStopped, stopParts, teamTo } from "./mail-center.js";
+import { isClosed, lastOpenDay } from "./open.js";
 import { EM, ROUTE, teaserTitle, teaserMessage, teaserCap, teasersOn, registeredMembers, routeRequest, requestOf, requestFromRow, REQUEST_COLS,
   directorySentToday, sentToAddressOn, matchScore, rfqText } from "./rfq-route.js";
 import { directoryContacts } from "./dir-contacts.js";
@@ -107,12 +110,14 @@ export function isOpen(q, nowMs = Date.now()) {
   if (!q || CLOSED.test(String(q.status || ""))) return false;
   const at = Date.parse(q.created_at);
   if (!Number.isFinite(at) || nowMs - at > FOLLOW.openDays * DAY) return false;
-  return !(q.closes && q.closes < qaDay(nowMs));
+  return !isClosed(q.closes, nowMs);                       // the one rule (functions/_lib/open.js): a request that closes today is closed
 }
-/* the last day a company that registers still gets the request: its closing date, at most 30 days after it was sent */
+/* the last day a company that registers still gets the request: the day BEFORE its closing date (it is closed on that date), at most 30
+   days after it was sent */
 export function openUntil(q) {
   const at = Date.parse(q.created_at), cap = Number.isFinite(at) ? new Date(at + FOLLOW.openDays * DAY + 3 * HOUR).toISOString().slice(0, 10) : "";
-  return q.closes && (!cap || q.closes < cap) ? q.closes : cap;
+  const last = lastOpenDay(q.closes);
+  return last && (!cap || last < cap) ? last : cap;
 }
 async function answered(env, ref) {
   try { return !!(await env.DB.prepare("SELECT 1 AS x FROM rfq_replies WHERE inquiry_ref = ? AND status = 'sent' LIMIT 1").bind(ref).first("x")); } catch (e) { return false; }
@@ -159,7 +164,7 @@ export function teamListMessage(q, { invited, noAddress, matched, buyer }) {
   const none = noAddress.map(x => `• ${x.name}${x.en && x.en !== x.name ? " (" + x.en + ")" : ""} — ${x.url}${x.maker ? " (صاحب المنتج المطلوب / maker of the product)" : ""}`).join("\n") || "—";
   const text = [`طلب عرض السعر ${q.ref}: ${title}`, `القطاع / Sector: ${line(q.sector, 100) || "-"} · آخر موعد / Closing: ${q.closes || "-"} · المتابعة / Track: ${trackUrl(q.ref)}`,
     matched ? "وصل الطلب كاملاً إلى شركات مسجّلة يطابق نشاطها. / The full request reached matching registered members." : "لا توجد شركة مسجّلة يطابق نشاطها هذا الطلب. / No registered member matches this request.", "",
-    `وصلها إشعار الطلب (العنوان + رابط التسجيل، دون بيانات المشتري) — ${invited.length} / Notified (title + registration link, no buyer data):`, inv, "",
+    `وصلتها دعوة الطلب (الأصناف بالكمية والمواصفات + رابط التسجيل، دون بيانات المشتري) — ${invited.length} / Invited (items with quantity and specifications + registration link, no buyer data):`, inv, "",
     `أقرب الشركات في الدليل وليس لها بريد رسمي منشور يمكن مراسلته — ${noAddress.length} / Close directory profiles with no usable official address:`, none,
     "يمكن للفريق التواصل معها بنفسه، أو إضافة بريدها الرسمي المنشور على موقعها إلى الدليل (official_email في data/factories.js، ثم tools/dir_contacts.py). / The team may contact them itself, or add the official address their own site publishes.", "",
     buyer ? "المشتري وصله بريد بأقرب الشركات ورابط متابعة الطلب. / The buyer received the closest companies and the tracking link."
@@ -252,7 +257,7 @@ export async function teaserReminders(env, nowMs = Date.now(), members = [], max
     const sp = await stopParts(env, "teaser", em);
     const m = teaserMessage(q, { company: x.company }, sp.stop, false, true);
     const s = await sendMail(env, { to: em, id: "rfqr2-" + q.ref + "-" + (await keyHash(env, em)).slice(0, 12), subject: m.subject, text: m.text, html: m.html, headers: sp.headers,
-      log: { kind: "rfq_reminder", company: x.company, what: "تذكير بطلب عرض سعر مفتوح (عنوان + رابط التسجيل) / Reminder of an open RFQ (title + registration link) " + q.ref } });
+      log: { kind: "rfq_reminder", company: x.company, what: "تذكير بطلب عرض سعر مفتوح (الأصناف والكميات والمواصفات + رابط التسجيل) / Reminder of an open RFQ (items, quantities, specifications + registration link) " + q.ref } });
     await settleStep(env, q.ref, "reminder", em, s.sent ? "sent" : "failed", s.id);
     if (s.sent) out.sent++; else out.skipped++;
   }

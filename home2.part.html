@@ -954,7 +954,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
       var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0, v = t.estimated_value_aed != null ? t.estimated_value_aed : t.estimated_value_sar;
       var vs = v ? (v >= 1e9 ? (v / 1e9).toFixed(1) + " مليار" : (v / 1e6).toFixed(1) + " مليون") : "";
       return [(window.MIGOPPID ? MIGOPPID(i) : t.ref ? "ET" + t.ref : "MD" + (i + 1)), t.kind, t.title_ar, t.entity_ar, t.city || (window.MIGREG ? MIGREG.name(t.region_code) : ""), "المحلي", t.sector_ar, d, vs, t.source_url, t.ref, t.procurement_type, t.publish_date, t.closing_date];
-    }).filter(function (o) { return !openOnly || o[7] > 0; });
+    }).filter(function (o) { return !openOnly || (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); });  /* open = closes after today (site.py MIGOPEN) */
   }
   function realIntl(openOnly) {
     if (!(window.REAL && REAL.tenders_intl && REAL.tenders_intl.length)) return null;
@@ -963,7 +963,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
       var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0;
       var vs = t.estimated_value ? Math.round(t.estimated_value).toLocaleString("en-US") + " " + (t.currency || "") : "";
       return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, (t.city ? t.city + " – " : "") + t.country_ar, MK[t.market] || "الخليجي", t.sector_ar, d, vs, t.source_url, t.ref, t.source_name, t.publish_date, t.closing_date];
-    }).filter(function (o) { return !openOnly || o[7] > 0; });
+    }).filter(function (o) { return !openOnly || (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); });  /* open = closes after today (site.py MIGOPEN) */
   }
   
   
@@ -1009,7 +1009,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
   $("#fReg").innerHTML = MIGREG.opts(""); $("#fReg").addEventListener("change", function () { F.r = this.value; renderOpp(); });
   renderOpp(); setInterval(tickCd, 1000);
   $("#kClose").textContent = T.filter(function (t) { return t[7] <= 7; }).length;
-  $$('[data-k="open"]').forEach(function (el) { var n = T.filter(function (t) { return t[7] >= 0; }).length; el.dataset.count = n; el.textContent = fmt.format(n); });
+  $$('[data-k="open"]').forEach(function (el) { var n = T.length; el.dataset.count = n;  /* T holds the open ones only (realOpps(true): MIGOPEN) */ el.textContent = fmt.format(n); });
   $$('[data-k="all"]').forEach(function (el) { var n = ((window.REAL && REAL.tenders) || []).length + ((window.REAL && REAL.tenders_intl) || []).length; el.dataset.count = n; el.textContent = fmt.format(n); });
   $$('[data-k="prods"]').forEach(function (el) { var np = window.MIGOLDP ? MIGOLDP.filter(function () { return true; }).length : 0; /* holes = removed duplicates, not counted */ (window.MIGFAC || []).forEach(function (f) { if (f && f.slug) np += (f.main_products_ar || []).length; }); /* + the public-source products of the market (N_MPROD) */ if (np) { el.dataset.count = np; el.textContent = fmt.format(np); } });
 
@@ -1071,7 +1071,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
   }
   var MC = [["السوق المحلي", "دولة قطر", 486, "1–3 أيام برّاً", ["مواد البناء", "الغذائية", "البلاستيك"], .58, .52], ["السوق الخليجي", "السعودية، الإمارات، الكويت، عُمان، البحرين", 312, "2–5 أيام برّاً", ["الغذائية", "مواد البناء", "الزجاج"], .74, .44], ["السوق الأفريقي", "مصر، السودان، كينيا، تنزانيا…", 158, "7–14 يوماً بحراً", ["مواد البناء", "البلاستيك", "الغذائية"], .2, .78], ["السوق الآسيوي", "الهند، فيتنام، الصين…", 121, "10–20 يوماً بحراً", ["البتروكيماويات", "الألمنيوم", "الأسمدة"], .93, .62], ["السوق الأوروبي", "إيطاليا، هولندا، ألمانيا…", 68, "14–22 يوماً بحراً", ["الألمنيوم", "البتروكيماويات", "الحديد والصلب"], .22, .12]];
   /* each market: its open opportunities and their most frequent sectors, counted from the real tenders (T) */
-  MC.forEach(function (m, i) { var l = T.filter(function (t) { return t[5] === MKS[i] && t[7] >= 0; }), c = {}; l.forEach(function (t) { if (t[6]) c[t[6]] = (c[t[6]] || 0) + 1; }); m[2] = l.length; m[4] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 3); });
+  MC.forEach(function (m, i) { var l = T.filter(function (t) { return t[5] === MKS[i]; }), c = {}; l.forEach(function (t) { if (t[6]) c[t[6]] = (c[t[6]] || 0) + 1; }); m[2] = l.length; m[4] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 3); });
   var xsel = 1;
   $("#xlist").innerHTML = MC.map(function (m, i) { return '<button class="xm' + (i === xsel ? " on" : "") + '" data-i="' + i + '"><span class="ph" style="background-image:url(img/m' + i + '.jpg)"></span><span><b>' + m[0] + '</b><small>' + m[1] + '</small></span><span class="n num">' + m[2] + '<small>طلب مفتوح</small><small style="color:#E2BE72;margin-top:2px">التفاصيل ←</small></span></button>'; }).join("");
   function xInfo() { var m = MC[xsel]; $("#xinfo").innerHTML = '<div class="row"><b>' + m[0] + '</b><span class="chip chip-green">' + m[2] + ' فرصة مفتوحة</span></div>' + (m[4].length ? '<div class="row"><span class="muted">القطاعات الأكثر ظهوراً</span><div class="tags">' + m[4].map(function (t) { return '<span class="chip chip-gold">' + t + '</span>'; }).join("") + '</div></div>' : '') + '<a class="btn btn-sm btn-green" href="export-market.html#' + ["local", "gulf", "africa", "asia", "europe"][xsel] + '">صفحة ' + m[0] + ' ←</a>'; }
@@ -1173,7 +1173,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
   REG.sort(function (a, b) { return b[1] - a[1]; });
   /* the donut: the open opportunities by their own sector (the 8 largest, the rest together) */
   var DCOL = ["#8A1538", "#9C6F24", "#5E0F27", "#5FAE7E", "#7A5418", "#1F4E6B", "#7FB8C9", "#8B2E2E", "#94A3B8"], DS = {};
-  T.filter(function (t) { return t[7] >= 0; }).forEach(function (t) { var k = t[6] || "أخرى"; DS[k] = (DS[k] || 0) + 1; });
+  T.forEach(function (t) { var k = t[6] || "أخرى"; DS[k] = (DS[k] || 0) + 1; });  /* T holds the open ones only (MIGOPEN) */
   SECS = Object.keys(DS).map(function (k) { return [k, DS[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
   if (SECS.length > 9) { var rest = SECS.slice(8).reduce(function (a, x) { return a + x[1]; }, 0); SECS = SECS.slice(0, 8).concat([["قطاعات أخرى", rest]]); }
   SECS = SECS.map(function (x, i) { return [x[0], x[1], DCOL[i]]; });

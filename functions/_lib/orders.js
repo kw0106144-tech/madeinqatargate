@@ -15,8 +15,12 @@
      GET  /api/inquiries/po?t=<id>.<sig>[&format=pdf]     → the printable purchase order (HTML, or the PDF)
    Supplier API (signed in; his own orders only): GET /api/me/orders · POST /api/me/orders/<po_no>/shipped|delivered {note}
    Cron (POST /api/mail/followup-run, every 15 minutes): ONE reminder to the buyer 3 days after «تم التسليم», or after a receipt without a rating.
-   Privacy: the buyer's e-mail / phone never appear on a purchase order or reach the supplier through these pages; comments, notes and reasons
-   with a phone number, an e-mail address or a link are refused. Without the tables every endpoint answers 503 orders_off. */
+   Privacy: the buyer's e-mail / phone never appear on a purchase order or reach the supplier through these pages, and the supplier's
+   never reach the buyer: a purchase order carries NAMES only (the buyer's first name and company, the supplier's company). Owner
+   2026-11-29 «اه امنع»: a quote (price, minimum order, lead time, its notes), a shipping note, a decline reason or a rating comment that
+   carries a phone number, an e-mail address, a link, a social handle or «واتساب / اتصل / call + digits» is refused whole (400,
+   functions/_lib/contacts.js) — nothing is stored or sent; quotes stored before that rule are shown with their contacts cut out.
+   Without the tables every endpoint answers 503 orders_off. */
 import { ApiError, json, errOut, needDb, readJson, sameOrigin, line, lines, rid, now, iso, rateOk, ipHash } from "./db.js";
 import { sendMail, bilingual, mailOn, esc } from "./mail.js";
 import { authMember, secretOf, hmac, safeEq, bearer } from "./auth.js";
@@ -24,6 +28,7 @@ import { SITE } from "./mail-center.js";
 import { REF_RX } from "./inquiries.js";
 import { maskPII } from "./websearch.js";
 import { reportPdf, toBase64 } from "./report-pdf.js";
+import { contactIn, contactInPrice, scrubLines, nameNoContact, CONTACT_MSG, CONTACT_MSG_TEXT } from "./contacts.js";
 
 /* the brand of this platform (the only lines to change when this module is copied to another Gulf platform) */
 export const BRAND = Object.freeze({ ar: "منصة صنع في قطر", en: "Made in Qatar Gate", currency: "QAR", tz: 3, color: "#5E0F27" });
@@ -38,7 +43,9 @@ export const ST_LABEL = { issued: ["صدر أمر الشراء", "Purchase order
 const RANK = { issued: 0, shipped: 1, delivered: 2, received: 3 };
 const SAFETY = { ar: "تنبيه: المنصة لا تطلب منك أي تحويل لحسابها. الدفع والتسليم يُتفق عليهما بين المشتري والمورّد، وتأكّد من بيانات حساب المورّد البنكي من مصدر رسمي.", en: "Note: the platform never asks you to pay it. Payment and delivery are agreed between the buyer and the supplier; confirm the supplier's bank details through an official source." };
 
-/* a phone number, an e-mail address or a link in a free text */
+/* a phone number, an e-mail address or a link in a free text (the owner's public site edits: functions/_lib/content.js). What a buyer and
+   a supplier write to each other is checked by the stricter contactIn of functions/_lib/contacts.js (also social handles, bare web
+   addresses and «واتساب / اتصل / call + digits»; owner 2026-11-29: no contact details before a purchase order) */
 export const hasContact = s => { const t = String(s || ""); return maskPII(t) !== t || /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(t) || /https?:\/\/|www\./i.test(t); };
 
 /* ---------- the tables (fail soft until schema/orders.sql is applied) ---------- */
@@ -80,21 +87,26 @@ export function quoteFields(b) {
   const validity = line(b.validity, 10);
   if (validity && (!/^\d{4}-\d{2}-\d{2}$/.test(validity) || validity < localDay())) throw err(400, "invalid_validity", "تاريخ صلاحية العرض غير صحيح / Invalid validity date");
   const q = { price, currency, moq: line(b.moq, 60), lead_time: line(b.lead_time, 80), validity };
-  if (hasContact([q.price, q.moq, q.lead_time].join(" "))) throw err(400, "invalid_quote", "لا تكتب أرقام هواتف أو بريداً في حقول العرض / No phone numbers or e-mail addresses in the quote fields");
+  if (contactInPrice(q.price) || contactIn(q.moq) || contactIn(q.lead_time)) throw noContactInQuote("quote");
   return q;
 }
 /* the supplier's name on a quote and on its purchase order: the company of his account, else his name, else the company he REGISTERED
    with (a paid registration activates the plan without copying the company into the account, auth.js activatePlan: until he fills
    «ملف المصنع» his quote and the buyer's purchase order named him «عضو مسجّل» only) */
 export async function supplierName(env, member) {
-  const own = line(member && member.company, 160) || line(member && member.name, 120);
+  /* an e-mail address or a phone number written into the name never reaches the buyer (functions/_lib/contacts.js) */
+  const own = line(nameNoContact(member && member.company), 160) || line(nameNoContact(member && member.name), 120);
   if (own) return own;
   try {
     const c = await env.DB.prepare("SELECT company FROM inquiries WHERE kind = 'signup' AND email_key = ? AND company != '' ORDER BY created_at DESC LIMIT 1").bind(String((member && member.email) || "").toLowerCase()).first("company");
-    if (c) return line(c, 160);
+    if (nameNoContact(c)) return line(nameNoContact(c), 160);
   } catch (e) { /* no registration to read: the neutral words */ }
   return "عضو مسجّل";
 }
+/* 400 contact_in_text: a quote (or the written answer with it) that carries a way to reach the supplier outside the platform is refused
+   whole — nothing is stored and nothing is sent (owner 2026-11-29) */
+export const noContactInQuote = field => err(400, "contact_in_text", `${CONTACT_MSG.ar} / ${CONTACT_MSG.en}`, { field });
+const noContactInText = (code, field) => err(400, code, `${CONTACT_MSG_TEXT.ar} / ${CONTACT_MSG_TEXT.en}`, { field });
 export async function saveQuote(env, { ref, member, q, note, replyId, nowMs = Date.now() }) {
   if (!q || !(await ordersOn(env))) return null;
   const id = rid(16);
@@ -132,13 +144,17 @@ async function quotesOf(env, inq, po) {
   return rows.map(q => {
     const isLatest = latest.get(q.member_id) === q.id, expired = validityPassed(q.validity), accepted = !!(po && po.quote_id === q.id);
     const open = isLatest && !q.decision && !expired && !po && !closedSt(inq.status);
-    return { id: q.id, from: q.supplier_name || "عضو مسجّل", price: q.price, currency: q.currency, moq: q.moq, lead_time: q.lead_time, validity: q.validity, note: q.note, created_at: q.created_at,
+    return { id: q.id, from: nameNoContact(q.supplier_name) || "عضو مسجّل", price: q.price, currency: q.currency, moq: q.moq, lead_time: q.lead_time, validity: q.validity, note: scrubLines(q.note), created_at: q.created_at,
       latest: isLatest, decision: accepted ? "accepted" : q.decision || "", decline_reason: q.decision === "declined" ? q.d_reason || "" : "", expired, can_accept: open, can_decline: open };
   });
 }
 export async function buyerView(env, inq) {
   const po = await poOfRef(env, inq.ref), quotes = await quotesOf(env, inq, po);
-  return { ok: true, ref: inq.ref, status: inq.status, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null };
+  /* the buyer's page shows only: his product / items, the quotes (price, minimum order, lead time, validity, notes) with each supplier's
+     company name, and the purchase order — never a supplier's e-mail or phone (owner 2026-11-29) */
+  const f = jp(inq.payload_json, {});
+  const items = (Array.isArray(f.items) ? f.items : []).slice(0, 50).map(it => ({ name: line(it && it.name, 200), qty: line(it && it.qty, 60), unit: line(it && it.unit, 30) })).filter(it => it.name);
+  return { ok: true, ref: inq.ref, status: inq.status, about: line(f.product || inq.subject, 200), items, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null, register: "register.html" };
 }
 
 /* ---------- buyer actions ---------- */
@@ -160,7 +176,7 @@ export async function acceptQuote(env, inq, qid, nowMs = Date.now()) {
   if (!sup) throw err(409, "supplier_unavailable", "هذا المورّد لم يعد متاحاً / this supplier is no longer available");
   const f = jp(inq.payload_json, {}), t = iso(nowMs), id = rid(16), no = poNo(inq.ref);
   const items = (Array.isArray(f.items) ? f.items : []).slice(0, 50).map(it => ({ name: line(it.name, 200), qty: line(it.qty, 60), unit: line(it.unit, 30) })).filter(it => it.name);
-  const terms = { price: q.price, currency: q.currency, moq: q.moq, lead_time: q.lead_time, validity: q.validity, note: lines(maskPII(q.note || ""), 1500), quantity: line(f.quantity, 100), city: line(f.city, 100), municipality: inq.municipality || "", needed_by: line(f.deadline, 60) };
+  const terms = { price: q.price, currency: q.currency, moq: q.moq, lead_time: q.lead_time, validity: q.validity, note: lines(scrubLines(q.note || "", 1500), 1500), quantity: line(f.quantity, 100), city: line(f.city, 100), municipality: inq.municipality || "", needed_by: line(f.deadline, 60) };
   const ins = await env.DB.prepare(`INSERT INTO purchase_orders (id, po_no, inquiry_ref, quote_id, supplier_id, supplier_name, buyer_name, buyer_company, about, items_json, terms_json, price, currency, status, issued_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'issued', ?, ?) ON CONFLICT DO NOTHING`)
     .bind(id, no, inq.ref, q.id, sup.id, q.supplier_name, line(String(f.name || inq.name || "").split(" ")[0], 60), line(f.company || inq.company, 160), line(f.product || inq.subject, 200), JSON.stringify(items), JSON.stringify(terms), q.price, q.currency, t, t).run();
@@ -178,7 +194,7 @@ export async function declineQuote(env, inq, qid, b, nowMs = Date.now()) {
   if (po && po.quote_id === q.id) throw err(409, "accepted", "وافقت على هذا العرض وصدر له أمر شراء / this quote was accepted (purchase order issued)");
   if (await env.DB.prepare("SELECT decision FROM quote_decisions WHERE quote_id = ?").bind(q.id).first("decision")) return { status: 200, body: { ok: true, already: true } };
   const reason = line(b && b.reason, ORD.reason);
-  if (reason && hasContact(reason)) throw err(400, "invalid_reason", "لا تكتب أرقام هواتف أو بريداً أو روابط — التواصل يستمر عبر المنصة / no phone numbers, e-mail addresses or links: contact goes on through the platform");
+  if (reason && contactIn(reason)) throw noContactInText("invalid_reason", "reason");
   await env.DB.prepare("INSERT INTO quote_decisions (quote_id, inquiry_ref, decision, reason, created_at) VALUES (?, ?, 'declined', ?, ?) ON CONFLICT(quote_id) DO NOTHING").bind(q.id, inq.ref, reason, iso(nowMs)).run();
   const sup = await env.DB.prepare("SELECT email, company FROM members WHERE id = ?").bind(q.member_id).first();
   let sent = false;
@@ -201,7 +217,7 @@ export async function rateOrder(env, inq, b, nowMs = Date.now()) {
   const ss = starOf(b.supplier_stars), ps = starOf(b.platform_stars);
   if (!ss || !ps) throw err(400, "stars_required", "اختر تقييماً من 1 إلى 5 للمورّد وللمنصة / choose 1 to 5 stars for the supplier and for the platform");
   const sc = lines(b.supplier_comment, ORD.comment), pc = lines(b.platform_comment, ORD.comment);
-  if (hasContact(sc) || hasContact(pc)) throw err(400, "invalid_comment", "لا تكتب أرقام هواتف أو بريداً أو روابط في التعليق / no phone numbers, e-mail addresses or links in a comment");
+  if (contactIn(sc) || contactIn(pc)) throw noContactInText("invalid_comment", contactIn(sc) ? "supplier_comment" : "platform_comment");
   const ins = await env.DB.prepare("INSERT INTO order_ratings (po_id, inquiry_ref, supplier_id, supplier_stars, supplier_comment, platform_stars, platform_comment, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(po_id) DO NOTHING")
     .bind(po.id, inq.ref, po.supplier_id, ss, sc, ps, pc, iso(nowMs)).run();
   if (!ins.meta || !ins.meta.changes) return { status: 200, body: { ok: true, already: true } };
@@ -355,7 +371,7 @@ export async function handleMeOrders(request, env, nowMs = Date.now()) {
 }
 export async function supplierStep(env, po, step, b, nowMs = Date.now()) {
   const note = line(b && b.note, ORD.note);
-  if (note && hasContact(note)) throw err(400, "invalid_note", "لا تكتب أرقام هواتف أو بريداً أو روابط — التواصل يستمر عبر المنصة / no phone numbers, e-mail addresses or links: contact goes on through the platform");
+  if (note && contactIn(note)) throw noContactInText("invalid_note", "note");
   const want = step === "shipped" ? 1 : 2;
   if (RANK[po.status] >= want) return { ok: true, already: true, order: poOut(po, { side: "supplier" }) };
   const t = iso(nowMs);

@@ -6,7 +6,7 @@ Every input item must be real and verified (see tools/daily_media/PLAYBOOK.md); 
 and writes. Usage (repo root): python3 -I tools/daily_media/merge.py . <dir with new-*.json and / or market.json>"""
 import json, re, sys, os, datetime, urllib.request
 REPO, M = sys.argv[1], sys.argv[2]
-TODAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=4)).strftime('%Y-%m-%d')  # Qatar date
+TODAY = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).strftime('%Y-%m-%d')  # Qatar date (UTC+3, as the pages' MIGTODAY and functions/_lib/open.js)
 AR = re.compile(r'[\u0600-\u06FF]')
 PHONE = re.compile(r'(\+?\d[\d \-]{8,}\d)')
 MAIL = re.compile(r'[\w.+-]+@[\w-]+\.[\w.]+')
@@ -80,7 +80,8 @@ UNDATED_HOSTS = ('etendering.tenderboard.gov.om',)
 # private) and contract awards (public and private), for three markets: local (this country), Gulf (the other GCC countries) and
 # international (Africa, Asia, Europe). PLAYBOOK «Procurement». One rule set for every item:
 #   - required fields (below), dates YYYY-MM-DD, the source page https (an official or reputable page opened on the day of the update);
-#   - publish date not in the future; a tender / RFQ still open (closing date today or later) and closing after it was published;
+#   - publish date not in the future; a tender / RFQ still open (its closing date AFTER today: one that closes today is closed, the
+#     one rule of functions/_lib/open.js and site.py MIGOPEN) and closing after it was published;
 #   - no duplicate: the same reference number + entity, the same title + entity, or the same notice / source page (on an official
 #     dashboard of UNDATED_HOSTS, whose one URL lists every notice, the same reference number + title instead: page_key);
 #   - no e-mail, phone number or person's name / contact line in any text;

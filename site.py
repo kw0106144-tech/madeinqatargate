@@ -266,6 +266,10 @@ MARYAM_JS = ('<script>window.MIGVER_CH="?v=%s";</script>' % _CH_V if _CH_V else 
 # Shared helpers every page script may use (ES5):
 #  MIGTODAY()  = today's date in Qatar (Asia/Qatar = UTC+3 all year, no daylight saving) as YYYY-MM-DD: deadlines and offer
 #                validity are compared with Qatar date, never with the visitor's own time zone;
+#  MIGOPEN(d)  = THE rule for «open» (owner 2026-11-29; the server's twin is functions/_lib/open.js, and functions/_tests/open.test.mjs
+#                holds the two together): a tender / RFQ is open only while its closing date d (YYYY-MM-DD) is STRICTLY AFTER today's
+#                Qatar date — a notice that closes today is CLOSED on every page, in the dashboard and in the admin panel;
+#  MIGLEFT(d)  = whole days from today's Qatar date to d (0 = it closes today = closed, negative = past; null without a date);
 #  MIGOPPID(i) = the URL-safe, unique id of the local tender REAL.tenders[i] for opportunity.html#<id> (lower case; letters, digits,
 #                "_" and "-"; a repeated reference gets "-2", "-3" …); MIGOPPKEY(s) turns any hash (old "#ETabc/12", percent-encoded)
 #                into the same form, so old links keep working;
@@ -275,6 +279,8 @@ MARYAM_JS = ('<script>window.MIGVER_CH="?v=%s";</script>' % _CH_V if _CH_V else 
 #                news posts): those pages do not exist here (deploy/old_urls.py sends them on with a 301), so pages never show them
 #                as a source or as «the page on the platform's site».
 EARLY_JS = ('<script>window.MIGTODAY=function(){return new Date(Date.now()+108e5).toISOString().slice(0,10)};'
+            'window.MIGOPEN=function(d){d=String(d==null?"":d).slice(0,10);return /^\\d{4}-\\d\\d-\\d\\d$/.test(d)&&d>MIGTODAY()};'
+            'window.MIGLEFT=function(d){d=String(d==null?"":d).slice(0,10);if(!/^\\d{4}-\\d\\d-\\d\\d$/.test(d))return null;return Math.round((Date.parse(d+"T00:00:00Z")-Date.parse(MIGTODAY()+"T00:00:00Z"))/864e5)};'
             'window.MIGOWN=function(u){return /^https?:\\/\\/(www\\.)?madeinqatar\\.qa\\//i.test(String(u||""))};'
             'window.MIGOFFOK=function(o){return !!o&&(!o.valid_to||String(o.valid_to)>=MIGTODAY())};'
             'window.MIGOPPKEY=function(s){s=String(s==null?"":s);try{s=decodeURIComponent(s)}catch(e){}return s.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"")};'

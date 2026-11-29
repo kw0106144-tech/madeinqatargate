@@ -83,6 +83,10 @@
   function view(j) {
     var qs = j.quotes || [], latest = qs.filter(function (q) { return q.latest || q.decision === "accepted"; }), older = qs.filter(function (q) { return !q.latest && q.decision !== "accepted"; });
     var h = '<div class="mo card2" translate="no"><h2>📦 ' + T("طلبك ", "Your request ") + '<bdi dir="ltr">' + esc(j.ref) + "</bdi></h2>";
+    /* the product / items asked for (the buyer's own request) */
+    var its = j.items || [];
+    if (its.length) h += '<div class="mo-n"><b>' + T("الأصناف المطلوبة", "Requested items") + " (" + its.length + ')</b><ol style="margin:4px 0 0;padding-inline-start:22px">' + its.map(function (it) { return '<li dir="auto">' + esc(it.name) + (it.qty ? " — " + esc(it.qty + (it.unit ? " " + it.unit : "")) : "") + "</li>"; }).join("") + "</ol></div>";
+    else if (j.about) h += '<div class="mo-n"><b>' + T("المنتج المطلوب: ", "Product: ") + '</b><bdi dir="auto">' + esc(j.about) + "</bdi></div>";
     if (j.order) h += "<h3>" + T("الطلبية", "The order") + "</h3>" + orderCard(j.order);
     if (latest.length) {
       h += "<h3>💰 " + T("عروض الأسعار على طلبك", "Quotes on your request") + " (" + latest.length + ")</h3>";
@@ -90,6 +94,9 @@
       h += latest.map(quoteCard).join("");
       if (older.length) h += "<details><summary>" + T("نسخ أقدم من العروض (أرسل المورّد بعدها عرضاً معدّلاً)", "Older versions (the supplier later sent a revised quote)") + " (" + older.length + ")</summary>" + older.map(quoteCard).join("") + "</details>";
     } else if (!j.order) h += '<p class="muted" style="margin:0">💰 ' + T("لا توجد عروض أسعار على طلبك بعد. عندما يرسل مصنع مسجّل عرضاً من لوحته يظهر هنا ويصلك على البريد، وتوافق عليه من هنا.", "No quotes on your request yet. As soon as a registered factory sends one from its dashboard it appears here and reaches you by e-mail, and you can accept it here.") + "</p>";
+    /* owner 2026-11-29: before a purchase order the buyer and the supplier deal through the platform only; direct dealing is for members */
+    h += '<p class="muted" style="margin:0">ℹ️ ' + T("التواصل مع المورّدين قبل أمر الشراء يتم عبر المنصة. للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة: ", "Before a purchase order, contact with suppliers goes through the platform. For direct dealing with suppliers, more quotes and following tenders, please register on the platform: ")
+      + '<a href="' + esc(j.register || "register.html") + '"><b>' + T("صفحة التسجيل", "the registration page") + "</b></a></p>";
     return h + "</div>";
   }
   function mount(el, o) {

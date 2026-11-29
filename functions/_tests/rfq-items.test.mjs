@@ -73,12 +73,14 @@ test("a member that matches the SECOND item gets the full request with every ite
   } finally { n.restore(); }
 });
 
-test("the teaser: the first item + «و N أصناف أخرى» (English twin), never a quantity; an old request reads as before", () => {
+test("the teaser: the first item + «و N أصناف أخرى» in the title, every item with its quantity, specifications and delivery time (owner 2026-11-29); an old request reads as before", () => {
   const row = { ref: "R-1", kind: "rfq", subject: "باب ألمنيوم حراري", payload_json: JSON.stringify({ product: "باب ألمنيوم حراري", quantity: "300 قطعة", items: ITEMS.slice(0, 3), sector: "المعادن" }), created_at: "2026-11-29T08:00:00Z" };
   const q = requestFromRow(row), t = teaserMessage(q, { company: "شركة" }, "", false);
   assert.match(t.subject, /باب ألمنيوم حراري وصنفين آخرين/);
   assert.match(t.text, /باب ألمنيوم حراري and 2 more items/);
-  assert.doesNotMatch(t.text, /300|1200|كابلات/);
+  assert.match(t.text, /الأصناف المطلوبة \(3\):\n1\. باب ألمنيوم حراري — الكمية: 300 قطعة — المواصفات: مقاس 90×210.* — وقت التوريد: خلال أسبوعين\n2\. كابلات كهرباء نحاس — الكمية: 1200 متر — المواصفات: 4 مم — وقت التوريد: 2099-01-15\n3\. مواسير بلاستيك — الكمية: 50 طن/);
+  assert.match(t.text, /Requested items \(3\):\n1\. باب ألمنيوم حراري — Quantity: 300 قطعة — Specifications: .* — Delivery: within two weeks/);
+  assert.doesNotMatch(t.text + t.html, /0501234567/, "a number typed into the specifications is cut out");
   const old = requestFromRow({ ...row, payload_json: JSON.stringify({ product: "رخام", quantity: "100 م2" }) });
   const f = fullMessage(old, { company: "عضو" }, "");
   assert.match(f.text, /المنتج المطلوب: رخام/); assert.match(f.text, /الكمية: 100 م2/); assert.doesNotMatch(f.text, /الأصناف المطلوبة/);

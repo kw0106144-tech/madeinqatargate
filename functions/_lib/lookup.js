@@ -10,6 +10,7 @@ import { webOpps, asIndexRows, companyKey } from "./webopps.js";
 import { wnorm } from "./webclassify.js";
 import { readQuery, COUNTRY } from "./lookup-words.js";
 import { nextStep, stepText } from "./next-step.js";
+import { statusOf, closingDay } from "./open.js";
 
 let CACHE = null, CACHE_AT = 0, MOD;
 export function setIndex(idx) { MOD = idx || null; CACHE = null; }
@@ -47,19 +48,23 @@ const ALIAS = { companies: "factories", suppliers: "factories", tender: "tenders
 const MARKETS = { qa: ["qa", ""], qatar: ["qa", ""], local: ["qa", ""], gcc: ["gcc", "gulf"], gulf: ["gcc", "gulf"], africa: ["africa"], asia: ["asia"], europe: ["europe", "eu"], intl: null, all: null };
 const LABEL = { factories: "شركة", products: "منتج", tenders: "مناقصة", rfqs: "طلب عرض سعر", projects: "مشروع", news: "خبر", zones: "منطقة صناعية", buyers: "شركة ممكن تصير عميل" };
 const STATUS_AR = { open: "مفتوحة", closing_soon: "قربت تقفل", closed: "مقفولة", unknown: "الموعد غير منشور" };
+/* a tender's / RFQ's status NOW, by the one rule of functions/_lib/open.js (a notice that closes today is closed): computed from its
+   closing date at the moment of the question, never the status the index stored on the build day. A row without a date keeps what the
+   index says of it (an old tender marked «منتهية» is closed; else unknown). */
+export const rowStatus = (r, nowMs = Date.now()) => (closingDay(r && r.deadline) ? statusOf(r.deadline, nowMs) : r && r.status === "closed" ? "closed" : "unknown");
 
 /* opts.persona ("assistant" = Maryam's tool, "advisor" = Jassim's) — the persona rules of 2026-11-29 (lookup-words.js, next-step.js):
    a place named in the words is the place; a place with nothing is widened (its municipality, then all of Qatar) and `text` SAYS so
    first; a place the platform does not know is no filter and is said; every answer carries `next_step` and its `text` ends with that one
    step. Without a persona (the daily reports) the place filters as before. */
 export async function lookup(env, origin, body, opts) {
-  const full = !!(opts && opts.full), persona = String((opts && opts.persona) || ""), advisor = persona === "advisor";
+  const full = !!(opts && opts.full), persona = String((opts && opts.persona) || ""), advisor = persona === "advisor", nowMs = (opts && opts.nowMs) || Date.now();
   const sectionIn = String(body.section || "").toLowerCase().trim();
   const section = FIELDS[sectionIn] ? sectionIn : ALIAS[sectionIn] || "";
   if (!section) return { ok: false, text: "حدّد القسم: factories, products, tenders, rfqs, projects, news, zones, buyers.", results: [] };
   const idx = await index(env, origin);
   /* the opportunities the assistants found outside and published (webopps.js, D1 web_opps): merged at request time, same gating */
-  const web = WEB_SECTIONS.includes(section) ? asIndexRows(await webOpps(env), section) : [];
+  const web = WEB_SECTIONS.includes(section) ? asIndexRows(await webOpps(env, nowMs), section, nowMs) : [];
   const rows = web.length ? (idx[section] || []).concat(web) : idx[section] || [];
   const placeRaw = body.municipality || body.place || body.municipality || body.governorate || body.emirate || body.region || body.city || "";
   const W = readQuery(body.query, placeRaw, { persona: !!persona });
@@ -71,8 +76,10 @@ export async function lookup(env, origin, body, opts) {
   const placeOf = r => norm((!full && section === "rfqs" ? r.municipality : r.place) + " " + (r.country || ""));
   const inAlts = (pt, alts) => alts.some(a => a.length && a.every(t => pt.has(t)));
   let scored = [];
-  for (const r of rows) {
-    if ((section === "tenders" || section === "rfqs") && !withClosed && r.status === "closed") continue; // an expired one is never offered as open
+  const dated = section === "tenders" || section === "rfqs";
+  for (const r0 of rows) {
+    const r = dated ? { ...r0, status: rowStatus(r0, nowMs) } : r0;
+    if (dated && !withClosed && r.status === "closed") continue; // a closed one (its closing date is today or earlier) is never offered as open
     if (section === "tenders" && mk && !mk.includes(r.market || "")) continue;
     let sc = 0;
     if (toks.length) {

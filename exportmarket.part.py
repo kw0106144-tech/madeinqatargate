@@ -51,7 +51,8 @@ function show() {
   var m = M[k];
   $("#mhero").innerHTML = HERO(m[2] + ".jpg", '<a href="home.html#export-map">خريطة التصدير</a> › ' + m[1], m[1], m[3], '<a class="btn btn-gold" href="register.html#' + (m[0] < 2 ? "pro" : "all") + '">ادخل هذا السوق</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="#ops">الفرص المفتوحة</a>');
   $("#mtabs").innerHTML = KEYS.map(function (x) { return '<a href="#' + x + '"' + (x === k ? ' class="on"' : '') + '>' + M[x][1] + '</a>'; }).join("");
-  var ops = OPPS.filter(function (o) { return o[5] === m[11] && o[7] >= 0; }), sc = {}; ops.forEach(function (o) { if (o[6]) sc[o[6]] = (sc[o[6]] || 0) + 1; });
+  /* open = closes after today's Qatar date (site.py MIGOPEN = functions/_lib/open.js) */
+  var ops = OPPS.filter(function (o) { return o[5] === m[11] && (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); }), sc = {}; ops.forEach(function (o) { if (o[6]) sc[o[6]] = (sc[o[6]] || 0) + 1; });
   var SEC = Object.keys(sc).map(function (s) { return [s, sc[s]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6);
   $("#mk4").innerHTML = '<div><b class="num">' + ops.length + '</b><span>فرصة مفتوحة الآن</span></div><div><b>' + m[6] + '</b><span>نطاق السوق</span></div><div><b>' + (SEC.length ? SEC[0][0] : "—") + '</b><span>القطاع الأكثر ظهوراً</span></div>';
   $("#cty").innerHTML = m[7].map(function (c) { return '<span>📍 ' + c[1] + '</span>'; }).join("");

@@ -1,11 +1,14 @@
 // Builds Maryam's search index from the site's data files:  node tools/build_index.mjs <out.js | out.json>
-// No contact fields. Tender and RFQ status is computed from the deadline on the build day (Qatar time).
+// No contact fields. A tender's / RFQ's `status` here is the build day's, for the summary line only: the search computes it again from
+// the closing date whenever it is asked (functions/_lib/lookup.js rowStatus), by the one rule of functions/_lib/open.js — a notice that
+// closes today is CLOSED (owner 2026-11-29) — so the index never calls open what the pages call closed.
 // It holds the members-only fields too (buyer, official link, RFQ details, project owner and materials), so it is NEVER a public file:
 // deploy/build.sh writes it as functions/_gen/maryam-index.js (an ES module bundled into the Functions, git-ignored), and
 // functions/_lib/lookup.js gives those fields only to a member whose plan includes them (owner decision 2026-11-28).
 import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
+import { localDay, statusOf } from "../functions/_lib/open.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const out = process.argv[2] || path.join(ROOT, "functions/_gen/maryam-index.js");
@@ -15,13 +18,9 @@ for (const f of ["oldfac", "factories", "oldprod", "oldtend", "oldrfq", "real", 
   const p = path.join(ROOT, "data", f + ".js");
   try { vm.runInContext(fs.readFileSync(p, "utf8"), box, { filename: p }); } catch (e) { console.error("index: could not load " + f + ".js: " + e.message); process.exit(1); }
 }
-const today = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10); // Asia/Qatar (UTC+3, no DST)
-const soon = new Date(Date.parse(today) + 7 * 864e5).toISOString().slice(0, 10);
+const NOW = Date.now(), today = localDay(NOW);
 const D = /^\d{4}-\d\d-\d\d$/;
-const st = (deadline, fallback) => {
-  if (D.test(deadline || "")) return deadline < today ? "closed" : deadline <= soon ? "closing_soon" : "open";
-  return fallback === "منتهية" ? "closed" : "unknown";
-};
+const st = (deadline, fallback) => (D.test(deadline || "") ? statusOf(deadline, NOW) : fallback === "منتهية" ? "closed" : "unknown");
 const s = v => (v == null ? "" : String(v)).trim();
 const R = box.REAL || {}, M = box.MIG || {};
 const idx = { built: today, factories: [], products: [], tenders: [], rfqs: [], projects: [], news: [], zones: [] };

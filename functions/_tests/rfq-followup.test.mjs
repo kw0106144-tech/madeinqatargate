@@ -86,7 +86,9 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     const g = teasersTo(n, "info@gulf-alu.ae"), o = teasersTo(n, "sales@oasis-alu.com");
     assert.equal(g.length, 1); assert.equal(o.length, 1);
     assert.equal(n.to("ahmed.k@person-alu.ae").length + n.to("info@gmail.com").length, 0, "never a person's address or free mail");
-    for (const x of [/300/, /سالم/, /شركة المشتري/, /buyer@/, /0501234567/, new RegExp(a.ref)]) assert.doesNotMatch(g[0].text + g[0].subject, x);
+    /* owner 2026-11-29: the invitation shows the product with its quantity; never the buyer, his notes, a contact or the reference */
+    assert.match(g[0].text, /1\. باب ألمنيوم حراري موديل T-40 — الكمية: 300 قطعة/); assert.match(g[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
+    for (const x of [/سالم/, /شركة المشتري/, /buyer@/, /0501234567/, /للنوافذ أيضاً/, new RegExp(a.ref)]) assert.doesNotMatch(g[0].text + g[0].html + g[0].subject, x);
     assert.match(g[0].text, /register\.html#basic/); assert.match(g[0].text, /خلال يوم عمل واحد/); assert.match(g[0].text, /آخر موعد: \d{4}-\d{2}-\d{2}/);
     assert.match(g[0].headers["List-Unsubscribe"], /t=teaser/);
     /* the buyer: ONE e-mail, Arabic first, the closest profiles (the maker first), the count, the tracking link, no contact */
@@ -114,7 +116,8 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     let x = await run(env, Date.now() + 49 * HOUR);
     assert.equal(x.reminders.sent, 2);
     const rem = n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject));
-    assert.equal(rem.length, 1); assert.match(rem[0].text, /ما زال مفتوحاً/); assert.match(rem[0].text, /still open/); assert.doesNotMatch(rem[0].text, /سالم|buyer@|300/);
+    assert.equal(rem.length, 1); assert.match(rem[0].text, /ما زال مفتوحاً/); assert.match(rem[0].text, /still open/); assert.doesNotMatch(rem[0].text + rem[0].html, /سالم|شركة المشتري|buyer@|0501234567/);
+    assert.match(rem[0].text, /الكمية: 300 قطعة/); assert.match(rem[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);   // the reminder shows what the invitation showed
     x = await run(env, Date.now() + 52 * HOUR);
     assert.equal(x.reminders.sent, 0);
     assert.equal(n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject)).length, 1);

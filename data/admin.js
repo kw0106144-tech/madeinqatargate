@@ -408,7 +408,10 @@
          tenders_intl) that close after today; the published RFQs = the members' (MIGRFQ) + the daily update's (category «rfq»), as
          rfqs.html lists them. A platform with no old site has no «old site members» tile. */
       var live = arr(W.REAL && W.REAL.tenders).concat(arr(W.REAL && W.REAL.tenders_intl)).filter(Boolean);
-      var open = arr(W.MIGTEND).filter(function (r) { return r && (r[9] ? r[9] >= today : r[2] === "سارية"); }).length + live.filter(function (t) { return String(t.closing_date || "") > today; }).length;
+      /* open = the closing date is after today's Qatar date — a tender that closes today is closed (the one rule of the pages: site.py
+         MIGOPEN, functions/_lib/open.js); a row without a date is not counted as open */
+      var isOpen = function (d) { return W.MIGOPEN ? W.MIGOPEN(d) : /^\d{4}-\d\d-\d\d/.test(String(d || "")) && String(d).slice(0, 10) > today; };
+      var open = arr(W.MIGTEND).filter(function (r) { return r && isOpen(r[9]); }).length + live.filter(function (t) { return isOpen(t.closing_date); }).length;
       var rfqs = arr(W.MIGRFQ).filter(Boolean).length + live.filter(function (t) { return t.category === "rfq"; }).length;
       var el = D.getElementById(host); if (!el) return;
       el.innerHTML = tile(x + m, "شركات الدليل", "Directory companies") + (m ? tile(m, "أعضاء (من الموقع القديم)", "Members (old site)") : "") + tile(x, "من مصادر عامة", "From public sources") + tile(arr(W.MIGOLDP).filter(Boolean).length, "منتجات الأعضاء", "Members' products")

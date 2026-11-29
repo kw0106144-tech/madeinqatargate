@@ -13,9 +13,10 @@
 import { lookup } from "./lookup.js";
 import { sendMail, bilingual, mailOn } from "./mail.js";
 import { now, line } from "./db.js";
-import { grade, daysLeft, itemKey } from "./jassim-daily.js";
+import { grade, daysLeft, itemKey, leftText } from "./jassim-daily.js";
+import { openOrUndated } from "./open.js";
 import { PLAN_LV, PLAN_MARKETS, oppsData, NEED } from "./opps.js";
-import { registeredMembers } from "./rfq-route.js";
+import { registeredMembers, closingDate } from "./rfq-route.js";
 import { SITE, qaDay, qaHour, isStopped, stopParts } from "./mail-center.js";
 import { firstName, JASSIM_PLANS } from "./jassim.js";
 
@@ -51,17 +52,17 @@ export async function awards(env, origin) {
 export async function memberPicks(env, origin, m, nowMs, seen) {
   const lv = PLAN_LV[m.plan] || 0, full = lv >= PLAN_LV[NEED], words = m.words.slice(0, MDAILY.maxKeywords), q = words.join(" "), picked = {};
   const take = (s, rows, n) => { picked[s] = rows.map(it => ({ s, it, g: grade(it, words), k: itemKey(s, it), k0: oldKey(s, it), d: daysLeft(it.deadline, nowMs) }))
-    .filter(x => x.g && !seen.has(x.k) && !seen.has(x.k0) && (x.d === null || x.d >= 0)).sort((a, b) => b.g.rank - a.g.rank).slice(0, n); };
+    .filter(x => x.g && !seen.has(x.k) && !seen.has(x.k0) && openOrUndated(x.it.deadline, nowMs)).sort((a, b) => b.g.rank - a.g.rank).slice(0, n); };
   const place = EM[m.municipality] || "";
   /* tenders: only the markets of his plan; a «company data only» member: Qatar teaser */
   const mks = full ? (PLAN_MARKETS[m.plan] || []).map(x => MK[x]).filter(Boolean) : ["qa"];
   let tenders = [];
-  for (const mk of [...new Set(mks)]) tenders = tenders.concat((await lookup(env, origin, { section: "tenders", query: q, market: mk, limit: 10 }, { full })).results || []);
+  for (const mk of [...new Set(mks)]) tenders = tenders.concat((await lookup(env, origin, { section: "tenders", query: q, market: mk, limit: 10 }, { full, nowMs })).results || []);
   take("tenders", tenders, MDAILY.perSection.tenders);
-  take("rfqs", (await lookup(env, origin, { section: "rfqs", query: q, municipality: place, limit: 10 }, { full })).results || [], MDAILY.perSection.rfqs);
-  take("projects", (await lookup(env, origin, { section: "projects", query: q, municipality: place, limit: 10 }, { full })).results || [], MDAILY.perSection.projects);
+  take("rfqs", (await lookup(env, origin, { section: "rfqs", query: q, municipality: place, limit: 10 }, { full, nowMs })).results || [], MDAILY.perSection.rfqs);
+  take("projects", (await lookup(env, origin, { section: "projects", query: q, municipality: place, limit: 10 }, { full, nowMs })).results || [], MDAILY.perSection.projects);
   /* news: a plan without the details gets the procurement news as locked teasers; a plan with them gets every matching news with its text */
-  const news = (await lookup(env, origin, { section: "news", query: q, limit: 10 }, { full })).results || [];
+  const news = (await lookup(env, origin, { section: "news", query: q, limit: 10 }, { full, nowMs })).results || [];
   take("procurement", news.filter(n => n.members_only), MDAILY.perSection.procurement);
   take("news", news.filter(n => !n.members_only), MDAILY.perSection.news);
   /* contract awards */
@@ -71,7 +72,7 @@ export async function memberPicks(env, origin, m, nowMs, seen) {
   return picked;
 }
 
-/* his activity: requests routed to him in the last day, and requests still waiting for his answer (last 14 days, not past their date) */
+/* his activity: requests routed to him in the last day, and requests still waiting for his answer (last 14 days, still open: the closing date after today) */
 export async function memberActivity(env, m, nowMs) {
   try {
     const dayAgo = new Date(nowMs - 864e5).toISOString(), since = new Date(nowMs - 14 * 864e5).toISOString();
@@ -79,7 +80,7 @@ export async function memberActivity(env, m, nowMs) {
       .bind(m.id, m.email, since).all()).results || [];
     const fresh = rs.filter(r => r.created_at > dayAgo), pending = rs.filter(r => r.tier === "full" && !(r.replies > 0)).filter(r => {
       let f = {}; try { f = JSON.parse(r.payload_json || "{}"); } catch (e) { f = {}; }
-      const d = daysLeft(f.deadline, nowMs); return d === null || d >= 0;
+      return openOrUndated(closingDate(f.deadline, r.created_at) || f.deadline, nowMs);   // a request that closes today is closed (functions/_lib/open.js)
     });
     return { fresh: fresh.length, pending: pending.map(r => ({ ref: r.inquiry_ref, title: line(r.subject, 90) })).slice(0, 10) };
   } catch (e) { return { fresh: 0, pending: [] }; }
@@ -98,7 +99,7 @@ export function memberDailyLines(m, picked, act, hide) {
       n++;
       const t = it.title || it.name, url = abs(it.open_url), lock = it.members_only;
       const who = it.buyer || it.owner || (it.winner ? "الفائز: " + it.winner + (it.entity ? "، الجهة: " + it.entity : "") : ""), whoEn = it.buyer || it.owner || (it.winner ? "winner: " + it.winner + (it.entity ? ", entity: " + it.entity : "") : "");
-      const left = d === null ? "" : d === 0 ? " · آخر يوم اليوم" : ` · باقي ${d} يوم`, leftEn = d === null ? "" : d === 0 ? " · last day today" : ` · ${d} days left`;
+      const left = leftText(d, false), leftEn = leftText(d, true);
       const where = it.place ? " · " + it.place : "";
       A.push(`• ${t}${who ? " — " + who : ""}${where}${it.deadline ? " · آخر موعد " + it.deadline : it.date ? " · " + it.date : ""}${left} · ${g.ar}${lock ? " · 🔒 التفاصيل للأعضاء" : ""}\n  ${url}`);
       E.push(`• ${t}${whoEn ? " — " + whoEn : ""}${where}${it.deadline ? " · deadline " + it.deadline : it.date ? " · " + it.date : ""}${leftEn} · ${g.en}${lock ? " · 🔒 details for members" : ""}\n  ${url}`);

@@ -23,6 +23,7 @@ import { reportPdf, toBase64 } from "./report-pdf.js";
 import { alertOwner, qaTime } from "./mail-center.js";
 import { memberDailyPart, memberDailyDone, memberDailyLines, composeMemberDaily } from "./member-daily.js";
 import { NAMES as N } from "./names.js";
+import { daysLeft, openOrUndated } from "./open.js";
 
 export const SITE = "https://madeinqatar.qa";
 export const DAILY = Object.freeze({ hourQa: 6, maxMembers: 200, perSection: { tenders: 5, rfqs: 3, projects: 3, news: 3 }, maxKeywords: 6 });
@@ -54,11 +55,8 @@ export function grade(item, words) {
   const inTitle = toks.filter(t => title.includes(t)).length, inAll = toks.filter(t => all.includes(t)).length;
   return inTitle ? { ar: "مطابقة قوية لمنتجاتك", en: "Strong match", rank: 2 } : inAll ? { ar: "مطابقة جزئية", en: "Partial match", rank: 1 } : null;
 }
-export function daysLeft(deadline, nowMs) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(deadline || "")); if (!m) return null;
-  const d = qaDay(nowMs).split("-").map(Number); // calendar days in Qatar time: today = 0
-  return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(d[0], d[1] - 1, d[2])) / 86400e3);
-}
+/* calendar days to the closing date in local time (functions/_lib/open.js: 0 = it closes today, and that is CLOSED) */
+export { daysLeft };
 /* the «already sent» key of an item (jassim_daily_items, member_daily_items): what names THIS item, never a link or a position that other
    items share. The news rows of the index have no id and all open /news.html (tools/build_index.mjs), so the key "news:/news.html" was
    the same for every news item and, once one was sent, no news ever reached the member again (a tender without a reference: the same
@@ -66,6 +64,8 @@ export function daysLeft(deadline, nowMs) {
    next update. Rows with an id of their own (a tender's reference, an RFQ, a project, an award, a found opportunity) keep it; the
    others are keyed by their source link when the row carries one, else their normalised title + date. The ids and links themselves
    are unchanged. */
+/* « · باقي N يوم» / " · N days left" of an OPEN notice (d ≥ 1); nothing without a date */
+export const leftText = (d, en) => (d === null || d <= 0 ? "" : en ? ` · ${d} days left` : ` · باقي ${d} يوم`);
 export const POSITIONAL_ID = /^(?:n|rt|it)\d+$/;
 export function itemKey(s, it) {
   const id = String((it && it.id) || "");
@@ -82,9 +82,9 @@ export async function memberMatches(env, origin, m, words, nowMs) {
   const q = words.join(" "), seen = new Set(), picked = {};
   try { const rs = await env.DB.prepare("SELECT item_key FROM jassim_daily_items WHERE member_id = ?").bind(m.id).all(); for (const r of rs.results || []) seen.add(r.item_key); } catch (e) { /* first run */ }
   for (const [s, n] of Object.entries(DAILY.perSection)) {
-    const r = await lookup(env, origin, { section: s, query: q, limit: 10 }, { full: true });
+    const r = await lookup(env, origin, { section: s, query: q, limit: 10 }, { full: true, nowMs });
     const rows = (r.results || []).map(it => ({ s, it, g: grade(it, words), k: itemKey(s, it), d: daysLeft(it.deadline, nowMs) }))
-      .filter(x => x.g && !seen.has(x.k) && (s === "projects" || x.d === null || x.d >= 0))
+      .filter(x => x.g && !seen.has(x.k) && (s === "projects" || openOrUndated(x.it.deadline, nowMs)))
       .sort((a, b) => b.g.rank - a.g.rank);
     picked[s] = rows.slice(0, n);
   }
@@ -106,7 +106,7 @@ export function composeDaily(m, picked, stopUrl, day, more) {
     for (const { it, g, d } of rows) {
       n++;
       const t = it.title || it.name, who = it.buyer || it.owner || "", url = abs(it.open_url);
-      const left = d === null ? "" : d === 0 ? " · آخر يوم اليوم" : ` · باقي ${d} يوم`, leftEn = d === null ? "" : d === 0 ? " · last day today" : ` · ${d} days left`;
+      const left = leftText(d, false), leftEn = leftText(d, true);
       A.push(`• ${t}${who ? " — " + who : ""}${it.deadline ? " · آخر موعد " + it.deadline : ""}${left} · ${g.ar}\n  ${url}`);
       E.push(`• ${t}${who ? " — " + who : ""}${it.deadline ? " · deadline " + it.deadline : ""}${leftEn} · ${g.en}\n  ${url}`);
     }
@@ -215,7 +215,7 @@ export async function pdfContent(env, origin, m, picked, day, nowMs = Date.now()
       blocks.push({ li: it.title || it.name || "" });
       /* one language per line (the PDF orders a line right to left or left to right as a whole) */
       const det = [it.buyer && "الجهة: " + it.buyer, it.owner && "المالك: " + it.owner, it.winner && "الفائز: " + it.winner, it.entity && "الجهة المرسية: " + it.entity, it.place && "الموقع: " + it.place, it.sector && "القطاع: " + it.sector,
-        it.type && "النوع: " + it.type, it.quantity && "الكمية: " + it.quantity, it.deadline && "آخر موعد: " + it.deadline + (d === null ? "" : d === 0 ? "، آخر يوم اليوم" : "، باقي " + d + " يوم"),
+        it.type && "النوع: " + it.type, it.quantity && "الكمية: " + it.quantity, it.deadline && "آخر موعد: " + it.deadline + (d === null || d <= 0 ? "" : "، باقي " + d + " يوم"),
         it.status && "الحالة: " + it.status, it.materials && "المواد: " + it.materials, it.date && "التاريخ: " + it.date, g && "المطابقة: " + g.ar].filter(Boolean);
       for (const x of det) blocks.push({ small: x });
       blocks.push({ small: abs(it.open_url) });
@@ -232,7 +232,7 @@ export async function pdfContent(env, origin, m, picked, day, nowMs = Date.now()
     }
   } catch (e) { /* the routing tables come with the deploy */ }
   const mk = [];
-  for (const [code, ar] of MKT) { try { const r = await lookup(env, origin, { section: "tenders", query: "", market: code, limit: 1 }, { full: true }); mk.push(`${ar}: ${r.total || 0}`); } catch (e) { /* skip */ } }
+  for (const [code, ar] of MKT) { try { const r = await lookup(env, origin, { section: "tenders", query: "", market: code, limit: 1 }, { full: true, nowMs }); mk.push(`${ar}: ${r.total || 0}`); } catch (e) { /* skip */ } }
   if (mk.length) { blocks.push({ h: "السوق اليوم: المناقصات المفتوحة على المنصة" }, { small: "The market today: open tenders on the platform (Qatar, GCC, Africa, Asia, Europe)" }); for (const x of mk) blocks.push({ li: x }); }
   blocks.push({ gap: true }, { small: ("منصة صنع في قطر — تقرير " + N.advisor.ar + " اليومي لأعضاء باقتي الشريك. البيانات من المنصة نفسها؛ حالة كل فرصة محسوبة من موعدها.") },
     { small: ("Made in Qatar Gate — " + N.advisor.en + "'s daily report for partner members. Data from the platform itself; each status is computed from its deadline.") });
