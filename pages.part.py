@@ -398,6 +398,51 @@ PAGES['contact'] = ('اتصل بنا – صنع في قطر', 'contact', COMMON_
 .faq p { margin-top: 8px; color: var(--muted); }
 .ferr { color: #B42318; font-weight: 700; margin: 0; }
 .f2 [aria-invalid=true] { border-color: #B42318; }
+/* the RFQ form (owner 2026-11-29): a line-items table (م · المنتج · الكمية + الوحدة · المواصفات · وقت التوريد), stacked cards on phones */
+.rqf { gap: 18px; scroll-margin-top: 90px; }
+.rqf h2 { margin: 0; }
+.rq-sec { border: 0; margin: 0; padding: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.rq-sec > legend { display: flex; align-items: center; gap: 8px; padding: 0; margin: 0 0 4px; font-weight: 800; font-size: 1rem; color: var(--fg); }
+.rq-sec > legend .n { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--green-deep, #8E0B20); color: #fff; display: inline-grid; place-items: center; font-size: .78rem; }
+.rq-hint { margin: 0; font-size: .84rem; color: var(--muted); line-height: 1.8; }
+.rq-tw { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.rq-t { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rq-t th { background: var(--sunken); color: var(--muted); font-size: .8rem; font-weight: 800; text-align: start; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.rq-t td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.rq-t tbody tr:last-child td { border-bottom: 0; }
+.rq-t .w-n { width: 46px; } .rq-t .w-q { width: 22%; } .rq-t .w-d { width: 19%; } .rq-t .w-x { width: 48px; }
+.rq-t input, .rq-t select { display: block; width: 100%; box-sizing: border-box; min-width: 0; font: inherit; font-size: .88rem; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 9px; }
+.rq-t input[hidden] { display: none; }
+.rq-t input:focus, .rq-t select:focus { outline: 2px solid var(--green); outline-offset: -1px; }
+.rq-t [aria-invalid="true"] { border-color: #B42318; box-shadow: 0 0 0 2px rgba(180,35,24,.15); }
+.rq-t .c-n { text-align: center; font-weight: 800; color: var(--muted); padding-top: 16px; }
+.rq-t .rq-lb { display: none; }
+.rq-q { display: flex; gap: 6px; } .rq-q input { flex: 1 1 55%; } .rq-q select { flex: 1 1 45%; }
+.rq-dv { display: flex; flex-direction: column; gap: 6px; }
+.rq-t .c-x { text-align: center; }
+.rq-x { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: #B42318; font: inherit; font-size: .9rem; cursor: pointer; }
+.rq-x:hover:not([disabled]) { background: #FEF3F2; border-color: #F4B9B2; }
+.rq-x[disabled] { opacity: .35; cursor: not-allowed; }
+.rq-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.rq-add { border: 1px dashed var(--green); background: var(--green-soft); color: var(--green-deep, #8E0B20); border-radius: 10px; padding: 9px 16px; font: inherit; font-weight: 800; font-size: .9rem; cursor: pointer; }
+.rq-add[disabled] { opacity: .5; cursor: not-allowed; }
+.rq-send { align-self: flex-start; min-width: 220px; }
+.rq-all { display: flex; flex-direction: column; gap: 18px; }
+.rqf .fgrid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .rqf .f2 > input, .rqf .f2 > select, .rqf .f2 > textarea { width: 100%; box-sizing: border-box; min-width: 0; }
+@media (max-width: 600px) { .rqf .fgrid2 { grid-template-columns: minmax(0, 1fr); } }
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (max-width: 760px) {
+  .rq-tw { border: 0; border-radius: 0; overflow: visible; background: none; }
+  .rq-t, .rq-t tbody, .rq-t tr, .rq-t td { display: block; width: auto; }
+  .rq-t thead, .rq-t colgroup { display: none; }
+  .rq-t tbody tr { position: relative; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 10px 12px 12px; margin-bottom: 10px; }
+  .rq-t td { border: 0; padding: 5px 0; }
+  .rq-t td[data-l]::before { content: attr(data-l); display: block; font-size: .8rem; font-weight: 700; margin-bottom: 4px; color: var(--fg); }
+  .rq-t .c-n { text-align: start; padding: 2px 0 4px; color: var(--green-deep, #8E0B20); }
+  .rq-t .rq-no { display: none; } .rq-t .rq-lb { display: inline; }
+  .rq-t .c-x { position: absolute; top: 6px; inset-inline-end: 8px; padding: 0; }
+  .rq-send { align-self: stretch; }
+}
 @media (max-width: 860px) { .cgrid { grid-template-columns: 1fr; } }
 ''', '''
 %HERO%
@@ -419,9 +464,9 @@ PAGES['contact'] = ('اتصل بنا – صنع في قطر', 'contact', COMMON_
     </div>
     <div style="display:flex;flex-direction:column;gap:20px">
       <form class="card2" id="msgF" novalidate><h2>✉️ أرسل استفسارك أو طلبك</h2><p class="muted">تصل رسالتك إلى فريق المنصة، ويتواصل معك على بريدك أو هاتفك. الحقول المعلّمة بـ * مطلوبة.</p><div class="fgrid2" id="msgFlds"><label class="f2">الاسم الكريم / المسؤول *<input id="c-n" maxlength="120" autocomplete="name" required></label><label class="f2">البريد الإلكتروني *<input id="c-e" type="email" dir="ltr" maxlength="254" autocomplete="email" required></label><label class="f2">رقم الهاتف / الواتساب<input id="c-p" type="tel" dir="ltr" maxlength="24" autocomplete="tel" placeholder="+974"></label><label class="f2">الشركة / المنشأة<input id="c-co" maxlength="160" autocomplete="organization"></label><label class="f2">صفة المرسل<select id="c-r"><option>صاحب منشأة / مصنع وطني</option><option>مشترٍ / شركة توريدات</option><option>مستثمر محلي / خليجي</option><option>جهة حكومية / شريك</option><option>أخرى</option></select></label><label class="f2">موضوع الرسالة<input id="c-s" maxlength="200"></label><label class="f2 full">تفاصيل الرسالة *<textarea id="c-m" maxlength="4800" required></textarea></label></div><p class="ferr" id="msgErr" role="alert" hidden></p><button class="btn btn-green" type="submit" style="align-self:flex-start">إرسال الرسالة الآن</button><div id="msgOk" hidden></div></form>
-      <form class="card2" id="rfq-form" novalidate><h2>📝 أرسل طلب عرض سعر (RFQ)</h2><p class="muted">يصل طلبك إلى فريق المنصة، ويتواصل معك بشأن عروض الأسعار على بريدك أو هاتفك. الحقول المعلّمة بـ * مطلوبة.</p><div class="fgrid2" id="rfqFlds"><label class="f2 full">المنتج المطلوب *<input id="r-p" maxlength="200" required></label><label class="f2">الكمية<input id="r-q" maxlength="100"></label><label class="f2">مدينة التسليم<input id="r-c" maxlength="100"></label><label class="f2">القطاع<select id="r-s"><option value="">اختر القطاع</option><option>الزجاج</option><option>مواد البناء</option><option>الصناعات الغذائية</option><option>البلاستيك والتغليف</option><option>الكهرباء والتكييف</option><option>المعادن والألمنيوم</option><option>البتروكيماويات والكيماويات</option><option>الطبي والأدوية</option><option>الأثاث</option><option>أخرى</option></select></label><label class="f2">آخر موعد للعروض<select id="r-d"><option value="">بدون موعد محدد</option><option>خلال أسبوع</option><option>خلال أسبوعين</option><option>خلال شهر</option></select></label><label class="f2 full">المواصفات والتفاصيل<textarea id="r-x" maxlength="4800"></textarea></label><label class="f2">الاسم *<input id="r-n" maxlength="120" autocomplete="name" required></label><label class="f2">الشركة<input id="r-co" maxlength="160" autocomplete="organization"></label><label class="f2">البريد الإلكتروني *<input id="r-e" type="email" dir="ltr" maxlength="254" autocomplete="email" required></label><label class="f2">الهاتف<input id="r-ph" type="tel" dir="ltr" maxlength="24" autocomplete="tel" placeholder="+974"></label></div><p class="ferr" id="rfqErr" role="alert" hidden></p><button class="btn btn-gold" type="submit" style="align-self:flex-start">إرسال طلب عرض السعر</button><div id="rfqOk" hidden></div></form>
     </div>
   </div>
+  <form class="card2 rqf" id="rfq-form" novalidate><h2>📝 طلب عرض أسعار (RFQ)</h2><p class="muted">يصل طلبك إلى فريق المنصة، ويتواصل معك بشأن عروض الأسعار على بريدك أو هاتفك. الحقول المعلّمة بـ * مطلوبة.</p><div id="rfqFlds" class="rq-all"><fieldset class="rq-sec"><legend><span class="n">1</span>الأصناف المطلوبة</legend><p class="rq-hint">اكتب كل صنف في سطر لوحده بكميته ووحدته ومواصفاته ووقت التوريد اللي تحتاجه. تقدر تضيف لحد 20 صنف في نفس الطلب.</p><div class="rq-tw"><table class="rq-t" id="r-items"><colgroup><col class="w-n"><col class="w-p"><col class="w-q"><col class="w-s"><col class="w-d"><col class="w-x"></colgroup><thead><tr><th scope="col" id="r-hn" translate="no">م</th><th scope="col">اسم المنتج *</th><th scope="col">الكمية *</th><th scope="col">المواصفات</th><th scope="col">وقت التوريد</th><th scope="col"><span class="vh">حذف الصنف</span></th></tr></thead><tbody id="r-rows"></tbody></table></div><div class="rq-foot"><button class="rq-add" type="button" id="r-add">+ إضافة صنف</button><small class="muted" id="r-cnt" aria-live="polite"></small></div></fieldset><fieldset class="rq-sec"><legend><span class="n">2</span>مكان التسليم</legend><div class="fgrid2"><label class="f2">بلدية التسليم<select id="r-g"><option value="">غير محدد</option><option value="DOH">الدوحة · Doha</option><option value="RAY">الريان · Al Rayyan</option><option value="WAK">الوكرة · Al Wakrah</option><option value="KHO">الخور والذخيرة · Al Khor and Al Thakhira</option><option value="SHA">الشمال · Al Shamal</option><option value="USL">أم صلال · Umm Salal</option><option value="DAA">الضعاين · Al Daayen</option><option value="SHH">الشحانية · Al Shahaniya</option></select></label><label class="f2">مدينة / منطقة التسليم<input id="r-c" maxlength="100"></label></div></fieldset><fieldset class="rq-sec"><legend><span class="n">3</span>بيانات التواصل</legend><div class="fgrid2"><label class="f2">الاسم *<input id="r-n" maxlength="120" autocomplete="name" required></label><label class="f2">الشركة<input id="r-co" maxlength="160" autocomplete="organization"></label><label class="f2">البريد الإلكتروني *<input id="r-e" type="email" dir="ltr" maxlength="254" autocomplete="email" required></label><label class="f2">الموبايل *<input id="r-ph" type="tel" dir="ltr" maxlength="24" autocomplete="tel" placeholder="+974" required></label></div></fieldset><fieldset class="rq-sec"><legend><span class="n">4</span>ملاحظات</legend><div class="fgrid2"><label class="f2">القطاع<select id="r-s"><option value="">اختر القطاع</option><option>الزجاج</option><option>مواد البناء</option><option>الصناعات الغذائية</option><option>البلاستيك والتغليف</option><option>الكهرباء والتكييف</option><option>المعادن والألمنيوم</option><option>البتروكيماويات والكيماويات</option><option>الطبي والأدوية</option><option>الأثاث</option><option>أخرى</option></select></label><label class="f2">آخر موعد للعروض<select id="r-d"><option value="">بدون موعد محدد</option><option>خلال أسبوع</option><option>خلال أسبوعين</option><option>خلال شهر</option></select></label><label class="f2 full">ملاحظات<textarea id="r-x" maxlength="4800" placeholder="شروط الدفع والتسليم، الشهادات المطلوبة، أي تفاصيل أخرى…"></textarea></label></div></fieldset></div><p class="ferr" id="rfqErr" role="alert" hidden></p><button class="btn btn-gold rq-send" type="submit">إرسال طلب عرض السعر</button><div id="rfqOk" hidden></div></form>
 </main>
 ''', '''
 document.addEventListener("click", function (e) { var c = e.target.closest("[data-copy]"); if (!c) return; var v = c.dataset.copy; try { navigator.clipboard.writeText(v).then(function () { toast("تم النسخ: " + v); }, function () { toast(v); }); } catch (x) { toast(v); } });
@@ -433,10 +478,11 @@ function fv(id) { var el = $("#" + id); return el ? String(el.value || "").trim(
 var EMAIL = /^[^@ ]+@[^@ ]+[.][A-Za-z]{2,}$/;
 function wire(o) {
   var f = $("#" + o.form), key = window.MIGINQ ? MIGINQ.key() : "", busy = false;
-  function err(m, id) { var e = $("#" + o.err); e.textContent = m; e.hidden = !m; if (id) { var x = $("#" + id); if (x) { x.setAttribute("aria-invalid", "true"); try { x.focus(); } catch (z) {} } } }
+  function err(m, id) { var e = $("#" + o.err); e.textContent = m; e.hidden = !m; if (id) { var x = typeof id === "string" ? $("#" + id) : id; if (x) { x.setAttribute("aria-invalid", "true"); try { x.focus(); } catch (z) {} } } }
   f.addEventListener("input", function (e) { if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid"); });
   f.addEventListener("submit", function (e) {
     e.preventDefault(); if (busy) return; err("");
+    if (o.check) { var ck = o.check(); if (ck) { err(ck.err, ck.el); try { window.dispatchEvent(new CustomEvent("mig:inquiry", { detail: { error: ck.err, code: "missing", kind: o.kind } })); } catch (z) {} return; } }
     for (var i = 0; i < o.req.length; i++) if (!fv(o.req[i][0])) { err(T("أكمل: ", "Please fill in: ") + T(o.req[i][1], o.req[i][2]), o.req[i][0]); try { window.dispatchEvent(new CustomEvent("mig:inquiry", { detail: { error: $("#" + o.err).textContent, code: "missing", kind: o.kind } })); } catch (z) {} return; }
     if (!EMAIL.test(fv(o.mail))) { err(T("اكتب بريداً إلكترونياً صحيحاً.", "Enter a valid e-mail address."), o.mail); try { window.dispatchEvent(new CustomEvent("mig:inquiry", { detail: { error: $("#" + o.err).textContent, code: "invalid_email", kind: o.kind } })); } catch (z) {} return; }
     if (!window.MIGINQ) { err(T("تعذّر تحميل الإرسال، حدّث الصفحة.", "Sending could not load, please reload the page.")); return; }
@@ -452,7 +498,7 @@ function wire(o) {
   });
   f.addEventListener("click", function (e) {
     if (!e.target.closest("[data-again]")) return;
-    o.clear.forEach(function (id) { var x = $("#" + id); if (x) x.value = ""; });
+    o.clear.forEach(function (id) { var x = $("#" + id); if (x) x.value = ""; }); if (o.reset) o.reset();
     key = MIGINQ.key(); $("#" + o.ok).hidden = true; $("#" + o.ok).innerHTML = ""; $("#" + o.flds).hidden = false; f.querySelector('button[type="submit"]').hidden = false;
   });
 }
@@ -462,14 +508,120 @@ wire({ form: "msgF", flds: "msgFlds", err: "msgErr", ok: "msgOk", kind: "contact
   clear: ["c-s", "c-m"],
   okAr: "وصلت رسالتك إلى فريق المنصة، وسيتواصل معك على بريدك أو هاتفك.", okEn: "Your message reached the platform's team; they will contact you by e-mail or phone.",
   fields: function () { var r = $("#c-r"), role = r ? r.options[r.selectedIndex].text : ""; return { name: fv("c-n"), email: fv("c-e"), phone: fv("c-p"), company: fv("c-co"), subject: fv("c-s"), message: (role ? T("صفة المرسل: ", "Sender: ") + role + NL + NL : "") + fv("c-m") }; } });
+/* ---- the RFQ line items (owner 2026-11-29): rows of {name, qty, unit, specs, delivery}; row 1 keeps the ids #r-p / #r-q that the
+   assistant's fill_rfq tool and the product pages fill; at least 1 row, at most RQ_MAX ---- */
+var RQ_MAX = 20, RQ_LAST = {}, RQ_UNITS = [["قطعة", "piece"], ["كرتونة", "carton"], ["عبوة", "pack"], ["كجم", "kg"], ["طن", "ton"], ["لتر", "litre"], ["متر", "metre"], ["م²", "m²"], ["م³", "m³"], ["طقم", "set"], ["لفة", "roll"], ["كيس", "bag"], ["حاوية", "container"]];
+var RQ_DLV = [["", "غير محدد", "Not set"], ["خلال أسبوع", "خلال أسبوع", "Within a week"], ["خلال أسبوعين", "خلال أسبوعين", "Within two weeks"], ["خلال شهر", "خلال شهر", "Within a month"], ["date", "تاريخ محدد…", "A specific date…"]];
+function rqDig(v) { return String(v == null ? "" : v).replace(/[٠-٩]/g, function (c) { return String(c.charCodeAt(0) - 1632); }).replace(/[۰-۹]/g, function (c) { return String(c.charCodeAt(0) - 1776); }); }
+function rqUnitOpts() { return '<option value="">' + T("الوحدة", "Unit") + "</option>" + RQ_UNITS.map(function (u) { return '<option value="' + esc(u[0]) + '">' + esc(EN ? u[1] : u[0]) + "</option>"; }).join(""); }
+function rqDlvOpts() { return RQ_DLV.map(function (d) { return '<option value="' + esc(d[0]) + '">' + esc(EN ? d[2] : d[1]) + "</option>"; }).join(""); }
+function rqRow(first) {
+  var id = function (x) { return first ? ' id="' + x + '"' : ""; };
+  return '<tr class="rq-r"><td class="c-n"><span class="rq-no"></span><span class="rq-lb"></span></td>'
+    + '<td data-l="' + T("اسم المنتج *", "Product name *") + '"><input class="rq-p" dir="auto"' + id("r-p") + ' maxlength="190" autocomplete="off" placeholder="' + T("مثلاً: زجاج شفاف 6 مم", "e.g. 6 mm clear glass") + '"></td>'
+    + '<td data-l="' + T("الكمية *", "Quantity *") + '"><div class="rq-q"><input class="rq-qn"' + id("r-q") + ' inputmode="decimal" maxlength="40" autocomplete="off" placeholder="' + T("مثلاً: 1200", "e.g. 1200") + '"><select class="rq-u"' + id("r-u") + ">" + rqUnitOpts() + "</select></div></td>"
+    + '<td data-l="' + T("المواصفات", "Specifications") + '"><input class="rq-sp" dir="auto" maxlength="480" autocomplete="off" placeholder="' + T("المقاس، الخامة، الجودة، اللون…", "Size, material, grade, colour…") + '"></td>'
+    + '<td data-l="' + T("وقت التوريد", "Delivery time") + '"><div class="rq-dv"><select class="rq-ds">' + rqDlvOpts() + '</select><input class="rq-dd" type="date" dir="ltr" hidden></div></td>'
+    + '<td class="c-x"><button class="rq-x" type="button">✕</button></td></tr>';
+}
+function rqRows() { return [].slice.call(document.querySelectorAll("#r-rows tr.rq-r")); }
+function rqSync() {
+  var R = rqRows(), n = R.length;
+  R.forEach(function (tr, k) {
+    var lab = T("صنف ", "Item ") + (k + 1), q = function (c) { return tr.querySelector(c); };
+    q(".rq-no").textContent = String(k + 1); q(".rq-lb").textContent = lab;
+    q(".rq-p").setAttribute("aria-label", T("اسم المنتج", "Product name") + " — " + lab); q(".rq-qn").setAttribute("aria-label", T("الكمية", "Quantity") + " — " + lab);
+    q(".rq-u").setAttribute("aria-label", T("الوحدة", "Unit") + " — " + lab); q(".rq-sp").setAttribute("aria-label", T("المواصفات", "Specifications") + " — " + lab);
+    q(".rq-ds").setAttribute("aria-label", T("وقت التوريد", "Delivery time") + " — " + lab); q(".rq-dd").setAttribute("aria-label", T("تاريخ التوريد", "Delivery date") + " — " + lab);
+    var x = q(".rq-x"); x.disabled = n < 2; x.setAttribute("aria-label", T("احذف ", "Remove ") + lab); x.title = T("احذف الصنف", "Remove the item");
+  });
+  $("#r-add").disabled = n >= RQ_MAX;
+  $("#r-cnt").textContent = EN ? n + " of " + RQ_MAX + " items" : n + " من " + RQ_MAX + " صنف";
+}
+function rqAdd(v, focus) {
+  if (rqRows().length >= RQ_MAX) return null;
+  $("#r-rows").insertAdjacentHTML("beforeend", rqRow(!rqRows().length));
+  var R = rqRows(), tr = R[R.length - 1]; if (v) rqSet(tr, v); rqSync();
+  if (focus) try { tr.querySelector(".rq-p").focus(); } catch (x) {}
+  return tr;
+}
+/* «1,200 م²» / «25 ton» typed (or filled by the assistant / a product page) in the quantity → the number stays, the unit goes to the list */
+function rqSplit(tr) {
+  var qi = tr.querySelector(".rq-qn"), m = /^ *([0-9.,٫٬]+) *(.*)$/.exec(rqDig(qi.value));
+  if (!m || !m[2]) return;
+  qi.value = m[1].replace(/[٬,]/g, "").replace("٫", "."); rqUnit(tr, m[2]);
+}
+function rqUnit(tr, u) {
+  u = String(u || "").trim(); if (!u) return; var sel = tr.querySelector(".rq-u"), lo = u.toLowerCase(), hit = "";
+  RQ_UNITS.forEach(function (x) { if (!hit && (x[0] === u || x[1].toLowerCase() === lo || x[1].toLowerCase() + "s" === lo)) hit = x[0]; });
+  if (!hit) { hit = u.slice(0, 30); if (![].some.call(sel.options, function (o) { return o.value === hit; })) { var o = document.createElement("option"); o.value = hit; o.textContent = hit; sel.appendChild(o); } }
+  sel.value = hit;
+}
+function rqSet(tr, v) {
+  var q = function (c) { return tr.querySelector(c); };
+  if (v.name) q(".rq-p").value = String(v.name).slice(0, 190);
+  if (v.qty != null && v.qty !== "") { q(".rq-qn").value = String(v.qty).slice(0, 40); rqSplit(tr); }
+  if (v.unit) rqUnit(tr, v.unit);
+  if (v.specs) q(".rq-sp").value = String(v.specs).slice(0, 480);
+  var d = String(v.delivery || "");
+  if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(d)) { q(".rq-ds").value = "date"; q(".rq-dd").hidden = false; q(".rq-dd").value = d; }
+  else if (d && [].some.call(q(".rq-ds").options, function (o) { return o.value === d; })) q(".rq-ds").value = d;
+}
+function rqToday() { var t = new Date(), p = function (n) { return (n < 10 ? "0" : "") + n; }; return t.getFullYear() + "-" + p(t.getMonth() + 1) + "-" + p(t.getDate()); }
+/* the rows as the request's items → {items} or {err, el} */
+function rqCollect() {
+  var out = [], bad = null;
+  rqRows().forEach(function (tr) {
+    if (bad) return;
+    var q = function (c) { return tr.querySelector(c); }, nm = q(".rq-p").value.trim(), qr = rqDig(q(".rq-qn").value).replace(/[ ٬,]/g, "").replace("٫", "."), un = q(".rq-u").value, sp = q(".rq-sp").value.trim(), ds = q(".rq-ds").value, dd = q(".rq-dd").value;
+    if (!nm && !qr && !sp && !ds) return;   /* an empty row is skipped */
+    if (!nm) { bad = { el: q(".rq-p"), err: T("اكتب اسم المنتج لكل صنف (*).", "Enter the product name for every item (*).") }; return; }
+    var n = parseFloat(qr);
+    if (!qr || !/^[0-9]+([.][0-9]+)?$/.test(qr) || !(n > 0)) { bad = { el: q(".rq-qn"), err: T("اكتب الكمية رقماً أكبر من صفر لكل صنف (مثلاً 1200) واختر الوحدة.", "Enter the quantity of every item as a number above zero (e.g. 1200) and choose the unit.") }; return; }
+    if (ds === "date" && !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(dd)) { bad = { el: q(".rq-dd"), err: T("اختر تاريخ التوريد، أو اختر مدة من القائمة.", "Pick the delivery date, or choose a period from the list.") }; return; }
+    if (ds === "date" && dd < rqToday()) { bad = { el: q(".rq-dd"), err: T("تاريخ التوريد لازم يكون اليوم أو بعده.", "The delivery date must be today or later.") }; return; }
+    var it = { name: nm, qty: n }, dv = ds === "date" ? dd : ds; if (un) it.unit = un; if (sp) it.specs = sp; if (dv) it.delivery = dv; out.push(it);
+  });
+  if (bad) return bad;
+  if (!out.length) return { el: $("#r-p"), err: T("أضف صنفاً واحداً على الأقل: اسم المنتج والكمية (*).", "Add at least one item: the product name and the quantity (*).") };
+  return { items: out };
+}
+/* «إرسال طلب آخر»: one empty row again */
+function rqReset() { $("#r-rows").innerHTML = ""; RQ_LAST = {}; rqAdd(); }
+$("#r-add").addEventListener("click", function () { rqAdd(null, true); });
+$("#r-rows").addEventListener("click", function (e) {
+  var x = e.target.closest ? e.target.closest(".rq-x") : null; if (!x || x.disabled) return;
+  var R = rqRows(); if (R.length < 2) return; var tr = x.closest("tr"), k = R.indexOf(tr), first = k === 0;
+  tr.parentNode.removeChild(tr); R = rqRows();
+  if (first && R[0]) { R[0].querySelector(".rq-p").id = "r-p"; R[0].querySelector(".rq-qn").id = "r-q"; R[0].querySelector(".rq-u").id = "r-u"; }
+  rqSync(); var nx = R[Math.min(k, R.length - 1)]; if (nx) try { nx.querySelector(".rq-p").focus(); } catch (y) {}
+});
+$("#r-rows").addEventListener("change", function (e) {
+  var t = e.target, tr = t.closest ? t.closest("tr") : null; if (!tr) return;
+  if (t.classList.contains("rq-qn")) rqSplit(tr);
+  if (t.classList.contains("rq-ds")) { var dd = tr.querySelector(".rq-dd"); dd.hidden = t.value !== "date"; if (t.value === "date") { dd.min = rqToday(); try { dd.focus(); } catch (y) {} } }
+});
+rqAdd(); $("#r-hn").textContent = T("م", "#");
 wire({ form: "rfq-form", flds: "rfqFlds", err: "rfqErr", ok: "rfqOk", kind: "rfq", mail: "r-e",
-  req: [["r-p", "المنتج المطلوب", "the product"], ["r-n", "الاسم", "your name"], ["r-e", "البريد الإلكتروني", "your e-mail"]],
-  ids: { product: "r-p", quantity: "r-q", city: "r-c", sector: "r-s", deadline: "r-d", message: "r-x", name: "r-n", company: "r-co", email: "r-e", phone: "r-ph" },
-  clear: ["r-p", "r-q", "r-c", "r-x"],
+  req: [["r-n", "الاسم", "your name"], ["r-e", "البريد الإلكتروني", "your e-mail"], ["r-ph", "الموبايل", "your mobile"]],
+  check: function () { var R = rqCollect(); RQ_LAST = R; return R.err ? R : null; },
+  ids: { product: "r-p", quantity: "r-q", items: "r-p", city: "r-c", sector: "r-s", deadline: "r-d", message: "r-x", name: "r-n", company: "r-co", email: "r-e", phone: "r-ph", municipality: "r-g" },
+  clear: ["r-c", "r-x"], reset: rqReset,
   okAr: "وصل طلب عرض السعر إلى فريق المنصة، وسيتواصل معك بشأن العروض على بريدك أو هاتفك.", okEn: "Your quote request reached the platform's team; they will contact you about offers by e-mail or phone.",
-  fields: function () { var s = $("#r-s"), d = $("#r-d"); return { product: fv("r-p"), quantity: fv("r-q"), city: fv("r-c"), sector: s && s.value ? s.options[s.selectedIndex].text : "", deadline: d && d.value ? d.options[d.selectedIndex].text : "", message: fv("r-x"), name: fv("r-n"), company: fv("r-co"), email: fv("r-e"), phone: fv("r-ph") }; } });
+  /* fields.items = every row; product / quantity = the first item, for every reader of a single-product request (functions/_lib/rfq-items.js) */
+  fields: function () { var it = (RQ_LAST && RQ_LAST.items) || rqCollect().items || [], a = it[0] || {}, s = $("#r-s"), d = $("#r-d"); return { product: a.name || "", quantity: a.name ? String(a.qty) + (a.unit ? " " + a.unit : "") : "", items: it, municipality: fv("r-g"), city: fv("r-c"), sector: s && s.value ? s.options[s.selectedIndex].text : "", deadline: d && d.value ? d.options[d.selectedIndex].text : "", message: fv("r-x"), name: fv("r-n"), company: fv("r-co"), email: fv("r-e"), phone: fv("r-ph") }; } });
 /* a product chosen elsewhere (market, profile pages) arrives in the RFQ form */
-try { var pq = sessionStorage.getItem("mig-rfq-product"); if (pq) { sessionStorage.removeItem("mig-rfq-product"); $("#r-p").value = pq.slice(0, 200); } } catch (x) {}
+/* a product chosen elsewhere (market, profile pages: sessionStorage "mig-rfq-product") arrives in row 1; a list of items (the market's
+   quote-request list: "mig-rfq-items" [{name, qty, unit}]) fills one row each */
+(function () {
+  var L = null, pq = "";
+  try { L = JSON.parse(sessionStorage.getItem("mig-rfq-items") || "null"); sessionStorage.removeItem("mig-rfq-items"); } catch (x) { L = null; }
+  try { pq = sessionStorage.getItem("mig-rfq-product") || ""; sessionStorage.removeItem("mig-rfq-product"); } catch (x) {}
+  if (Object.prototype.toString.call(L) === "[object Array]" && L.length) {
+    L.filter(function (v) { return v && typeof v === "object" && v.name; }).slice(0, RQ_MAX).forEach(function (v, k) { if (k === 0) rqSet(rqRows()[0], v); else rqAdd(v); });
+    rqSync();
+  } else if (pq) rqSet(rqRows()[0], { name: pq.slice(0, 190) });
+})();
 if (location.hash === "#rfq-form") setTimeout(function () { $("#rfq-form").scrollIntoView({ block: "start" }); }, 200);
 ''')
 
@@ -596,7 +748,7 @@ HEROS = {
  'factories': ('m0.jpg', 'المصانع', 'دليل المصانع والشركات الوطنية', 'تصفّح المصانع والموردين في دولة قطر حسب البلدية والقطاع، وافتح ملف أي مصنع لرؤية منتجاته وشهاداته وبيانات التواصل.', '<a class="btn btn-gold" href="dashboard.html#profile">سجّل مصنعك بالدليل الآن 🏭</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="contact.html#rfq-form">أرسل طلب عرض سعر (RFQ) 📝</a>'),
  'cities': ('m1.jpg', 'المناطق الصناعية والحرة', 'دليل المناطق الصناعية والحرة في دولة قطر', 'الخريطة الصناعية لقطر؛ استكشف المدن الصناعية والمناطق الحرة والاقتصادية واللوجستية، من رأس لفان ومسيعيد إلى رأس بوفنطاس وأم الحول ومناطق «مناطق»، وقطاعاتها المستهدفة.', '<a class="btn btn-gold" href="dashboard.html#profile">سجّل مصنعك بالدليل الآن 🏭</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="contact.html#rfq-form">أرسل طلب عرض سعر (RFQ) 📝</a>'),
  'media-center': ('v3.jpg', 'المركز الإعلامي', 'المركز الإعلامي', 'أحدث الأخبار الصناعية، واللقاءات التلفزيونية، وتغطيات المؤتمرات، وأجندة المعارض.', ''),
- 'contact': ('m1.jpg', 'اتصل بنا', 'تواصل مع إدارة منصة صنع في قطر', 'يسعدنا استقبال استفسارات المصانع الوطنية، وطلبات التوثيق، وشراكات التوريد، ومقترحات التعاون الاقتصادي والتجاري المحلي والدولي.', ''),
+ 'contact': ('m1.jpg', 'اتصل بنا', 'تواصل مع إدارة منصة صنع في قطر', 'يسعدنا استقبال استفسارات المصانع الوطنية، وطلبات التوثيق، وشراكات التوريد، ومقترحات التعاون الاقتصادي والتجاري المحلي والدولي.', '<a class="btn btn-gold" href="#rfq-form">📝 اطلب عرض أسعار</a>'),
  'track': ('m3.jpg', '<a href="contact.html#rfq-form">طلب عرض سعر</a> › متابعة طلب', 'متابعة طلب أرسلته', 'استفسر عن طلب أرسلته إلى المنصة برقمه، ويرد عليك فريق المنصة بحالته.', ''),
  'intl': ('m4.jpg', 'المنصات الدولية', 'بوابات ومنصات الصناعة الدولية والخليجية', 'دليلك المباشر لاستكشاف المنصات الصناعية في دول مجلس التعاون الخليجي والعالم، وتسهيل التبادل التجاري والمناقصات وسلاسل الإمداد المشتركة.', ''),
  'about': ('hero-poster.jpg', 'عن المنصة', 'عن منصة صنع في قطر', 'المرجع الرقمي الأول لربط المصانع والموردين بالمشترين المحليين والدوليين، ودعم التحول الرقمي للقطاع الصناعي تماشياً مع رؤية قطر الوطنية 2030 واستراتيجية التنمية الوطنية الثالثة 2024–2030.', '<a class="btn btn-gold" href="dashboard.html#profile">سجّل مصنعك معنا الآن 🏭</a>'),

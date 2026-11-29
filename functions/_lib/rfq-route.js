@@ -21,6 +21,7 @@ import { sendMail, bilingual, mailOn } from "./mail.js";
 import { line, lines, rid, rateOk, keyHash, ApiError } from "./db.js";
 import { tokens, norm } from "./text.js";
 import { maskPII } from "./websearch.js";
+import { itemNames, itemSpecs, itemsBlock, moreOf } from "./rfq-items.js";
 import { PLAN_LV } from "./opps.js";
 import { SITE, qaDay, isStopped, stopParts, teamTo } from "./mail-center.js";
 import { directoryContacts, domainOf } from "./dir-contacts.js";
@@ -56,7 +57,8 @@ export async function registeredMembers(env, nowMs = Date.now(), extraSql = "", 
 
 /* ---------- matching ---------- */
 const toks = s => [...new Set(tokens(s))].filter(t => t.length >= 3);
-export function rfqText(q) { return { main: norm((q.product || "") + " " + (q.sector || "")), more: norm(q.message || ""), city: norm(q.city || "") }; }
+/* every item of a multi-item request counts as the product (functions/_lib/rfq-items.js) */
+export function rfqText(q) { return { main: norm((q.product || "") + " " + itemNames(q.items) + " " + (q.sector || "")), more: norm((q.message || "") + " " + itemSpecs(q.items)), city: norm(q.city || "") }; }
 /* how strongly a company's words match a request: 2 per word in the product / sector, 1 per word only in the details, +1 for its municipality */
 export function matchScore(words, cats, municipality, rt) {
   const ws = toks([].concat(words || [], ...(cats || []).map(c => CAT_WORDS[c] || [])).join(" "));
@@ -90,23 +92,23 @@ export function fullMessage(q, member, stop) {
   const em = EM[q.municipality] || null, city = line(q.city, 100), dl0 = dateOnly(q.deadline), dl = dl0 || (q.closes ? `${line(q.deadline, 60)} (${q.closes})` : line(q.deadline, 60));
   const det = lines(maskPII(q.message || ""), 2500), dash = SITE + "/dashboard.html#myrfq";
   const ar = [`طلب عرض سعر جديد يطابق نشاط ${line(member.company, 160) || "شركتكم"} — رقم الطلب ${q.ref}`, "",
-    `المنتج المطلوب: ${line(q.product, 200)}`, `الكمية: ${line(q.quantity, 100) || "غير محددة"}`, `القطاع: ${line(q.sector, 100) || "غير محدد"}`,
+    ...(q.items && q.items.length ? [itemsBlock(q.items, "ar", maskPII)] : [`المنتج المطلوب: ${line(q.product, 200)}`, `الكمية: ${line(q.quantity, 100) || "غير محددة"}`]), `القطاع: ${line(q.sector, 100) || "غير محدد"}`,
     `المدينة / البلدية: ${city || (em ? em[0] : "غير محددة")}`, `آخر موعد: ${dl || "غير محدد"}`, `الجهة الطالبة: ${ASK(q) || "مشترٍ عبر المنصة"}`,
     ...(det ? ["", "تفاصيل الطلب:", det] : []), "",
     `ردّوا على الطلب من لوحة المصنع في المنصة («طلبات واردة لي») خلال يوم عمل واحد؛ يصل ردّكم إلى المشتري مباشرة عبر المنصة:\n${dash}`].join("\n");
   const en = [`A new request for quotation matches the activity of ${line(member.company, 160) || "your company"} — reference ${q.ref}`, "",
-    `Product: ${line(q.product, 200)}`, `Quantity: ${line(q.quantity, 100) || "not given"}`, `Sector: ${line(q.sector, 100) || "not given"}`,
+    ...(q.items && q.items.length ? [itemsBlock(q.items, "en", maskPII)] : [`Product: ${line(q.product, 200)}`, `Quantity: ${line(q.quantity, 100) || "not given"}`]), `Sector: ${line(q.sector, 100) || "not given"}`,
     `City / municipality: ${city || (em ? em[1] : "not given")}`, `Closing date: ${dl || "not given"}`, `Requested by: ${ASK(q) || "a buyer through the platform"}`,
     ...(det ? ["", "Details:", det] : []), "",
     `Answer from your factory dashboard on the platform («Requests for me») within one business day; your answer reaches the buyer directly through the platform:\n${dash}`].join("\n");
-  return { subject: `طلب عرض سعر يطابق نشاطكم: ${line(q.product, 80)} · ${q.ref}`, ...bilingual({ lang: "ar", ar, en, stop,
+  return { subject: `طلب عرض سعر يطابق نشاطكم: ${line(q.product, 80)}${moreOf(q.items)} · ${q.ref}`, ...bilingual({ lang: "ar", ar, en, stop,
     footAr: "منصة صنع في قطر — وصلتكم هذه الرسالة لأن نشاط شركتكم المسجّل في المنصة يطابق الطلب.",
     footEn: "Made in Qatar Gate — you received this because your company's registered activity matches the request.",
     button: { url: dash, ar: "الرد على الطلب", en: "Answer the request" } }) };
 }
 /* reminder = true: the one reminder 48 h later (functions/_lib/rfq-followup.js), same facts */
 export function teaserMessage(q, rec, stop, upgrade, reminder) {
-  const title = teaserTitle(q.product), em = EM[q.municipality] || null, dl = q.closes || dateOnly(q.deadline);
+  const title = teaserTitle(q.product) + moreOf(q.items), titleEn = teaserTitle(q.product) + moreOf(q.items, true), em = EM[q.municipality] || null, dl = q.closes || dateOnly(q.deadline);
   const region = em ? em : (() => { const c = line(String(q.city || "").replace(/[0-9٠-٩]+/g, " "), 40); return c ? [c, c] : ["قطر", "Qatar"]; })();
   const sector = line(q.sector, 80) || line(rec.sector, 80);
   const reg = SITE + "/register.html#basic";
@@ -116,7 +118,7 @@ export function teaserMessage(q, rec, stop, upgrade, reminder) {
       : "تفاصيل الطلب كاملة والرد عليه لأعضاء المنصة. سجّلوا شركتكم في المنصة، وبعد إنشاء الحساب تقدرون تردّون على هذا الطلب خلال يوم عمل واحد من لوحة المصنع، وتصلكم الطلبات المطابقة لنشاطكم أولاً بأول.",
     reg].join("\n");
   const en = [...(reminder ? ["Reminder: this request is still open and has no answer yet.", ""] : []), `A new request for quotation on Made in Qatar Gate that may interest ${line(rec.company || rec.name, 160) || "your company"}`, "",
-    `Request: ${title}`, `Sector: ${sector || "not given"}`, `Municipality: ${region[1]}`, `Closing date: ${dl || "not given"}`, "",
+    `Request: ${titleEn}`, `Sector: ${sector || "not given"}`, `Municipality: ${region[1]}`, `Closing date: ${dl || "not given"}`, "",
     upgrade ? "The full request (quantity, specifications and who is asking) and answering it are for the Basic plan or above. Upgrade your plan to receive requests in full; you can answer this one within one business day from your factory dashboard."
       : "The full request and answering it are for the platform's members. Register your company on the platform; once your account is created you can answer this request within one business day from your factory dashboard, and the requests that match your activity reach you as they come.",
     reg].join("\n");
@@ -151,7 +153,7 @@ export async function sentToAddressOn(env, email, day) {
 export function requestFromRow(row) {
   if (!row || row.kind !== "rfq") return null;
   const f = jp(row.payload_json, {});
-  return { ref: row.ref, product: f.product || row.subject, quantity: f.quantity, city: f.city, sector: f.sector, deadline: f.deadline, message: f.message || row.message,
+  return { ref: row.ref, product: f.product || row.subject, items: Array.isArray(f.items) ? f.items : [], quantity: f.quantity, city: f.city, sector: f.sector, deadline: f.deadline, message: f.message || row.message,
     name: f.name || row.name, company: f.company || row.company, municipality: row.municipality || "", buyer: String(row.email || "").toLowerCase(), lang: row.lang === "en" ? "en" : "ar",
     status: row.status || "", created_at: row.created_at || "", closes: closingDate(f.deadline, row.created_at) };
 }
@@ -232,11 +234,11 @@ export async function memberRequests(env, m, plan, nowMs = Date.now()) {
     .bind(m.id, String(m.email || "").toLowerCase(), since).all()).results || [];
   const seen = new Set();
   return rs.filter(r => !seen.has(r.inquiry_ref) && seen.add(r.inquiry_ref)).map(r => {
-    const f = jp(r.payload_json, {}), base = { ref: r.inquiry_ref, at: r.created_at, replies: r.replies || 0, replied_at: r.replied_at || "", title: teaserTitle(f.product || r.subject),
+    const f = jp(r.payload_json, {}), base = { ref: r.inquiry_ref, at: r.created_at, replies: r.replies || 0, replied_at: r.replied_at || "", title: teaserTitle(f.product || r.subject) + moreOf(f.items),
       sector: line(f.sector, 100), municipality: r.municipality || "", deadline: dateOnly(f.deadline) };
     if (!full) return { ...base, locked: true, register: "register.html#basic" };
     return { ...base, product: line(f.product || r.subject, 200), quantity: line(f.quantity, 100), city: line(f.city, 100), deadline_text: line(f.deadline, 60),
-      details: lines(maskPII(f.message || ""), 2500), from: line(f.company || r.company, 160) };
+      details: lines(maskPII(f.message || ""), 2500), items: (Array.isArray(f.items) ? f.items : []).map(it => ({ ...it, ...(it.specs ? { specs: line(maskPII(String(it.specs)), 500) } : {}) })), from: line(f.company || r.company, 160) };
   });
 }
 
@@ -254,8 +256,8 @@ export async function replyRequest(env, m, plan, body, nowMs = Date.now()) {
   if (!q || !q.email) throw new ApiError(404, "not_found", "الطلب غير موجود / Request not found");
   if (!mailOn(env)) throw new ApiError(503, "mail_off", "إرسال الرسائل غير مفعّل بعد، وما انرسل شي / Sending e-mail is not switched on yet — nothing was sent");
   const f = jp(q.payload_json, {}), who = line(m.company, 160) || line(m.name, 120) || "عضو في المنصة";
-  const ar = `ردّ ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}\n\n${msg}\n\nللتواصل مع المورد مباشرة اضغط «رد» على هذه الرسالة.`;
-  const en = `${who} answered your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}\n\n${msg}\n\nTo reach the supplier directly, press «Reply» on this e-mail.`;
+  const ar = `ردّ ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}${moreOf(f.items)}\n\n${msg}\n\nللتواصل مع المورد مباشرة اضغط «رد» على هذه الرسالة.`;
+  const en = `${who} answered your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}${moreOf(f.items, true)}\n\n${msg}\n\nTo reach the supplier directly, press «Reply» on this e-mail.`;
   const mail = bilingual({ lang: q.lang === "en" ? "en" : "ar", ar, en, footAr: "منصة صنع في قطر — وصل هذا الرد عبر المنصة من عضو مسجّل يطابق نشاطه طلبكم.", footEn: "Made in Qatar Gate — this answer came through the platform from a registered member whose activity matches your request." });
   const id = rid(16);
   const r = await sendMail(env, { to: q.email, id: "rfqr-" + id, replyTo: m.email, subject: (q.lang === "en" ? `Answer to your request ${ref} from ${who}` : `رد على طلبكم ${ref} من ${who}`), text: mail.text, html: mail.html,

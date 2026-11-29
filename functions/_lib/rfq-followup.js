@@ -21,6 +21,7 @@
    Every step is claimed in D1 (rfq_followups, schema/mail-center.sql, applied by the deploy workflow) BEFORE its e-mail goes out. Without
    the table, D1 or RESEND_API_KEY nothing is sent (fail soft). Never logs an address, a subject or a body. */
 import { sendMail, bilingual, mailOn } from "./mail.js";
+import { itemNames, moreOf } from "./rfq-items.js";
 import { line, keyHash } from "./db.js";
 import { tokens, norm } from "./text.js";
 import { isEmail } from "./inquiries.js";
@@ -51,7 +52,7 @@ function facRows(idx) {
 /* the profiles of the companies that make what the request names (best first) */
 export function makerUrls(idx, q) {
   const out = [], add = u => { if (u && !out.includes(u)) out.push(u); };
-  const text = String(q.product || "") + "\n" + String(q.message || "");
+  const text = String(q.product || "") + "\n" + itemNames(q.items) + "\n" + String(q.message || "");
   for (const m of text.matchAll(/company\.html#(x-[A-Za-z0-9%_.~-]+|\d+)/g)) add("/company.html#" + m[1]);
   const pn = norm(q.product || ""), all = norm(text);
   if (pn) for (const p of idx.products || []) {
@@ -65,7 +66,7 @@ export function makerUrls(idx, q) {
 export function closestFactories(idx, q, max = FOLLOW.candidates) {
   if (!idx) return [];
   const makers = makerUrls(idx, q);
-  const main = [...new Set(tokens((q.product || "") + " " + (q.sector || "")))].filter(t => t.length >= 3);
+  const main = [...new Set(tokens((q.product || "") + " " + itemNames(q.items) + " " + (q.sector || "")))].filter(t => t.length >= 3);
   const more = [...new Set(tokens(q.message || ""))].filter(t => t.length >= 3 && !main.includes(t)).slice(0, 60);
   const sec = norm(q.sector || ""), place = EM[q.municipality] ? norm(EM[q.municipality][0]) : "";
   const out = [];
@@ -125,7 +126,7 @@ const settleStep = (env, ref, kind, email, status, id) =>
 const nCoAr = n => n === 1 ? "شركة واحدة" : n === 2 ? "شركتين" : n <= 10 ? `${n} شركات` : `${n} شركة`;
 const hasAr = s => /[؀-ۿ]/.test(String(s || ""));
 export function buyerMessage(q, list, invited) {
-  const title = teaserTitle(q.product), until = openUntil(q), track = trackUrl(q.ref), name = line(q.name, 60);
+  const title = teaserTitle(q.product) + moreOf(q.items), titleEn = teaserTitle(q.product) + moreOf(q.items, true), until = openUntil(q), track = trackUrl(q.ref), name = line(q.name, 60);
   const rowsAr = list.map(c => `• ${c.name}${c.place ? " — " + c.place : ""}: ${c.url}`).join("\n");
   const rowsEn = list.map(c => `• ${c.en || c.name}${c.place && !hasAr(c.place) ? " — " + c.place : ""}: ${c.url}`).join("\n");
   const ar = [`مرحباً${name ? " " + name : ""}،\nطلبكم ${q.ref} (${title}) لم تطابقه بعد شركة مسجّلة في منصة صنع في قطر تستقبل طلبات المشترين، فبحثنا لكم في دليل المنصة. هذه أقرب الشركات إلى طلبكم:`, "",
@@ -134,7 +135,7 @@ export function buyerMessage(q, list, invited) {
       + `وإذا سجّلت في المنصة أي شركة يطابق نشاطها طلبكم حتى ${until}، يصلها طلبكم كاملاً تلقائياً، ويصلكم ردّها على هذا البريد.`, "",
     `لمتابعة طلبكم أو الاستفسار عنه:\n${track}`, "",
     "الروابط أعلاه صفحات الشركات العامة في دليل المنصة. بيانات تواصلكم تبقى لدى المنصة ولا تُرسل إلى أي شركة. لإضافة تفاصيل إلى الطلب ردّوا على هذه الرسالة."].join("\n");
-  const en = [`Hello${name ? " " + name : ""},\nNo company registered on Made in Qatar Gate to receive buyer requests matches your request ${q.ref} (${title}) yet, so we searched the platform's directory. These are the companies closest to your request:`, "",
+  const en = [`Hello${name ? " " + name : ""},\nNo company registered on Made in Qatar Gate to receive buyer requests matches your request ${q.ref} (${titleEn}) yet, so we searched the platform's directory. These are the companies closest to your request:`, "",
     rowsEn, "",
     (invited > 0 ? `We sent a notice of your request (without your details) to ${invited === 1 ? "one company" : invited + " companies"} whose activity matches it and invited ${invited === 1 ? "it" : "them"} to register on the platform to answer you. ` : "")
       + `If a company whose activity matches your request registers on the platform by ${until}, your full request reaches it automatically and its answer comes to this e-mail.`, "",
@@ -147,7 +148,7 @@ export function buyerMessage(q, list, invited) {
 
 /* ---------- 4) the team: who was notified, who has no usable address ---------- */
 export function teamListMessage(q, { invited, noAddress, matched, buyer }) {
-  const title = teaserTitle(q.product);
+  const title = teaserTitle(q.product) + moreOf(q.items);
   const inv = invited.map(x => `• ${x.company || "-"} — ${x.email}${x.url ? " — " + x.url : ""}${x.maker ? " (صاحب المنتج المطلوب / maker of the product)" : ""}${x.reminder ? " — تذكير / reminder" : ""}`).join("\n") || "—";
   const none = noAddress.map(x => `• ${x.name}${x.en && x.en !== x.name ? " (" + x.en + ")" : ""} — ${x.url}${x.maker ? " (صاحب المنتج المطلوب / maker of the product)" : ""}`).join("\n") || "—";
   const text = [`طلب عرض السعر ${q.ref}: ${title}`, `القطاع / Sector: ${line(q.sector, 100) || "-"} · آخر موعد / Closing: ${q.closes || "-"} · المتابعة / Track: ${trackUrl(q.ref)}`,

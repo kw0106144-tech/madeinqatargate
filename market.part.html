@@ -504,6 +504,7 @@
     $("#dItems").innerHTML = ids.length ? ids.map(function (id) { var p = IMG[id]; return '<div class="ci2"><span class="th">' + thumb(p) + '</span><div><b>' + esc(p.n) + '</b><small class="muted">' + esc(p.s || KIND("")) + '</small><div class="r"><label class="f" style="flex:1">' + T("الكمية المطلوبة", "Quantity needed") + '<input type="text" maxlength="60" value="' + esc(CART[id]) + '" data-ci="' + id + '"></label></div><button class="seller" type="button" data-rm="' + id + '" style="color:#C0392B">' + T("حذف", "Remove") + '</button></div></div>'; }).join("")
       : '<div class="empty">' + T("القائمة فارغة. أضف منتجات من السوق بزر «أضف لطلب عرض السعر».", "The list is empty. Add products from the market with «Add to a quote request».") + '</div>';
     $("#dFoot").innerHTML = ids.length ? '<form id="qForm" novalidate style="display:flex;flex-direction:column;gap:8px">' + fld("n", "الاسم", "Name", "", 1, 120) + fld("e", "البريد الإلكتروني", "E-mail", "email", 1, 254) + fld("p", "الهاتف", "Phone", "tel", 0, 24) + fld("co", "الشركة", "Company", "", 0, 160) + fld("c", "مدينة التسليم", "Delivery city", "", 0, 100) + fld("x", "ملاحظات ومواصفات", "Notes and specifications", "", 0, 3000) +
+      '<a id="dFull" href="contact.html#rfq-form" style="font-weight:800;font-size:.86rem;color:var(--green-deep,var(--green))">' + T("📝 افتح فورم طلب عرض الأسعار الكامل (مواصفات ووقت توريد لكل صنف)", "📝 Open the full quote-request form (specifications and delivery time for each item)") + '</a>' +
       '<p class="ferr" id="qErr" role="alert" hidden></p><button class="btn btn-gold" id="dSend" type="submit">' + T("إرسال طلب عرض السعر", "Send the quote request") + '</button><span class="note">' + T("يصل طلبك إلى فريق المنصة برقم مرجعي، ولا تُرسل بيانات دفع.", "Your request reaches the platform's team with a reference; no payment details are sent.") + '</span></form>' : '';
   }
   function qerr(m, id) { var e = $("#qErr"); if (!e) return; e.textContent = m; e.hidden = !m; if (id && $("#" + id)) { try { $("#" + id).focus(); } catch (z) {} } }
@@ -512,7 +513,9 @@
     ids.forEach(function (id, i) { var p = IMG[id]; lines.push((i + 1) + ". " + p.n + (CART[id] ? " — " + T("الكمية: ", "Quantity: ") + CART[id] : "") + (p.s ? " — " + T("البائع: ", "Seller: ") + p.s + " (" + SELLER(p) + ")" : "")); });
     var more = ids.length - 1, prod = first.n + (more > 0 ? T(" و" + more + " منتجات أخرى", " and " + more + " more products") : "");
     var msg = T("المنتجات المطلوبة من السوق:", "Products requested from the market:") + NL + lines.join(NL) + (FORM.x.trim() ? NL + NL + FORM.x.trim() : "");
-    return { product: prod.slice(0, 200), quantity: ids.length === 1 ? CART[ids[0]].slice(0, 100) : "", city: FORM.c.trim(), sector: ids.every(function (id) { return IMG[id].c === first.c; }) ? CN[first.c] : "", message: msg.slice(0, 5000),
+    /* the list as the request's items (functions/_lib/rfq-items.js): every product with the quantity typed for it */
+    var items = ids.slice(0, 20).map(function (id) { var p = IMG[id], it = { name: String(p.n).slice(0, 190) }; if (CART[id]) it.qty = String(CART[id]).slice(0, 40); return it; });
+    return { items: items, product: prod.slice(0, 200), quantity: ids.length === 1 ? CART[ids[0]].slice(0, 100) : "", city: FORM.c.trim(), sector: ids.every(function (id) { return IMG[id].c === first.c; }) ? CN[first.c] : "", message: msg.slice(0, 5000),
       name: FORM.n.trim(), email: FORM.e.trim(), phone: FORM.p.trim(), company: FORM.co.trim() };
   }
   function openDrawer() { renderDrawer(); $("#drawer").classList.add("open"); $("#drawer").setAttribute("aria-hidden", "false"); }
@@ -521,6 +524,8 @@
   $("#dClose").onclick = closeDrawer;
   $("#drawer").addEventListener("click", function (e) {
     var r = e.target.closest("[data-rm]"); if (r) { keep(); delete CART[r.dataset.rm]; save(); paintCount(); renderDrawer(); render(); return; }
+    /* the list into the RFQ form of the contact page (pages.part.py reads sessionStorage "mig-rfq-items" into its rows) */
+    if (e.target.closest && e.target.closest("#dFull")) { keep(); try { sessionStorage.setItem("mig-rfq-items", JSON.stringify(Object.keys(CART).slice(0, 20).map(function (id) { var p = IMG[id]; return { name: String(p.n).slice(0, 190), qty: String(CART[id] || "").slice(0, 40) }; }))); } catch (x) {} return; }
     if (e.target.id === "dNew") { sentRef = ""; CART = {}; save(); paintCount(); key = window.MIGINQ ? MIGINQ.key() : ""; renderDrawer(); render(); }
   });
   $("#drawer").addEventListener("input", function (e) { var i = e.target.closest("[data-ci]"); if (i) { CART[i.dataset.ci] = i.value.slice(0, 60); save(); } });

@@ -5,6 +5,7 @@
 // sent (mail.js answers mail_off). Only what the request already holds is used: never card data, never other members' data.
 import { sendMail, bilingual, mailOn } from "./mail.js";
 import { validate, fromMinor, PLANS } from "./inquiries.js";
+import { itemsBlock } from "./rfq-items.js";
 import { bankLines } from "./bank.js";
 const pname = (inv, l) => (PLANS[inv.plan] || {})[l] || "";
 
@@ -23,10 +24,11 @@ export function messagesFor(origin, v, answer) {
       const en = `Hello ${v.name || ""},\n\nWe received the registration request of ${v.company || "your company"} on Made in Qatar Gate (reference ${ref}).\n\nInvoice ${inv.no} — ${pname(inv, "en")}\nFee: ${money(inv.net * 100)}${vatEn}\nTotal: ${money(inv.total * 100)}\n\n${bankLines("en")}\nPlease quote the invoice number ${inv.no} as the payment reference. Your account is activated once the payment is confirmed.\n\nInvoice page:\n${link}`;
       out.push({ to: v.email, id: "inq-" + ref + "-payer", subject: lang === "en" ? `Your invoice ${inv.no} — Made in Qatar Gate` : `فاتورتكم ${inv.no} — منصة صنع في قطر`, ...bilingual({ lang, ar, en, footAr: FOOT_AR, footEn: FOOT_EN, button: { url: link, ar: "صفحة الفاتورة", en: "The invoice page" } }) });
     } else if (v.kind !== "signup") {
+      const mine = l => { const b = itemsBlock(v.fields && v.fields.items, l); return b ? "\n\n" + b : ""; };
       const k = KIND[v.kind] || KIND.contact;
       const ar = `مرحباً ${v.name || ""}،\n\nوصلنا ${k[0]} منكم، ورقمه ${ref}. فريق المنصة يتابعه ويرد عليكم على هذا البريد.`;
       const en = `Hello ${v.name || ""},\n\nWe received your ${k[1].toLowerCase()}, reference ${ref}. The platform's team follows it up and replies to this e-mail.`;
-      out.push({ to: v.email, id: "inq-" + ref + "-sender", subject: lang === "en" ? `${k[1]} ${ref} received — Made in Qatar Gate` : `وصلنا ${k[0]} ${ref} — منصة صنع في قطر`, ...bilingual({ lang, ar, en, footAr: FOOT_AR, footEn: FOOT_EN }) });
+      out.push({ to: v.email, id: "inq-" + ref + "-sender", subject: lang === "en" ? `${k[1]} ${ref} received — Made in Qatar Gate` : `وصلنا ${k[0]} ${ref} — منصة صنع في قطر`, ...bilingual({ lang, ar: ar + mine("ar"), en: en + mine("en"), footAr: FOOT_AR, footEn: FOOT_EN }) });
     }
   }
   return out;
@@ -38,6 +40,7 @@ export function teamMessage(env, v, answer) {
   const lines = [`${k[0]} / ${k[1]}: ${answer.ref}`, `الاسم / Name: ${v.name || "-"}`, `الشركة / Company: ${v.company || "-"}`, `البريد / E-mail: ${v.email || "-"}`, `الهاتف / Phone: ${v.phone || "-"}`, `البلدية / Municipality: ${v.municipality || "-"}`];
   if (inv) lines.push(`الباقة / Plan: ${pname(inv, "ar")} / ${pname(inv, "en")}`, `الفاتورة / Invoice: ${inv.no} — ${money(inv.total * 100)}`);
   if (v.subject) lines.push(`الموضوع / Subject: ${v.subject}`);
+  const items = itemsBlock(v.fields && v.fields.items, "ar"); if (items) lines.push("", items);
   if (v.message) lines.push("", v.message);
   const text = lines.join("\n");
   return { to, id: "inq-" + answer.ref + "-team", replyTo: v.email || undefined, subject: `[${answer.ref}] ${k[0]} / ${k[1]}${v.company ? " — " + v.company : ""}`, text, html: `<pre style="font-family:Arial,Tahoma,sans-serif;white-space:pre-wrap">${text.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c])}</pre>` };
