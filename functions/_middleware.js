@@ -141,6 +141,6 @@ export async function onRequest(context) {
   }
   if (/\.pages\.dev$/i.test(url.hostname) || /^\/(pay|pay-admin|advisor|dashboard|admin)(\.html)?$/.test(path)) h.set("X-Robots-Tag", "noindex, nofollow");
   if (/^\/(pay|pay-admin|advisor|dashboard|admin)(\.html)?$/.test(path)) h.set("Cache-Control", "no-store");   // the private pages are never cached
-  if (/^\/pay(-admin)?(\.html)?$/.test(path)) h.set("Referrer-Policy", "no-referrer");
+  if (/^\/(pay(-admin)?|admin)(\.html)?$/.test(path)) h.set("Referrer-Policy", "no-referrer");
   return new Response(body, { status: res.status, statusText: res.statusText, headers: h });
 }

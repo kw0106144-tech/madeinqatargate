@@ -47,6 +47,11 @@ https://:project.pages.dev/*
 /advisor*
   X-Robots-Tag: noindex, nofollow
 
+/admin*
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store
+  Referrer-Policy: no-referrer
+
 /llms.txt
   Content-Type: text/plain; charset=utf-8
 

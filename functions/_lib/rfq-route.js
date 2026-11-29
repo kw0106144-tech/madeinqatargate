@@ -25,6 +25,7 @@ import { itemNames, itemSpecs, itemsBlock, moreOf } from "./rfq-items.js";
 import { PLAN_LV } from "./opps.js";
 import { SITE, qaDay, isStopped, stopParts, teamTo } from "./mail-center.js";
 import { directoryContacts, domainOf } from "./dir-contacts.js";
+import { quoteFields, saveQuote, quoteLines, trackLink, ordersOn, poForSupplier } from "./orders.js";
 
 export const ROUTE = Object.freeze({ maxMembers: 40, maxDirectory: 10, teaserDailyCap: 100, minScore: 2, replyMax: 3000, repliesPerRoute: 5, repliesPerDay: 30 });
 export const FULL_FROM = "basic";
@@ -44,14 +45,17 @@ export async function registeredMembers(env, nowMs = Date.now(), extraSql = "", 
   let rows;
   try { rows = (await env.DB.prepare(base + ", (SELECT profile_json FROM member_profiles p WHERE p.member_id = m.id) AS prof" + where).bind(t, ...extraArgs).all()).results || []; }
   catch (e) { if (!noTable(e)) throw e; rows = (await env.DB.prepare(base + where).bind(t, ...extraArgs).all()).results || []; }
-  return rows.map(r => {
-    const reg = jp(r.reg, {}), prof = jp(r.prof, {}), words = [];
+  /* the owner's /admin (member_admin): a paused member gets nothing; a member he added has his sector, region and products there */
+  let adm = new Map(); try { adm = new Map(((await env.DB.prepare("SELECT member_id, sector, region, products, paused FROM member_admin").all()).results || []).map(a => [a.member_id, a])); } catch (e) { adm = new Map(); }
+  return rows.filter(r => !(adm.get(r.id) || {}).paused).map(r => {
+    const reg = jp(r.reg, {}), prof = jp(r.prof, {}), words = [], a = adm.get(r.id) || {};
     const add = v => { for (const x of [].concat(v || [])) for (const p of String(x).split(/[،,;\n]+/)) { const s = line(p, 60); if (s && !words.includes(s)) words.push(s); } };
     add(prof.products); add(prof.activity || prof.sector);
     if (!words.length) { add(reg.products); add(reg.activity); }
+    if (!words.length) { add(a.products); add(a.sector); }
     for (const c of reg.categories || []) add(CAT_WORDS[c] && CAT_WORDS[c][0]);
     return { id: r.id, email: String(r.email || "").toLowerCase(), name: r.name || "", company: r.company || reg.company || "", plan: r.plan, plan_until: r.plan_until,
-      municipality: EM[reg.municipality] ? reg.municipality : "", cats: reg.categories || [], words: words.slice(0, 24) };
+      municipality: EM[reg.municipality] ? reg.municipality : EM[a.region] ? a.region : "", cats: reg.categories || [], words: words.slice(0, 24) };
   });
 }
 
@@ -232,13 +236,18 @@ export async function memberRequests(env, m, plan, nowMs = Date.now()) {
   const since = new Date(nowMs - 90 * 864e5).toISOString(), full = (PLAN_LV[plan] || 0) >= PLAN_LV[FULL_FROM];
   const rs = (await env.DB.prepare("SELECT r.inquiry_ref, r.tier, r.replies, r.replied_at, r.created_at, i.subject, i.payload_json, i.municipality, i.name, i.company FROM rfq_routes r JOIN inquiries i ON i.ref = r.inquiry_ref WHERE (r.member_id = ? OR r.to_email = ?) AND r.status = 'sent' AND r.created_at > ? ORDER BY r.created_at DESC LIMIT 100")
     .bind(m.id, String(m.email || "").toLowerCase(), since).all()).results || [];
-  const seen = new Set();
+  const seen = new Set(), on = full && (await ordersOn(env)), extra = new Map();
+  if (on) for (const r of rs) if (!extra.has(r.inquiry_ref)) {
+    const q = await env.DB.prepare("SELECT price, currency, created_at FROM rfq_quotes WHERE inquiry_ref = ? AND member_id = ? ORDER BY created_at DESC LIMIT 1").bind(r.inquiry_ref, m.id).first();
+    extra.set(r.inquiry_ref, { quote: q || null, po: await poForSupplier(env, r.inquiry_ref, m.id) });
+  }
   return rs.filter(r => !seen.has(r.inquiry_ref) && seen.add(r.inquiry_ref)).map(r => {
     const f = jp(r.payload_json, {}), base = { ref: r.inquiry_ref, at: r.created_at, replies: r.replies || 0, replied_at: r.replied_at || "", title: teaserTitle(f.product || r.subject) + moreOf(f.items),
       sector: line(f.sector, 100), municipality: r.municipality || "", deadline: dateOnly(f.deadline) };
     if (!full) return { ...base, locked: true, register: "register.html#basic" };
     return { ...base, product: line(f.product || r.subject, 200), quantity: line(f.quantity, 100), city: line(f.city, 100), deadline_text: line(f.deadline, 60),
-      details: lines(maskPII(f.message || ""), 2500), items: (Array.isArray(f.items) ? f.items : []).map(it => ({ ...it, ...(it.specs ? { specs: line(maskPII(String(it.specs)), 500) } : {}) })), from: line(f.company || r.company, 160) };
+      details: lines(maskPII(f.message || ""), 2500), items: (Array.isArray(f.items) ? f.items : []).map(it => ({ ...it, ...(it.specs ? { specs: line(maskPII(String(it.specs)), 500) } : {}) })), from: line(f.company || r.company, 160),
+      quotes_on: !!on, ...(extra.get(r.inquiry_ref) || {}) };
   });
 }
 
@@ -254,10 +263,15 @@ export async function replyRequest(env, m, plan, body, nowMs = Date.now()) {
   if (!(await rateOk(env, "rfqreply|" + (await keyHash(env, m.id)), ROUTE.repliesPerDay, 86400, nowMs))) throw new ApiError(429, "rate_limited", "ردود كثيرة اليوم، حاول غداً / Too many answers today, try tomorrow");
   const q = await env.DB.prepare("SELECT ref, email, name, lang, payload_json, subject FROM inquiries WHERE ref = ? AND kind = 'rfq'").bind(ref).first();
   if (!q || !q.email) throw new ApiError(404, "not_found", "الطلب غير موجود / Request not found");
+  /* a quote (owner 2026-11-29): with a price the answer is a quote the buyer can accept on his tracking page (functions/_lib/orders.js) */
+  const qf = quoteFields(body || {}), quoting = !!qf && (await ordersOn(env));
   if (!mailOn(env)) throw new ApiError(503, "mail_off", "إرسال الرسائل غير مفعّل بعد، وما انرسل شي / Sending e-mail is not switched on yet — nothing was sent");
   const f = jp(q.payload_json, {}), who = line(m.company, 160) || line(m.name, 120) || "عضو في المنصة";
-  const ar = `ردّ ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}${moreOf(f.items)}\n\n${msg}\n\nللتواصل مع المورد مباشرة اضغط «رد» على هذه الرسالة.`;
-  const en = `${who} answered your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}${moreOf(f.items, true)}\n\n${msg}\n\nTo reach the supplier directly, press «Reply» on this e-mail.`;
+  const track = quoting ? await trackLink(env, ref) : "";
+  const qa = quoting ? `\n\nعرض السعر:\n${quoteLines(qf, false)}\n\nللموافقة على العرض (يصدر أمر شراء) أو رفضه افتح صفحة متابعة طلبك:\n${track}` : "";
+  const qe = quoting ? `\n\nThe quote:\n${quoteLines(qf, true)}\n\nTo accept the quote (a purchase order is issued) or decline it, open your request's tracking page:\n${track}` : "";
+  const ar = `ردّ ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}${moreOf(f.items)}\n\n${msg}${qa}\n\nللتواصل مع المورد مباشرة اضغط «رد» على هذه الرسالة.`;
+  const en = `${who} answered your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}${moreOf(f.items, true)}\n\n${msg}${qe}\n\nTo reach the supplier directly, press «Reply» on this e-mail.`;
   const mail = bilingual({ lang: q.lang === "en" ? "en" : "ar", ar, en, footAr: "منصة صنع في قطر — وصل هذا الرد عبر المنصة من عضو مسجّل يطابق نشاطه طلبكم.", footEn: "Made in Qatar Gate — this answer came through the platform from a registered member whose activity matches your request." });
   const id = rid(16);
   const r = await sendMail(env, { to: q.email, id: "rfqr-" + id, replyTo: m.email, subject: (q.lang === "en" ? `Answer to your request ${ref} from ${who}` : `رد على طلبكم ${ref} من ${who}`), text: mail.text, html: mail.html,
@@ -265,6 +279,7 @@ export async function replyRequest(env, m, plan, body, nowMs = Date.now()) {
   await env.DB.prepare("INSERT INTO rfq_replies (id, inquiry_ref, member_id, message, status, mail_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, ref, m.id, msg, r.sent ? "sent" : "failed", r.sent ? r.id : "", new Date(nowMs).toISOString()).run();
   if (!r.sent) throw new ApiError(502, "send_failed", "ما انرسل الرد: مزوّد البريد رفض الرسالة أو ما ردّ / Not sent: the mail provider refused it or did not answer");
   await env.DB.prepare("UPDATE rfq_routes SET replies = replies + 1, replied_at = ? WHERE inquiry_ref = ? AND to_email = ?").bind(new Date(nowMs).toISOString(), ref, route.to_email).run();
-  return { ok: true, sent: true, ref, replies: (route.replies || 0) + 1 };
+  const quoteId = quoting ? await saveQuote(env, { ref, member: m, q: qf, note: msg, replyId: id, nowMs }) : null;
+  return { ok: true, sent: true, ref, replies: (route.replies || 0) + 1, ...(quoteId ? { quote_id: quoteId } : {}) };
 }
 export { teamTo };

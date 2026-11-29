@@ -7,6 +7,7 @@ import { sendMail, bilingual, mailOn } from "./mail.js";
 import { validate, fromMinor, PLANS } from "./inquiries.js";
 import { itemsBlock } from "./rfq-items.js";
 import { bankLines } from "./bank.js";
+import { trackLink } from "./orders.js";
 const pname = (inv, l) => (PLANS[inv.plan] || {})[l] || "";
 
 const FOOT_AR = "منصة صنع في قطر · info@madeinqatar.qa", FOOT_EN = "Made in Qatar Gate · info@madeinqatar.qa";
@@ -26,8 +27,10 @@ export function messagesFor(origin, v, answer) {
     } else if (v.kind !== "signup") {
       const mine = l => { const b = itemsBlock(v.fields && v.fields.items, l); return b ? "\n\n" + b : ""; };
       const k = KIND[v.kind] || KIND.contact;
-      const ar = `مرحباً ${v.name || ""}،\n\nوصلنا ${k[0]} منكم، ورقمه ${ref}. فريق المنصة يتابعه ويرد عليكم على هذا البريد.`;
-      const en = `Hello ${v.name || ""},\n\nWe received your ${k[1].toLowerCase()}, reference ${ref}. The platform's team follows it up and replies to this e-mail.`;
+      /* a request for quotation: the signed tracking link (functions/_lib/orders.js), where the quotes of registered members arrive to be accepted */
+      const tk = v.kind === "rfq" && answer.track ? answer.track : "";
+      const ar = `مرحباً ${v.name || ""}،\n\nوصلنا ${k[0]} منكم، ورقمه ${ref}. فريق المنصة يتابعه ويرد عليكم على هذا البريد.${tk ? `\n\nعروض الأسعار من الشركات المسجّلة في المنصة تصلكم على هذا البريد وتظهر في صفحة متابعة طلبكم، ومنها توافقون على العرض المناسب فيصدر أمر الشراء:\n${tk}` : ""}`;
+      const en = `Hello ${v.name || ""},\n\nWe received your ${k[1].toLowerCase()}, reference ${ref}. The platform's team follows it up and replies to this e-mail.${tk ? `\n\nQuotes from companies registered on the platform reach this e-mail and appear on your request's tracking page, where you accept the one that suits you and a purchase order is issued:\n${tk}` : ""}`;
       out.push({ to: v.email, id: "inq-" + ref + "-sender", subject: lang === "en" ? `${k[1]} ${ref} received — Made in Qatar Gate` : `وصلنا ${k[0]} ${ref} — منصة صنع في قطر`, ...bilingual({ lang, ar: ar + mine("ar"), en: en + mine("en"), footAr: FOOT_AR, footEn: FOOT_EN }) });
     }
   }
@@ -49,7 +52,8 @@ export function teamMessage(env, v, answer) {
 export async function mailInquiry(env, origin, body, answer) {
   if (!mailOn(env) || !answer || !answer.ref || answer.repeated) return { sent: 0 };
   let v; try { v = validate(body); v.lang = body.lang === "en" ? "en" : "ar"; } catch (e) { return { sent: 0 }; }
-  const msgs = [...messagesFor(origin, v, answer), teamMessage(env, v, answer)];
+  const a2 = v.kind === "rfq" ? { ...answer, track: await trackLink(env, answer.ref) } : answer;
+  const msgs = [...messagesFor(origin, v, a2), teamMessage(env, v, answer)];
   let sent = 0;
   for (const m of msgs) { const r = await sendMail(env, m); if (r.sent) sent++; }
   return { sent };

@@ -634,9 +634,10 @@ PAGES['track'] = ('متابعة طلب – صنع في قطر', 'rfq', COMMON_CS
 ''', '''
 %HERO%
 <main class="wrap pbody2" id="top">
+  <div id="tOrd" hidden></div><script src="data/orders.js"></script>
   <div class="tkgrid">
     <form class="card2" id="tf" novalidate><h2>🎯 استفسر عن طلب أرسلته</h2><p class="muted">اكتب رقم الطلب الذي ظهر لك بعد الإرسال (يبدأ بـ MQatar) وبريدك الإلكتروني، ويصل استفسارك إلى فريق المنصة ليرد عليك بحالة الطلب على بريدك.</p><div class="fgrid2" id="tFlds"><label class="f2">رقم الطلب *<input id="tn" dir="ltr" maxlength="40" placeholder="MQA-" autocomplete="off" required></label><label class="f2">البريد الإلكتروني *<input id="te" type="email" dir="ltr" maxlength="254" autocomplete="email" required></label><label class="f2">الاسم *<input id="tnm" maxlength="120" autocomplete="name" required></label><label class="f2">الهاتف<input id="tp" type="tel" dir="ltr" maxlength="24" autocomplete="tel" placeholder="+974"></label><label class="f2 full">ملاحظات<textarea id="tx" maxlength="2000"></textarea></label></div><p class="ferr" id="tErr" role="alert" hidden></p><button class="btn btn-green" type="submit" style="align-self:flex-start">إرسال الاستفسار</button><div id="tOk" hidden></div></form>
-    <div class="card2"><h2>كيف تتم متابعة طلبك؟</h2><ol style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px"><li>ترسل طلب عرض السعر أو رسالتك من صفحة <a href="contact.html#rfq-form">اتصل بنا</a>، فيظهر لك رقم الطلب.</li><li>يصل الطلب إلى فريق المنصة ويراجعه.</li><li>يتواصل معك الفريق على بريدك أو هاتفك بشأن طلبك.</li></ol><p class="muted" style="margin:0">لا تعرض هذه الصفحة حالة الطلب مباشرة بعد؛ الرد على استفسارك يصلك من فريق المنصة.</p><a class="btn btn-line" href="contact.html#rfq-form" style="align-self:flex-start">أرسل طلب عرض سعر جديد</a></div>
+    <div class="card2"><h2>كيف تتم متابعة طلبك؟</h2><ol style="margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px"><li>ترسل طلب عرض السعر أو رسالتك من صفحة <a href="contact.html#rfq-form">اتصل بنا</a>، فيظهر لك رقم الطلب.</li><li>يصل الطلب إلى فريق المنصة ويراجعه.</li><li>يتواصل معك الفريق على بريدك أو هاتفك بشأن طلبك.</li><li>عروض الأسعار من الشركات المسجّلة تصلك على بريدك، وتفتح من الرابط الذي فيه هذه الصفحة بعروض طلبك: توافق على العرض المناسب فيصدر أمر الشراء، ثم تتابع الشحن والتسليم وتؤكد الاستلام وتقيّم.</li></ol><p class="muted" style="margin:0">عروض طلبك وأمر الشراء تظهر هنا فقط عند فتح الصفحة من الرابط الذي وصلك على البريد.</p><a class="btn btn-line" href="contact.html#rfq-form" style="align-self:flex-start">أرسل طلب عرض سعر جديد</a></div>
   </div>
 </main>
 ''', '''
@@ -645,7 +646,8 @@ function esc(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function
 function fv(id) { return String($("#" + id).value || "").trim(); }
 var key = window.MIGINQ ? MIGINQ.key() : "", busy = false;
 /* track.html#MQA-… (the link in the platform's e-mails about a request) fills the reference */
-try { var hr = /^#?(MQA-[0-9]{4}-[0-9]{6,})$/i.exec(decodeURIComponent(location.hash || "")); if (hr && $("#tn")) $("#tn").value = hr[1].toUpperCase(); } catch (z) {}
+/* track.html#MQA-…&t=<token> (the buyer's own e-mails, functions/_lib/orders.js): the quotes, the purchase order, the receipt and the rating (data/orders.js) */
+try { var hr = /^#?(MQA-[0-9]{4}-[0-9]{6,})(?:&t=([A-Za-z0-9_-]{32}))?$/i.exec(decodeURIComponent(location.hash || "")); if (hr && $("#tn")) $("#tn").value = hr[1].toUpperCase(); if (hr && hr[2] && window.MIGORDERS) MIGORDERS.mount($("#tOrd"), { ref: hr[1], t: hr[2] }); } catch (z) {}
 function err(m, id) { var e = $("#tErr"); e.textContent = m; e.hidden = !m; if (id) { $("#" + id).setAttribute("aria-invalid", "true"); try { $("#" + id).focus(); } catch (z) {} } }
 $("#tf").addEventListener("input", function (e) { if (e.target.removeAttribute) e.target.removeAttribute("aria-invalid"); });
 $("#tf").addEventListener("submit", function (e) {

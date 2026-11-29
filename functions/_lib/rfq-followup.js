@@ -33,7 +33,7 @@ import { dirIndex } from "./lookup.js";
 
 export const FOLLOW = Object.freeze({ waitMin: 10, catchupDays: 7, openDays: 30, perCall: 5, maxPerCall: 20, buyerList: 5, candidates: 12, noAddress: 10,
   reminderHours: 48, reminderMaxDays: 5, remindersPerCall: 25, rerouteScan: 300 });
-const CLOSED = /^(closed|blocked|spam|done|cancell?ed|answered|archived)$/i;
+const CLOSED = /^(closed|blocked|spam|done|cancell?ed|answered|archived|ordered|completed)$/i;  // ordered / completed: a purchase order was issued (orders.js)
 const noTable = e => /no such table|no such column/i.test(String((e && e.message) || e || ""));
 const nowIso = () => new Date().toISOString();
 const ago = (nowMs, ms) => new Date(nowMs - ms).toISOString();
@@ -89,12 +89,12 @@ export function closestFactories(idx, q, max = FOLLOW.candidates) {
   return out.slice(0, Math.max(0, max));
 }
 /* a profile's official address (dir-contacts.js), matched by its exact name (English or Arabic) */
-function contactsByName(list) {
+export function contactsByName(list) {
   const m = new Map();
   for (const c of directoryContacts(list)) for (const n of [c.name, c.name_ar]) { const k = norm(n || ""); if (k && !m.has(k)) m.set(k, c); }
   return m;
 }
-const contactOf = (c, by) => by.get(norm(c.en || "")) || by.get(norm(c.name || "")) || null;
+export const contactOf = (c, by) => by.get(norm(c.en || "")) || by.get(norm(c.name || "")) || null;
 
 /* ---------- the request's state ---------- */
 export function isOpen(q, nowMs = Date.now()) {

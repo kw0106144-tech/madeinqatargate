@@ -21,7 +21,7 @@
   var ON = false, WHY = "", SENT = {}, N = 0, MAXN = 6, STYLE = null, BOUND = false;
   var UA = String((W.navigator && W.navigator.userAgent) || "");
   var BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview/i;
-  var STAFF = /^\/pay-admin(?:[\/.?#]|$)/;
+  var STAFF = /^\/(?:pay-)?admin(?:[\/.?#]|$)/;
   var path = function () { try { return String(W.location.pathname || "/"); } catch (e) { return "/"; } };
   var top = (function () { try { return W.top === W; } catch (e) { return false; } })();
   var REPORT = (function () {

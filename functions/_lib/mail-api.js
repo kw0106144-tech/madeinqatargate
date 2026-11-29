@@ -6,6 +6,7 @@
 //   POST /api/mail/followup-run[?limit=N]     → the follow-up of buyer requests (rfq-followup.js: directory teasers ~10 minutes after a
 //                                               request, the buyer's closest companies, the team's list, the 48 h reminder, members who
 //                                               registered since), public and idempotent; .github/workflows/rfq-followup.yml every 15 minutes
+//                                               + the one order reminder of functions/_lib/orders.js (3 days after «تم التسليم»)
 //   POST /api/assist/register-help {what, …}  → the assistants' «could not register» tool (mail-center.js) → 200 {ok, text}
 //   GET  /api/me/requests                     → the buyer requests routed to the signed-in member (rfq-route.js)
 //   POST /api/me/requests/reply {ref, message}→ his answer to the buyer, through the platform
@@ -15,6 +16,7 @@ import { mailStop, registerHelpTool } from "./mail-center.js";
 import { memberDailyRun } from "./member-daily.js";
 import { ownerRun } from "./owner-report.js";
 import { followUpRun } from "./rfq-followup.js";
+import { ordersRemind } from "./orders.js";
 import { teasersOn, teaserCap, memberRequests, replyRequest } from "./rfq-route.js";
 import { authMember, effPlan, bearer, secretOf } from "./auth.js";
 import { checkTool, readBody } from "./websearch.js";
@@ -28,7 +30,13 @@ export async function handleMail(request, env) {
     if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env) });
     if (p === "/api/mail/stop") { if (M !== "GET" && M !== "POST") return json(405, { error: "GET / POST only", code: "method" }, { Allow: "GET, POST" }); return await mailStop(env, url); }
     if (p === "/api/mail/daily-run") { if (M !== "POST") return POST_ONLY(); const r = await memberDailyRun(env, url.origin, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
-    if (p === "/api/mail/followup-run") { if (M !== "POST") return POST_ONLY(); const r = await followUpRun(env, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
+    if (p === "/api/mail/followup-run") {
+      if (M !== "POST") return POST_ONLY();
+      const r = await followUpRun(env, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 });
+      /* the one reminder to buyers to confirm receipt / rate a purchase order (functions/_lib/orders.js) rides on the same 15-minute run */
+      let orders = null; try { orders = await ordersRemind(env, Date.now()); } catch (e) { console.warn("orders reminder failed", e && e.name); }
+      return json(r.status, r.body && typeof r.body === "object" ? { ...r.body, orders } : r.body);
+    }
     if (p === "/api/mail/owner-run") { if (M !== "POST") return POST_ONLY(); const r = await ownerRun(env, url.origin); return json(r.status, r.body); }
     return json(404, { error: "غير موجود / not found", code: "not_found" });
   } catch (e) { return errOut(e, "mail"); }

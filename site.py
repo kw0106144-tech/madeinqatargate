@@ -25,7 +25,9 @@ exec(open(B + 'radar.part.py', encoding='utf-8').read())
 exec(open(B + 'map.part.py', encoding='utf-8').read())
 exec(open(B + 'offers.part.py', encoding='utf-8').read())
 exec(open(B + 'media2.part.py', encoding='utf-8').read())
-# Qatar: no admin dashboard in this version (will be added later by the owner)
+# admin.html (/admin): the owner's management panel (owner-admin.part.py → data/admin.js → functions/_lib/admin.js). The old admin.part.py
+# (a design copy with another operator's name) is never exec'd.
+exec(open(B + 'owner-admin.part.py', encoding='utf-8').read())
 # (admin.part.py, an illustrative admin page of the template, was removed: never part of the site)
 exec(open(B + 'legal.part.py', encoding='utf-8').read())
 exec(open(B + 'oldlists.part.py', encoding='utf-8').read())

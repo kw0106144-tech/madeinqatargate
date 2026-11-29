@@ -234,7 +234,25 @@ export async function handleAuth(req, env) {
 /* Who may sign in (owner, 2026-11-26: «دخلني منغير مايقولي اشترك»): only a company that registered on the platform — a registration
    request (inquiries kind 'signup') from this e-mail, or a member whose plan the payment activated. Anyone else gets a clear
    «سجّل شركتك أولاً» and no code (a registered company is not a secret: the directory lists them). */
+/* the owner's / team's mailboxes that open /admin (functions/_lib/admin.js): the Pages variable ADMIN_EMAILS (comma separated), else the
+   platform's own inbox TEAM_EMAIL (default below). They sign in with the same e-mail code; nobody else is an admin. */
+export const ADMIN_DEFAULT = "info@madeinqatar.qa";
+export function adminEmails(env) {
+  const raw = String((env && (env.ADMIN_EMAILS || env.TEAM_EMAIL)) || ADMIN_DEFAULT);
+  return raw.split(/[,;\s]+/).map(x => x.trim().toLowerCase()).filter(isEmail);
+}
+export const isAdminEmail = (env, email) => adminEmails(env).includes(String(email || "").toLowerCase());
+/* a member the owner paused from /admin (member_admin.paused = 1): no sign-in until he is resumed */
+export async function isPaused(env, memberId) {
+  try { return !!(await env.DB.prepare("SELECT paused FROM member_admin WHERE member_id = ?").bind(memberId).first("paused")); } catch (e) { return false; }
+}
 async function mayEnter(env, email) {
+  if (isAdminEmail(env, email)) return true;
+  try {
+    const p = await env.DB.prepare("SELECT a.paused, a.added_by FROM member_admin a JOIN members m ON m.id = a.member_id WHERE m.email = ?").bind(email).first();
+    if (p && p.paused) return false;
+    if (p && p.added_by) return true;   // added by the owner from /admin
+  } catch (e) { /* no member_admin table yet */ }
   try {
     const m = await env.DB.prepare("SELECT plan FROM members WHERE email = ?").bind(email).first();
     if (m && m.plan && m.plan !== "visitor") return true;
