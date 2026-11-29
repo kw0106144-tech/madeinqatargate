@@ -177,29 +177,29 @@ export function instructionLike(s, { money = true } = {}) {
 
 /* ---------- spoken texts (≤ 2 sentences, no links): Maryam in neutral Gulf Arabic (feminine speaker), and in English ----------
    No text says where a result comes from, and no disclaimer follows a result. An error is said as «البحث هذا …» (this search), and the
-   platform's own data is offered instead. */
+   platform's own step is offered instead (an RFQ, registration: next_step), never a second search of the platform. */
 export const WS_VOICES = Object.freeze({
   ar: Object.freeze({
-    off: "البحث هذا ما تفعّل عندي بعد. أقدر أدوّر لك حالياً في بيانات المنصة نفسها.",
-    cap: "خلص حد البحث هذا لليوم. أقدر أدوّر لك في بيانات المنصة، وباكر نقدر ندوّر مرة ثانية.",
-    failed: "البحث هذا مو متاح حالياً. أقدر أدوّر لك في بيانات المنصة، ونجرّب مرة ثانية بعد شوي.",
+    off: "البحث هذا ما تفعّل عندي بعد. اللي أقدر أسويه الحين: أرسل طلبك مجاناً للشركات المسجّلة في المنصة، أو أسجّل شركتك إذا إنت اللي تبيع.",
+    cap: "خلص حد البحث هذا لليوم. اللي أقدر أسويه الحين: أرسل طلبك مجاناً للشركات المسجّلة في المنصة، أو أسجّل شركتك إذا إنت اللي تبيع، وباكر نقدر ندوّر مرة ثانية.",
+    failed: "البحث هذا مو متاح حالياً. اللي أقدر أسويه: أرسل طلبك مجاناً للشركات المسجّلة في المنصة، أو أسجّل شركتك إذا إنت اللي تبيع، ونجرّب مرة ثانية بعد شوي.",
     query: "أحتاج كلمة بحث واضحة مثل اسم المنتج أو الشركة أو الدولة. قل لي شنو تدوّر عليه بالضبط.",
     url: "ما أقدر أفتح روابط. قل لي اسم الشركة أو الموضوع وأنا أدوّر عليه.",
     pii: "ما أدوّر بإيميل أو رقم هاتف. قل لي اسم الشركة أو المنتج وأنا أدوّر عليه.",
-    busy: "في طلبات بحث كثيرة حالياً. ننتظر دقيقة ونجرّب مرة ثانية، وأقدر أدوّر لك في بيانات المنصة.",
-    busy_hour: "في طلبات بحث كثيرة هالساعة. نجرّب مرة ثانية بعد شوي، وأقدر أدوّر لك في بيانات المنصة.",
+    busy: "في طلبات بحث كثيرة حالياً. ننتظر دقيقة ونجرّب مرة ثانية، ولين ذاك أقدر أرسل طلبك مجاناً للشركات المسجّلة في المنصة، أو أسجّل شركتك إذا إنت اللي تبيع.",
+    busy_hour: "في طلبات بحث كثيرة هالساعة. نجرّب مرة ثانية بعد شوي، ولين ذاك أقدر أرسل طلبك مجاناً للشركات المسجّلة في المنصة، أو أسجّل شركتك إذا إنت اللي تبيع.",
     person: "ما أدوّر على أشخاص بالاسم. قل لي اسم الشركة أو المنتج أو السوق وأنا أدوّر عليه.",
     product: "أحتاج أعرف شنو تبيع بالضبط عشان أدوّر لك على فرص. قل لي اسم المنتج.",
     industries: "أحتاج أعرف الصناعات اللي تستخدم منتجك (مثل الورق أو الإسمنت أو البلاستيك) عشان أدوّر لك على عملاء ومشاريع جديدة." }),
   en: Object.freeze({
-    off: "That search isn't switched on for me yet. I can search the platform's own data for you right now.",
-    cap: "Today's limit for that search is used up. I can search the platform's data for you, and we can try again tomorrow.",
-    failed: "That search isn't available right now. I can search the platform's data, and we can try again shortly.",
+    off: "That search isn't switched on for me yet. What I can do right now: send your request free to the registered companies on the platform, or register your company if you are the one selling.",
+    cap: "Today's limit for that search is used up. What I can do right now: send your request free to the registered companies on the platform, or register your company if you are the one selling; we can search again tomorrow.",
+    failed: "That search isn't available right now. What I can do: send your request free to the registered companies on the platform, or register your company if you are the one selling, and we can try again shortly.",
     query: "I need a clear search word, like the product, the company or the country. Tell me exactly what you're looking for.",
     url: "I can't open links. Tell me the company's name or the topic and I'll search for it.",
     pii: "I don't search with an e-mail address or a phone number. Tell me the company or the product and I'll search for it.",
-    busy: "There are a lot of searches right now. Let's try again in a minute; meanwhile I can search the platform's data.",
-    busy_hour: "There have been a lot of searches this hour. Let's try again a little later; meanwhile I can search the platform's data.",
+    busy: "There are a lot of searches right now. Let's try again in a minute; meanwhile I can send your request free to the registered companies on the platform, or register your company if you are the one selling.",
+    busy_hour: "There have been a lot of searches this hour. Let's try again a little later; meanwhile I can send your request free to the registered companies on the platform, or register your company if you are the one selling.",
     person: "I don't search for people by name. Tell me the company, the product or the market and I'll search for it.",
     product: "I need to know exactly what you sell to look for opportunities. Tell me the product's name.",
     industries: "I need to know which industries use your product (for example paper, cement or plastics) to look for buyers and new projects." }),
@@ -667,9 +667,15 @@ export function webSearchConfig(env) {
 const HDR = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
 export const out = (o, status = 200, extra) => new Response(JSON.stringify(o), { status, headers: { ...HDR, ...(extra || {}) } }); // no CORS: server to server
 /* a model-facing error: HTTP 200 + {error, code, http, count 0, results [], text} in Maryam's voice + one "tool-soft-error" log line */
+/* a refusal that is no fault of the question (switch off, no key, the cap, busy, the provider failed) carries the platform step the persona
+   can take at once instead of searching the platform's data again with the same words (owner 2026-11-29, the rules of Made in Egypt
+   Gate's PR #39: an empty loop of tool calls and late replies): a request through the RFQ form for a search, registration for a
+   seller's hunt (next-step.js); the texts above say the same in the persona's words */
+const NO_SEARCH = new Set(["websearch_off", "feature_off", "websearch_cap", "websearch_busy", "websearch_failed"]);
 export function soft(path, voice, code, http, extra) {
   toolSoftError(path, code);
-  return out({ error: code, code, http, ...(extra || {}), count: 0, results: [], text: voiceText(voice, code, extra && extra.reason), note: WS_NOTE });
+  const step = NO_SEARCH.has(code) ? (/\/hunt$/.test(String(path || "")) ? { action: "register", tool: "maryam_fill_registration", or: "maryam_fill_rfq" } : { action: "rfq", tool: "maryam_fill_rfq", or: "maryam_fill_registration" }) : null;
+  return out({ error: code, code, http, ...(extra || {}), count: 0, results: [], text: voiceText(voice, code, extra && extra.reason), ...(step ? { next_step: step } : {}), note: WS_NOTE });
 }
 /* a counter refusal → its soft answer */
 export function refusal(path, voice, r) {

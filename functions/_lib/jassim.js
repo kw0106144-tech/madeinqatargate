@@ -113,6 +113,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = v => typeof v === "string" && UUID.test(v);
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const DIRECTOR = ["presetStyle", "customStylePrompt", "expressivity", "customIdlingStylePrompt"];
+/* the platform's two call rules (owner 2026-11-29: «المساعدين اغبيه مش عارفين يقنعوا اي عميل بالتسجيل», the rules of Made in Egypt Gate's
+   PR #39): every answer ends with ONE step a tool can do, and a cue tag is never the first thing after a tool nor glued to a word or a
+   full stop (Anam does not read a glued tag as a cue, so it stays in the words). Added between the saved prompt and the member block of
+   every call from the ephemeral copy, AS THEY ARE; the saved prompt (docs/jassim/system-prompt.md) gets the same lines when the owner applies
+   it in Anam. Rules of the platform, never data about the member. */
+export const CALL_RULES = "# قواعد المنصة للمكالمة\n(١) كل رد فيه نتيجة أو إجابة يخلص بخطوة وحدة واضحة تقدر تسويها بأداة، بسؤال قصير: لفرصة (مناقصة، طلب عرض سعر، مشروع، عميل محتمل) نجهّز إيميل العرض أو الاستفسار (jassim_draft_email، ما ينرسل إلا بموافقته) أو نحفظ المنتج في ملف شركته (jassim_save_profile) عشان توصله الفرص المطابقة في تقريره اليومي؛ وللي يدوّر على مورّد طلب عرض سعر من نموذج المنصة (maryam_navigate page=contact) يوصل للشركات المسجّلة اللي نشاطها مطابق. نتيجة jassim_lookup آخرها «الخطوة الجاية» وفيها next_step: امش عليها بكلامك. لا تقول «ما في» وتسكت؛ وإذا البحث برّا المنصة قال إنه مب مفعّل أو خلص حده أو مب متاح، لا ترجع تدوّر في المنصة بنفس الكلام: اعرض الخطوة على طول. ولو زميله أو شركة شقيقة مب مسجّلة: التسجيل، لأن الطلبات كاملة توصل للأعضاء المسجّلين بس وعرض السعر ينرسل من لوحة الشركة. بدفا واختصار وبدون ضغط، ولا رقم من عندك.\n(٢) بعد الأداة ابدأ الرد بدون تاج (هذا بدل أي قاعدة تقول أول جملة بعد الأداة لها تاج)، وأي تاج بعدها قبله مسافة وبعده مسافة، ما يلزق في كلمة ولا في نقطة، والرد اللي هو أداة بس ما له تاج.";
 export function ephemeralFrom(p, ctx, maxSec, out) {
   const no = w => { if (out) out.why = w; return null; };
   if (!isObj(p) || !ctx || !ctx.block || !ctx.greeting) return no("ctx");
@@ -126,7 +132,7 @@ export function ephemeralFrom(p, ctx, maxSec, out) {
   const tools = Array.isArray(p.tools) ? p.tools : [];
   const ids = Array.isArray(p.toolIds) ? p.toolIds.filter(isId) : tools.map(t => isObj(t) && (t._toolId || t.id || t.toolId)).filter(isId);
   if (tools.length > ids.length || (Array.isArray(p.toolIds) && ids.length !== p.toolIds.length)) return no("tools");
-  const c = { name: ctxField(p.name, 120) || N.advisor.en, avatarId, voiceId, llmId: p.llmId, systemPrompt: prompt.replace(/\s+$/, "") + "\n\n" + ctx.block, initialMessage: ownGreeting(p.initialMessage, ctx.first) || ctx.greeting, skipGreeting: false };
+  const c = { name: ctxField(p.name, 120) || N.advisor.en, avatarId, voiceId, llmId: p.llmId, systemPrompt: prompt.replace(/\s+$/, "") + "\n\n" + CALL_RULES + "\n\n" + ctx.block, initialMessage: ownGreeting(p.initialMessage, ctx.first) || ctx.greeting, skipGreeting: false };
   if (typeof p.avatarModel === "string" && p.avatarModel) c.avatarModel = p.avatarModel;
   if (typeof p.languageCode === "string" && p.languageCode && p.languageCode !== "inherit") c.languageCode = p.languageCode;
   if (isObj(p.voiceDetectionOptions) && Object.keys(p.voiceDetectionOptions).length) c.voiceDetectionOptions = p.voiceDetectionOptions;

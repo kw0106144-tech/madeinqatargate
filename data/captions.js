@@ -48,7 +48,11 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   /* cue tags in any script (🌐: a call in another language may translate the tags too) */
   function clean(s) {
-    return String(s || "").replace(/\[[^\[\]\n]{1,24}\]/g, "")
+    /* the 12 cue names when the model wrote them without their square brackets: «(supportive)», «*curious*», «<warm>» (2026-11-29, the
+       rules of Made in Egypt Gate's PR #39: a cue Anam did not take stayed in the words — a caption never shows one, in any bracket); a tag
+       glued to a word or a full stop («كذا.[supportive] تبي») leaves one space, and none before a full stop or a comma («x [warm]. y» → «x. y») */
+    var CUE_WORDS = /[(*<]\s*(?:happy|warm|playful|curious|supportive|concerned|sad|surprised|angry|distressed|neutral|laughter)\s*[)*>]/gi;
+    return String(s || "").replace(/\[[^\[\]\n]{1,24}\]/g, " ").replace(CUE_WORDS, " ").replace(/[ \t]+([.,\u060c])/g, "$1")
       .replace(/https?:\/\/\S+/g, "").replace(/(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDEFF]|[\u2600-\u27BF\uFE0F])/g, "").replace(/\s+/g, " ").trim();
   }
   function speakerName() {
