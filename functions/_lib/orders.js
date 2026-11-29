@@ -83,11 +83,23 @@ export function quoteFields(b) {
   if (hasContact([q.price, q.moq, q.lead_time].join(" "))) throw err(400, "invalid_quote", "لا تكتب أرقام هواتف أو بريداً في حقول العرض / No phone numbers or e-mail addresses in the quote fields");
   return q;
 }
+/* the supplier's name on a quote and on its purchase order: the company of his account, else his name, else the company he REGISTERED
+   with (a paid registration activates the plan without copying the company into the account, auth.js activatePlan: until he fills
+   «ملف المصنع» his quote and the buyer's purchase order named him «عضو مسجّل» only) */
+export async function supplierName(env, member) {
+  const own = line(member && member.company, 160) || line(member && member.name, 120);
+  if (own) return own;
+  try {
+    const c = await env.DB.prepare("SELECT company FROM inquiries WHERE kind = 'signup' AND email_key = ? AND company != '' ORDER BY created_at DESC LIMIT 1").bind(String((member && member.email) || "").toLowerCase()).first("company");
+    if (c) return line(c, 160);
+  } catch (e) { /* no registration to read: the neutral words */ }
+  return "عضو مسجّل";
+}
 export async function saveQuote(env, { ref, member, q, note, replyId, nowMs = Date.now() }) {
   if (!q || !(await ordersOn(env))) return null;
   const id = rid(16);
   await env.DB.prepare("INSERT INTO rfq_quotes (id, inquiry_ref, member_id, supplier_name, price, currency, moq, lead_time, validity, note, reply_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-    .bind(id, ref, member.id, line(member.company, 160) || line(member.name, 120) || "عضو مسجّل", q.price, q.currency, q.moq, q.lead_time, q.validity, lines(note, 3000), replyId || "", iso(nowMs)).run();
+    .bind(id, ref, member.id, await supplierName(env, member), q.price, q.currency, q.moq, q.lead_time, q.validity, lines(note, 3000), replyId || "", iso(nowMs)).run();
   return id;
 }
 /* the lines of a quote, for the buyer's e-mail */

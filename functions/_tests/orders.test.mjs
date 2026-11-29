@@ -200,3 +200,25 @@ test("/admin: refused without a session and for a non-admin; the owner adds, edi
     assert.equal((await J(await handleAdmin(rq("/api/me/admin/directory", { token: ti }), env))).j.ok, true);
   } finally { n.restore(); }
 });
+
+test("a member who has not filled his account yet quotes under the company he registered with, never as «عضو مسجّل»", async () => {
+  _resetOrdersOn();
+  const env = envOf({ RESEND_API_KEY: "re_test_dummy" }), n = net();
+  try {
+    await member(env, "new@alu-new.ae", "basic", "مقاطع ألمنيوم، نوافذ ألمنيوم", "مصنع الألمنيوم الجديد");
+    /* as a paid registration leaves the account (activatePlan sets the plan only) */
+    await env.DB.prepare("UPDATE members SET company = '', name = '' WHERE email = ?").bind("new@alu-new.ae").run();
+    const { ref } = await rfq(env, BUYER);
+    const tok = await signIn(env, n, "new@alu-new.ae");
+    const q = await (await handleMeRequests(rq("/api/me/requests/reply", { method: "POST", token: tok, body: { ref, message: "عرضنا: توريد خلال أسبوعين شامل التوصيل", price: "45,000", currency: "QAR" } }), env)).json();
+    assert.ok(q.quote_id);
+    assert.equal(await env.DB.prepare("SELECT supplier_name FROM rfq_quotes WHERE id = ?").bind(q.quote_id).first("supplier_name"), "مصنع الألمنيوم الجديد");
+    const t = await trackSig(env, ref), v = await buyerCall(env, `/api/inquiries/${ref}/orders?t=${t}`);
+    assert.equal(v.j.quotes[0].from, "مصنع الألمنيوم الجديد");
+    /* an account with its own company keeps it */
+    await env.DB.prepare("UPDATE members SET company = 'اسم الحساب' WHERE email = ?").bind("new@alu-new.ae").run();
+    const tok2 = await signIn(env, n, "new@alu-new.ae");
+    const q2 = await (await handleMeRequests(rq("/api/me/requests/reply", { method: "POST", token: tok2, body: { ref, message: "عرض معدّل: توريد خلال عشرة أيام", price: "44,000", currency: "QAR" } }), env)).json();
+    assert.equal(await env.DB.prepare("SELECT supplier_name FROM rfq_quotes WHERE id = ?").bind(q2.quote_id).first("supplier_name"), "اسم الحساب");
+  } finally { n.restore(); }
+});

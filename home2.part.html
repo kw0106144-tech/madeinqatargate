@@ -65,7 +65,9 @@
 .kpis .ic { width: 42px; height: 42px; border-radius: 10px; background: rgba(156,111,36,.18); color: var(--gold); display: grid; place-items: center; font-size: 1.2rem; flex: none; }
 .kpis b { display: block; font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
 .kpis span { font-size: .8rem; opacity: .8; }
-@media (max-width: 960px) { .hero .wrap { grid-template-columns: 1fr; } .onb { justify-self: stretch; max-width: none; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 960px) { .hero .wrap { grid-template-columns: 1fr; } .onb { justify-self: stretch; max-width: none; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* a phone: the two columns fit the screen (1fr alone grows to the longest word), and the text block inside a tile is not a second box */
+@media (max-width: 560px) { .kpis { gap: 8px; } .kpis > a > div { padding: 12px 10px; gap: 8px; } .kpis div div { display: block; background: none; border: 0; border-radius: 0; padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; min-width: 0; } .kpis .ic { width: 36px; height: 36px; font-size: 1.05rem; } .kpis b { font-size: 1.35rem; } .kpis span { overflow-wrap: anywhere; } }
 
 /* sections */
 .sec { padding-block: 52px; }
@@ -178,7 +180,8 @@
 /* Members */
 .mfilter { display: grid; grid-template-columns: 2fr 1.2fr 1fr 1fr auto; gap: 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 14px; }
 .mfilter input, .mfilter select { font: inherit; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
-.members { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+/* minmax(0, …): a long chip (an English place name) must wrap inside its card, not widen the four columns past the page */
+.members { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .mem { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 8px; transition: transform .2s ease, box-shadow .2s ease; }
 .mem:hover { transform: translateY(-3px); box-shadow: 0 16px 30px -18px rgba(0,0,0,.35); }
 .mem .top { display: flex; gap: 10px; align-items: center; margin-top: -40px; position: relative; }
@@ -190,8 +193,8 @@
 .mem h3 { font-size: .92rem; font-weight: 800; line-height: 1.45; }
 .mem .sec { padding: 0; font-size: .76rem; color: var(--gold-deep); font-weight: 700; }
 .mem p { font-size: .82rem; color: var(--muted); flex: 1; }
-.mem .tags { display: flex; gap: 5px; flex-wrap: wrap; }
-@media (max-width: 1000px) { .members { grid-template-columns: repeat(2, 1fr); } .mfilter { grid-template-columns: 1fr 1fr; } .mfilter input { grid-column: 1 / -1; } }
+.mem .tags { display: flex; gap: 5px; flex-wrap: wrap; } .mem .tags .chip { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
+@media (max-width: 1000px) { .members { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mfilter { grid-template-columns: 1fr 1fr; } .mfilter input { grid-column: 1 / -1; } }
 .mprods { display: flex; flex-wrap: wrap; gap: 5px; } .mprods span { font-size: .74rem; background: var(--gold-soft); color: var(--gold-deep); border-radius: 6px; padding: 1px 8px; font-weight: 700; } .mprods span.hit { background: var(--green); color: #fff; }
 @media (max-width: 520px) { .members { grid-template-columns: 1fr; } .mfilter { grid-template-columns: 1fr; } }
 
@@ -631,7 +634,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
       </form>
       <div class="kpis">
         <a href="market.html" style="color:#fff"><div><span class="ic">📦</span><div><b class="num" data-count="{{N_MPROD}}" data-k="prods">{{N_MPROD}}</b><span>منتج في سوق المنصة</span></div></div></a>
-        <a href="dashboard.html#rfq" style="color:#fff"><div><span class="ic">📝</span><div><b class="num" data-count="{{N_RFQ}}">{{N_RFQ}}</b><span>طلب عرض سعر منشور على المنصة</span></div></div></a>
+        <a href="dashboard.html#rfq" style="color:#fff"><div><span class="ic">📝</span><div><b class="num" data-count="{{N_RFQPUB}}">{{N_RFQPUB}}</b><span>طلب عرض سعر منشور على المنصة</span></div></div></a>
         <a href="dashboard.html#tenders" style="color:#fff"><div><span class="ic">⏳</span><div><b class="num" id="kClose">0</b><span>فرصة تغلق هذا الأسبوع</span></div></div></a>
         <a href="dashboard.html#markets" style="color:#fff"><div><span class="ic">🌍</span><div><b class="num" data-count="5">5</b><span>أسواق: محلي، خليجي، أفريقي، آسيوي، أوروبي</span></div></div></a>
       </div>
@@ -743,7 +746,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
         <div class="rcard"><h3>الفرص المفتوحة الآن حسب القطاع<small>اضغط على قطاع</small></h3><div class="donut"><svg viewBox="0 0 42 42" id="donut" role="img" aria-label="الفرص حسب القطاع"></svg><div class="legend" id="legend"></div></div></div>
         <div class="rcard"><h3>أحدث الترسيات وعقود المشاريع<small>تتحدث تلقائياً · <a href="dashboard.html#awards">كل الترسيات ←</a></small></h3><div class="awlist"><div class="awrun" id="awrun"></div></div></div>
         <div class="rcard rmap"><h3>🗺️ خريطة المناطق الصناعية والحرة<small>خريطة تفاعلية ثلاثية الأبعاد · اضغط على أي موقع · <a href="map.html">خريطة الفرص الكاملة في كل بلدية ←</a></small></h3><div id="saMap"></div></div>
-        <div class="rstats"><a href="opportunity.html"><div><b class="num" data-count="{{N_ALL}}" data-k="all">{{N_ALL}}</b><span>مناقصة وطلب سعر منشور ←</span></div></a><a href="opportunity.html"><div><b class="num" data-count="{{N_OPEN}}" data-k="open">{{N_OPEN}}</b><span>فرصة مفتوحة الآن ←</span></div></a><a href="cities.html"><div><b class="num" data-count="8">8</b><span>بلديات مغطاة ←</span></div></a><a href="dashboard.html#rfq"><div><b class="num" data-count="{{N_RFQ}}">{{N_RFQ}}</b><span>طلب عرض سعر ←</span></div></a></div>
+        <div class="rstats"><a href="opportunity.html"><div><b class="num" data-count="{{N_ALL}}" data-k="all">{{N_ALL}}</b><span>مناقصة وطلب سعر منشور ←</span></div></a><a href="opportunity.html"><div><b class="num" data-count="{{N_OPEN}}" data-k="open">{{N_OPEN}}</b><span>فرصة مفتوحة الآن ←</span></div></a><a href="cities.html"><div><b class="num" data-count="8">8</b><span>بلديات مغطاة ←</span></div></a><a href="dashboard.html#rfq"><div><b class="num" data-count="{{N_RFQPUB}}">{{N_RFQPUB}}</b><span>طلب عرض سعر ←</span></div></a></div>
       </div>
       <span class="note">الأرقام محسوبة من المناقصات وطلبات الأسعار المنشورة في مصادرها؛ مواقع الخريطة تقريبية.</span>
     </div>
@@ -1066,7 +1069,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
     if (extra === "stars") { for (var i = 0; i < 60; i++) { x.fillStyle = "rgba(255,255,255," + (.2 + r() * .6) + ")"; x.fillRect(r() * W, r() * H * .5, 1.4, 1.4); } }
     var px = 0; while (px < W) { var w = 26 + r() * 70, h = H * (.18 + r() * .45); x.fillStyle = ground; x.fillRect(px, H - h, w, h); if (extra === "stars" || extra === "night") { for (var k = 0; k < 6; k++) { x.fillStyle = "rgba(255,214,140," + (r() * .8) + ")"; x.fillRect(px + 4 + r() * (w - 8), H - h + 6 + r() * (h - 12), 2.5, 2.5); } } if (r() > .6) { x.fillRect(px + w * .6, H - h - H * .15, 7, H * .15); } px += w + 4; }
   }
-  var MC = [["السوق المحلي", "دولة قطر", 486, "1–3 أيام برّاً", ["مواد البناء", "الغذائية", "البلاستيك"], .58, .52], ["السوق الخليجي", "السعودية، الكويت، قطر، عُمان، البحرين", 312, "2–5 أيام برّاً", ["الغذائية", "مواد البناء", "الزجاج"], .74, .44], ["السوق الأفريقي", "مصر، السودان، كينيا، تنزانيا…", 158, "7–14 يوماً بحراً", ["مواد البناء", "البلاستيك", "الغذائية"], .2, .78], ["السوق الآسيوي", "الهند، فيتنام، الصين…", 121, "10–20 يوماً بحراً", ["البتروكيماويات", "الألمنيوم", "الأسمدة"], .93, .62], ["السوق الأوروبي", "إيطاليا، هولندا، ألمانيا…", 68, "14–22 يوماً بحراً", ["الألمنيوم", "البتروكيماويات", "الحديد والصلب"], .22, .12]];
+  var MC = [["السوق المحلي", "دولة قطر", 486, "1–3 أيام برّاً", ["مواد البناء", "الغذائية", "البلاستيك"], .58, .52], ["السوق الخليجي", "السعودية، الإمارات، الكويت، عُمان، البحرين", 312, "2–5 أيام برّاً", ["الغذائية", "مواد البناء", "الزجاج"], .74, .44], ["السوق الأفريقي", "مصر، السودان، كينيا، تنزانيا…", 158, "7–14 يوماً بحراً", ["مواد البناء", "البلاستيك", "الغذائية"], .2, .78], ["السوق الآسيوي", "الهند، فيتنام، الصين…", 121, "10–20 يوماً بحراً", ["البتروكيماويات", "الألمنيوم", "الأسمدة"], .93, .62], ["السوق الأوروبي", "إيطاليا، هولندا، ألمانيا…", 68, "14–22 يوماً بحراً", ["الألمنيوم", "البتروكيماويات", "الحديد والصلب"], .22, .12]];
   /* each market: its open opportunities and their most frequent sectors, counted from the real tenders (T) */
   MC.forEach(function (m, i) { var l = T.filter(function (t) { return t[5] === MKS[i] && t[7] >= 0; }), c = {}; l.forEach(function (t) { if (t[6]) c[t[6]] = (c[t[6]] || 0) + 1; }); m[2] = l.length; m[4] = Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 3); });
   var xsel = 1;

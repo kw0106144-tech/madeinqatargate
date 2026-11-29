@@ -388,6 +388,13 @@ def _count(fn, var):
         return '0'
     except Exception:
         return '0'
+# «N منشأة في الدليل، منها M ببيانات من مصادرها الرسمية» is only true when M is a PART of N. A platform with no old members lists only
+# public-source companies (and the directory merges repeated rows, so M — the rows of data/factories.js — can even be above N):
+# then every listed company is from its official sources, and the sentence says so
+if int(_count('factories.js', 'window.MIGFAC')) >= int(N_DIR):
+    _part = '، منها <b class="num" data-count="{{N_FAC}}">{{N_FAC}}</b> ببيانات من مصادرها الرسمية'
+    if body.count(_part) != 1: raise SystemExit('home: the directory sentence changed (site.py)')
+    body = body.replace(_part, '، كلها ببيانات من مصادرها الرسمية')
 body = body.replace('{{N_PROD}}', _count('oldprod.js', 'window.MIGOLDP')).replace('{{N_RFQ}}', _count('oldrfq.js', 'window.MIGRFQ')).replace('{{N_DIR}}', N_DIR).replace('{{N_FAC}}', _count('factories.js', 'window.MIGFAC'))
 pages['home'] = ('منصة صنع في قطر', 'home', css, fix(body), js.replace('{{DASH}}', 'dashboard.html').replace('{{PROFILE}}', 'factories.html'))
 # market

@@ -45,7 +45,7 @@
   var root = document.createElement("div");
   root.className = "shk"; root.setAttribute("translate", "no");
   root.innerHTML = '<button type="button" class="shk-fig"><img src="' + FIG + '" alt="" width="580" height="600" decoding="async"><canvas width="580" height="600" aria-hidden="true"></canvas></button>'
-    + '<button type="button" class="shk-dot"><i></i><span></span></button><button type="button" class="shk-snd" hidden>🔊 اسمع @@ASSISTANT_AR@@</button>'
+    + '<button type="button" class="shk-dot"><i></i><span></span></button><button type="button" class="shk-snd" hidden>' + (EN() ? "🔊 Listen to @@ASSISTANT_EN@@" : "🔊 اسمع @@ASSISTANT_AR@@") + '</button>'
     + '<div class="shk-bub" hidden role="dialog"><button type="button" class="shk-bx" aria-label="✕">✕</button><p></p>'
     + '<button type="button" class="shk-big"></button><div class="shk-row"><button type="button" class="shk-chat"></button><button type="button" class="shk-reg"></button></div></div>';
   var q = function (s) { return root.querySelector(s); };

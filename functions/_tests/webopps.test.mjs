@@ -12,6 +12,10 @@ import { onRequest as huntRoute } from "../api/maryam/hunt/index.js";
 import { onRequest as oppsRoute } from "../api/opps/[[path]].js";
 
 const NOW = Date.UTC(2026, 10, 28, 9, 0, 0); // 2026-11-28, Qatar 12:00
+/* A fixed clock for this file (each test file runs in its own process): the hunt, the lookup and /api/opps read the real clock, while the
+   closing dates below are fixed (2026-12-2x). Without it these tests fail from the day those dates pass, and every deploy stops at the tests. */
+const RealDate = Date;
+globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } };
 const db = () => { const x = d1(); x._db.exec(readFileSync(ROOT + "schema/web-opps.sql", "utf8")); return x; };
 const env = (o = {}) => ({ ANAM_API_KEY: ANAM_KEY, WEBSEARCH_KEY: WS_KEY, DB: db(), ...o });
 const INDEX = { factories: [], products: [], tenders: [{ id: "t1", title: "توريد كابلات كهربائية لمحطة", buyer: "هيئة", sector: "كهرباء", place: "الدوحة", country: "", market: "qa", deadline: "2026-12-30", status: "open", url: "tenders.html" }], rfqs: [], projects: [], news: [], zones: [] };

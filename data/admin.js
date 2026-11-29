@@ -404,10 +404,15 @@
   function dirNumbers(host) {
     need(["data/oldfac.js", "data/oldprod.js", "data/oldtend.js", "data/oldrfq.js"], function () {
       var today = new Date(Date.now() + 3 * 36e5).toISOString().slice(0, 10), x = arr(W.MIGFAC).filter(Boolean).length, m = arr(W.MIGOLDFAC).filter(function (r) { return r && r[0]; }).length;
-      var open = arr(W.MIGTEND).filter(function (r) { return r && (r[9] ? r[9] >= today : r[2] === "سارية"); }).length;
+      /* as the site counts them (site.py COUNTS): the open tenders = the members' own (MIGTEND) + the daily update's (REAL.tenders and
+         tenders_intl) that close after today; the published RFQs = the members' (MIGRFQ) + the daily update's (category «rfq»), as
+         rfqs.html lists them. A platform with no old site has no «old site members» tile. */
+      var live = arr(W.REAL && W.REAL.tenders).concat(arr(W.REAL && W.REAL.tenders_intl)).filter(Boolean);
+      var open = arr(W.MIGTEND).filter(function (r) { return r && (r[9] ? r[9] >= today : r[2] === "سارية"); }).length + live.filter(function (t) { return String(t.closing_date || "") > today; }).length;
+      var rfqs = arr(W.MIGRFQ).filter(Boolean).length + live.filter(function (t) { return t.category === "rfq"; }).length;
       var el = D.getElementById(host); if (!el) return;
-      el.innerHTML = tile(x + m, "شركات الدليل", "Directory companies") + tile(m, "أعضاء (من الموقع القديم)", "Members (old site)") + tile(x, "من مصادر عامة", "From public sources") + tile(arr(W.MIGOLDP).filter(Boolean).length, "المنتجات", "Products")
-        + tile(open, "مناقصات مفتوحة", "Open tenders") + tile(arr(W.MIGRFQ).filter(Boolean).length, "طلبات عروض الأسعار المنشورة", "Published RFQs") + tile(arr(W.REAL && W.REAL.news).filter(Boolean).length, "الأخبار", "News");
+      el.innerHTML = tile(x + m, "شركات الدليل", "Directory companies") + (m ? tile(m, "أعضاء (من الموقع القديم)", "Members (old site)") : "") + tile(x, "من مصادر عامة", "From public sources") + tile(arr(W.MIGOLDP).filter(Boolean).length, "منتجات الأعضاء", "Members' products")
+        + tile(open, "مناقصات مفتوحة", "Open tenders") + tile(rfqs, "طلبات عروض الأسعار المنشورة", "Published RFQs") + tile(arr(W.REAL && W.REAL.news).filter(Boolean).length, "الأخبار", "News");
     });
   }
   W.MIGADMIN = { start: start, view: V };
