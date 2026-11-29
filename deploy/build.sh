@@ -9,7 +9,18 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
 rm -rf "$OUT"
-MIG_OUT="$TMP/site/" python3 "$ROOT/site.py"
+# The owner's published site edits (/admin «تعديلات الموقع», functions/_lib/content.js): GET /api/overlay (read-only; MIG_OVERLAY_PULL=0
+# skips it, MIG_OVERLAY_URL names another copy); when it came, the generator reads a shadow of the repository whose data files carry the
+# edits (tools/overlay_bake.py), so the generated pages have them too. A failed pull changes nothing: the data as committed is built.
+SRC="$ROOT"
+if [ "${MIG_OVERLAY_PULL:-1}" != "0" ]; then python3 -I "$ROOT/tools/overlay_bake.py" pull "${MIG_OVERLAY_URL:-https://madeinqatargate.pages.dev/api/overlay}" "$TMP/overlay.json" || true; fi
+if [ -s "$TMP/overlay.json" ]; then
+  SRC="$TMP/src"; mkdir -p "$SRC/data"
+  for e in "$ROOT"/*; do [ "$(basename "$e")" = data ] || ln -s "$e" "$SRC/"; done
+  for e in "$ROOT"/data/*; do ln -s "$e" "$SRC/data/"; done
+  python3 -I "$ROOT/tools/overlay_bake.py" data "$TMP/overlay.json" "$SRC/data"
+fi
+MIG_OUT="$TMP/site/" python3 "$SRC/site.py"
 # the generator links data/ img/ media/ into its output; Pages needs real files
 cp -RL "$TMP/site" "$OUT"
 # build-only and private files never go online
@@ -80,8 +91,10 @@ PY
 # /api/opps to a member whose plan includes them (functions/_lib/opps.js). Maryam's search index holds the details too, so it is
 # written there as well, never under data/ (functions/_lib/lookup.js gives a visitor the teaser only). Both read the repository's
 # full data/*.js (tools/daily_media/merge.py writes them as before).
-node "$ROOT/tools/opps_split.mjs" "$OUT" "$ROOT/functions/_gen"
-node "$ROOT/tools/build_index.mjs" "$ROOT/functions/_gen/maryam-index.js"
+node --preserve-symlinks --preserve-symlinks-main "$SRC/tools/opps_split.mjs" "$OUT" "$ROOT/functions/_gen"
+node --preserve-symlinks --preserve-symlinks-main "$SRC/tools/build_index.mjs" "$ROOT/functions/_gen/maryam-index.js"
+# the site settings of the overlay (phones, e-mail, WhatsApp, address, hours, social links) in the built pages
+if [ -s "$TMP/overlay.json" ]; then python3 -I "$ROOT/tools/overlay_bake.py" html "$TMP/overlay.json" "$OUT"; fi
 rm -f "$OUT/data/maryam-index.json"
 
 # the assistants' names (config/assistants.mjs) into the pages, the data files and the Functions' generated data

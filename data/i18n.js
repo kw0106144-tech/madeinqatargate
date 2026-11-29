@@ -33,7 +33,7 @@
     if (n.nodeType !== 1) return;
     if (n.hasAttribute("dir") && n.getAttribute("dir") === "rtl") n.setAttribute("dir", "ltr");
     if (n.hasAttribute("lang") && n.getAttribute("lang") === "ar") n.setAttribute("lang", "en");
-    ["placeholder", "title", "aria-label", "alt", "value"].forEach(function (a) { if (!n.hasAttribute(a)) return; if (a === "value" && !(n.nodeName === "INPUT" && /button|submit/.test(n.type))) { if (n.nodeName === "INPUT" && (n.type === "text" || n.type === "search" || !n.type) && AR.test(n.value)) { var rv = tr(n.value); if (rv != null) n.value = rv; } return; } var v = n.getAttribute(a), r = tr(v); if (r != null) n.setAttribute(a, r); });
+    ["placeholder", "title", "aria-label", "alt", "value"].forEach(function (a) { if (!n.hasAttribute(a)) return; if (a === "value" && !(n.nodeName === "INPUT" && /button|submit/.test(n.type))) { if (n.nodeName === "INPUT" && (n.type === "text" || n.type === "search" || !n.type) && AR.test(n.value) && !(n.closest && n.closest('[translate="no"]'))) { var rv = tr(n.value); if (rv != null) n.value = rv; } return; } var v = n.getAttribute(a), r = tr(v); if (r != null) n.setAttribute(a, r); });
     if (n.nodeName === "META") { var c = n.getAttribute("content"), rc = c && tr(c); if (rc != null) n.setAttribute("content", rc); }
   }
   function walk(root) { if (!root) return; if (root.nodeType === 3) { node(root); return; } node(root); var w = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT); var n; while ((n = w.nextNode())) node(n); }

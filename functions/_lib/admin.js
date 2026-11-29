@@ -15,9 +15,10 @@
      members/<id>/plan {plan, until}                                                                        → set / extend his plan by hand
        (auth.js activatePlan, the same entry point the paid invoice uses; pay_audit «تفعيل يدوي من الإدارة»)
      members/<id>/pause {paused: true|false}                                                                → pause (no sign-in, no requests) / resume
+     content {coll, key, op, data} → a draft site edit · content/<id>/publish · content/<id>/revert (functions/_lib/content.js)
    Nothing here deletes a member, an invoice or a request. Never logs an address or a body. */
 import { ApiError, json, errOut, needDb, readJson, sameOrigin, line, lines, now, iso, rateOk, ipHash } from "./db.js";
-import { authMember, bearer, secretOf, isAdminEmail, activatePlan, effPlan, PLANS, isEmail } from "./auth.js";
+import { authMember, bearer, secretOf, isAdminEmail, activatePlan, effPlan, PLANS, isEmail, renewSession } from "./auth.js";
 import { SITE } from "./mail-center.js";
 import { EMIRATES, PLANS as PRICES } from "./inquiries.js";
 import { pipeline, pipelineRows, PIPE_CSV, ordersOn, STAGES } from "./orders.js";
@@ -26,6 +27,7 @@ import { closestFactories, contactsByName, contactOf } from "./rfq-followup.js";
 import { DIRECTORY_CONTACTS } from "./dir-contacts.js";
 import { dirIndex } from "./lookup.js";
 import { reviewKey, reviewUrl } from "./pay-bank.js";
+import { schema as contentSchema, listEdits, saveDraft, setStatus, compileOverlay } from "./content.js";
 
 export const ADM = Object.freeze({ readsPerHour: 900, writesPerHour: 150, rows: 2000 });
 export const REGIONS = EMIRATES;
@@ -61,7 +63,8 @@ export async function handleAdmin(request, env) {
     if (!(await rateOk(env, (write ? "admw|" : "admr|") + me.id, write ? ADM.writesPerHour : ADM.readsPerHour, 3600))) throw err(429, "rate_limited", "طلبات كثيرة، حاول بعد قليل / too many requests, try again later");
     const actor = String(me.email).toLowerCase();
     if (!write) {
-      if (p === "/" || p === "/whoami") return json(200, { ok: true, admin: true, email: actor });
+      /* the sign-in does not run out on the owner: under 20 days left → a fresh 30-day session the page keeps (auth.js renewSession) */
+      if (p === "/" || p === "/whoami" || p === "/me") { const fresh = await renewSession(env, me); return json(200, { ok: true, admin: true, email: actor, ...(fresh ? { token: fresh.token, expires_at: fresh.expires_at } : {}) }); }
       if (p === "/overview") return json(200, await overview(env));
       if (p === "/requests") return json(200, await requests(env, url));
       if (p === "/orders") return json(200, { ok: true, ...(await pipeline(env, { stage: line(url.searchParams.get("stage"), 20), q: line(url.searchParams.get("q"), 100) })) });
@@ -79,10 +82,16 @@ export async function handleAdmin(request, env) {
       if (p === "/directory") return json(200, await directory(env));
       if (p === "/invoices") return json(200, await invoices(env));
       if (p === "/audit") return json(200, await auditList(env));
+      if (p === "/content/schema") return json(200, contentSchema());
+      if (p === "/content") return json(200, { ...(await listEdits(env, line(url.searchParams.get("coll"), 20))), live: await compileOverlay(env) });
       throw err(404, "not_found", "غير موجود / not found");
     }
     const b = await readJson(request, 16384);
     if (p === "/members") return json(201, await addMember(env, actor, b, ih));
+    /* site edits (functions/_lib/content.js): a draft, then «نشر» / «تراجع» */
+    if (p === "/content") { const e = await saveDraft(env, actor, b); await audit(env, actor, "content_draft", `${e.coll} ${e.key}`, null, e, ih); return json(201, { ok: true, edit: e }); }
+    let c = /^\/content\/(\d{1,12})\/(publish|revert)$/.exec(p);
+    if (c) { const r = await setStatus(env, actor, +c[1], c[2] === "publish" ? "published" : "reverted"); await audit(env, actor, c[2] === "publish" ? "content_publish" : "content_revert", `${r.after.coll} ${r.after.key}`, r.before, r.after, ih); return json(200, { ok: true, edit: r.after }); }
     let m = /^\/members\/([A-Za-z0-9_-]{2,40})$/.exec(p);
     if (m) return json(200, await editMember(env, actor, m[1], b, ih));
     m = /^\/members\/([A-Za-z0-9_-]{2,40})\/plan$/.exec(p);

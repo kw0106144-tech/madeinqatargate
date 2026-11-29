@@ -28,6 +28,8 @@ PAGES['admin'] = ('لوحة الإدارة – صنع في قطر', '', COMMON_C
 .ad-f { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: .86rem; } .ad-f input, .ad-f select, .ad-f textarea { font: inherit; font-weight: 400; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; width: 100%; box-sizing: border-box; }
 .ad-d { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; } .ad-d summary { cursor: pointer; font-weight: 700; }
 .ad-in { max-width: 460px; }
+.ad-n button[data-tab="content"] { border: 2px solid var(--green, #5E0F27); color: var(--green, #5E0F27); } .ad-n button[data-tab="content"].on { color: #fff; }
+.ad-qa { display: flex; flex-wrap: wrap; gap: 8px; } .ad-qa .btn { flex: 1 1 150px; justify-content: center; font-weight: 800; }
 @media (max-width: 720px) { .ad-pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ad-g { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 ''', '''
 <main class="wrap adm" id="top" translate="no"><div id="admBox" aria-live="polite"><p class="ad-m">…</p></div></main>

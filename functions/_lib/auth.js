@@ -181,6 +181,15 @@ async function issueSession(env, m) {
   return { token: await signSession(secretOf(env), m.id, sid, exp), expires_at: iso(exp * 1000), member: memberOut(m) };
 }
 
+/* a sliding session for the owner's /admin (functions/_lib/admin.js whoami): when the signed-in session has fewer than `minDays` left, a
+   fresh 30-day session is issued (the page stores it in place of the old one); the old one runs out on its own date */
+export async function renewSession(env, m, minDays = 20) {
+  if (!m || !m._sid_hash) return null;
+  const s = await env.DB.prepare("SELECT expires_at FROM auth_sessions WHERE sid_hash = ?").bind(m._sid_hash).first("expires_at");
+  if (s && Date.parse(s) - Date.now() > minDays * 86400000) return null;
+  const r = await issueSession(env, m);
+  return { token: r.token, expires_at: r.expires_at };
+}
 /* ---------- the code ---------- */
 const codeHash = (env, email, code) => hmac(secretOf(env), "code|" + email + "|" + code); // email = the exact address it was sent to
 function sixDigits() {
