@@ -1,7 +1,8 @@
 /* worker-inbox — the e-mail Worker of «الرد التلقائي على بريد المنصة» (owner 2026-11-29).
-   The platform's mailbox stays on the owner's mail server; the server forwards a COPY of every message to inbox@reply.<site domain>;
-   Cloudflare Email Routing («Send to a Worker») hands the copy to email() below. Pages has no e-mail handler, so this Worker does ONE
-   thing: it parses the message (postal-mime, its only dependency) and writes one row into inbox_queue of the SAME D1 database as the
+   The platform's mailbox stays on the owner's mail server; the server sends a COPY of every message to inbox@reply.<site domain> (a
+   plain forward, or — the owner's way since 2026-11-29 — a new message through Resend: From = a relay address, the customer's address
+   and name in Reply-To); Cloudflare Email Routing («Send to a Worker») hands the copy to email() below. Pages has no e-mail handler, so
+   this Worker does ONE thing: it parses the message (postal-mime, its only dependency) and writes one row into inbox_queue of the SAME D1 database as the
    site (binding DB, schema/inbox.sql), then pings POST <SITE_ORIGIN>/api/mail/inbox-run (best effort; the site's follow-up run takes
    whatever a lost ping left). The decision and the answer are the site's (functions/_lib/inbox-auto.js).
    - No secrets at all: nothing is sent from here, nothing is read but the count of the day's rows.
@@ -12,7 +13,10 @@
 import PostalMime from "postal-mime";
 
 export const LIM = Object.freeze({ raw: 10 * 1024 * 1024, body: 20000, subject: 300, name: 120, header: 2000, headers: 60, atts: 40, perDay: 3000 });
-/* the headers the decision reads (functions/_lib/inbox-auto.js), kept in the order of the message (topmost first) */
+/* the headers the decision reads (functions/_lib/inbox-auto.js), kept in the order of the message (topmost first). EVERY
+   Authentication-Results / ARC-Authentication-Results header is kept, not only the first: a relayed copy is taken only when one of them
+   says the relay's domain passed DKIM / DMARC. The Reply-To's display name (the customer's, on a relayed copy) is added as the entry
+   «reply-to-name»: no real header has that name, and the table needs no new column. */
 export const KEEP = Object.freeze(["authentication-results", "arc-authentication-results", "received-spf", "list-unsubscribe", "list-id", "list-post", "list-help",
   "feedback-id", "precedence", "auto-submitted", "x-auto-response-suppress", "x-autoreply", "x-autorespond", "x-spam-flag", "x-spam-status", "x-original-from",
   "content-type", "message-id", "references", "in-reply-to"]);
@@ -36,6 +40,8 @@ export async function store(message, env, nowMs = Date.now()) {
     let p;
     try { p = await PostalMime.parse(buf); } catch (e) { return { stored: false, reason: "parse" }; }
     const H = (Array.isArray(p.headers) ? p.headers : []).filter(h => h && KEEP.includes(h.key)).slice(0, LIM.headers).map(h => [h.key, line(h.value, LIM.header)]);
+    const rn = line((Array.isArray(p.replyTo) && p.replyTo[0] && p.replyTo[0].name) || "", LIM.name).replace(/[<>"]/g, "");
+    if (rn) H.push(["reply-to-name", rn]);
     const mid = line(p.messageId || (H.find(h => h[0] === "message-id") || [])[1] || "", 400).toLowerCase();
     const atts = (Array.isArray(p.attachments) ? p.attachments : []).slice(0, LIM.atts).map(a => [String((a && a.filename) || "").slice(0, 200), line(a && a.mimeType, 100).toLowerCase(), line(a && a.disposition, 20).toLowerCase()]);
     const t = new Date(nowMs).toISOString();

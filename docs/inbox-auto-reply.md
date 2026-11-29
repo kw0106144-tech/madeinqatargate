@@ -50,6 +50,27 @@ deploy-inbox ← Run workflow).
   SPF / DKIM فالنسخة المحوَّلة لم تُوثَّق: اجعل الخادم يرسل النسخة باسم نطاق المنصة (SRS / «forward as the mailbox»)، وتأكد أن سجل SPF للنطاق
   `madeinqatar.qa` يشمل خادم البريد.
 
+### طريقة الترحيل عبر Resend (المعمول بها منذ 2026-11-29، بدلاً من التحويل في الخطوة «ب»)
+
+خادم البريد لا يحوّل الرسالة كما هي، بل **يرسل نسخة جديدة** من كل رسالة تصل `info@madeinqatar.qa` عبر Resend إلى `inbox@reply.madeinqatar.qa`: المرسل (From) هو
+عنوان الترحيل، وعنوان العميل (واسمه إن وُجد) في **Reply-To**. القاعدة (نفس قاعدة منصة صنع في مصر):
+- **عناوين الترحيل المقبولة:** `janna@madeinegyptgate.com`، وكل عنوان في المتغيّر `INBOX_RELAY_FROM` (عناوين تفصل بينها فاصلة؛ Cloudflare ← Workers &
+  Pages ← `madeinqatargate` ← Settings ← Variables)، وأي عنوان على نطاق المنصة نفسه `madeinqatar.qa` (مثل janna@ أو info@ أو no-reply@).
+- **التوثيق شرط:** لا تُقبل النسخة إلا إذا كانت ترويسة `Authentication-Results` (أو `ARC-Authentication-Results`) فيها `dkim=pass` لنطاق عنوان الترحيل
+  أو `dmarc=pass` له، وليس فيها `dmarc=fail` له. لذلك يجب أن يكون نطاق عنوان الترحيل موثَّقاً في Resend (DKIM)، وأن يكون له سجل DMARC (هو ما يُسقط
+  أي نسخة مزوَّرة باسم عنوان الترحيل).
+- عندها **يذهب الرد إلى العميل** (عنوان Reply-To)، ولا تُعدّ ترويسة `Feedback-ID` (يضيفها Resend لكل رسالة) علامة بريد جماعي. باقي القواعد كما هي:
+  العناوين الآلية، القوائم البريدية، عبارات الاحتيال، المرفقات، رد واحد لكل عنوان خلال 7 أيام، الحد اليومي، الأعضاء.
+- **لا رد** إذا كانت النسخة غير موثَّقة (`relay_unverified`)، أو لم يكن في Reply-To عنوان عميل صالح: فارغ، أو أحد عناوين المنصة ونطاقاتها، أو عنوان
+  الترحيل نفسه (`relay_no_reply_to`).
+
+**لماذا لم يصل رد على رسالة الاختبار؟** افتح `https://madeinqatar.qa/api/mail/health` (قبل نقل النطاق: `https://madeinqatargate.pages.dev/api/mail/health`):
+- `inbox_today`: أعداد رسائل اليوم حسب النتيجة (`answered` رُدّ عليها، `relay_unverified`، `relay_no_reply_to`، `bulk`، `robot_sender`،
+  `recent_reply`، `phishing` …).
+- `inbox_last`: نتيجة آخر رسالة عولجت ووقتها. `inbox_waiting`: رسائل لم تُعالَج بعد.
+- أسباب وأعداد ووقت فقط، بلا أي عنوان أو نص. إن لم يتغيّر شيء بعد الاختبار فالنسخة لم تصل إلى `inbox@reply.madeinqatar.qa` أصلاً (Cloudflare ← Email Routing ←
+  Activity log).
+
 **الإيقاف:** احذف التحويل من خادم البريد (فوري)، أو أضف المتغيّر `INBOX_AUTO_REPLY = 0` في Cloudflare ← Workers & Pages ← `madeinqatargate` ← Settings ←
 Variables. تغيير الحد اليومي: `INBOX_REPLY_DAILY_CAP` (الافتراضي 100).
 
@@ -105,6 +126,28 @@ same address within 7 days is NOT answered (by design): test from another addres
 (answered / not answered by reason, counts only). No answer? Cloudflare → Email Routing → **Activity log**: a message that is not there was not
 forwarded by the mail server; one shown as rejected for SPF / DKIM was not authenticated — make the server forward as the platform's own domain
 (SRS) and check that the SPF record of `madeinqatar.qa` includes the mail server.
+
+### The relay method through Resend (in use since 2026-11-29, instead of the forwarder of step b)
+
+The mail server does not forward a message as it is: for every message that arrives at `info@madeinqatar.qa` it **sends a new copy** through Resend to
+`inbox@reply.madeinqatar.qa`, From = the relay address, the customer's address (and name, when there is one) in **Reply-To**. The rule (the same as Made in
+Egypt Gate's):
+- **Relay addresses:** `janna@madeinegyptgate.com`, every address of the Pages variable `INBOX_RELAY_FROM` (comma-separated; Cloudflare →
+  Workers & Pages → `madeinqatargate` → Settings → Variables), and any address on the platform's own domain `madeinqatar.qa` (janna@, info@, no-reply@ …).
+- **Authentication is required:** the copy is taken only when an `Authentication-Results` (or `ARC-Authentication-Results`) header says
+  `dkim=pass` for the relay address's domain, or `dmarc=pass` for it, and none says `dmarc=fail` for it. So the relay address's domain must
+  be verified in Resend (DKIM) and must publish a DMARC record (it is what makes a copy forged in the relay's name fail).
+- Then **the answer goes to the customer** (the Reply-To address), and `Feedback-ID` (Resend stamps it on every message) is not read as a
+  bulk sign. Every other rule stays: robots, list headers, phishing words, attachments, one answer per address per 7 days, the daily cap,
+  members.
+- **No answer** when the copy is not authenticated (`relay_unverified`) or Reply-To holds no usable customer address — empty, one of the
+  platform's own addresses or domains, or the relay address itself (`relay_no_reply_to`).
+
+**Why was a test not answered?** Open `https://madeinqatar.qa/api/mail/health` (before the domain moves:
+`https://madeinqatargate.pages.dev/api/mail/health`): `inbox_today` = today's messages counted by outcome (`answered`, `relay_unverified`,
+`relay_no_reply_to`, `bulk`, `robot_sender`, `recent_reply`, `phishing` …), `inbox_last` = the outcome and the time of the most recent
+handled message, `inbox_waiting` = messages not handled yet. Reason words, counts and a time only: never an address or a text. Nothing
+changed after the test? Then the copy never reached `inbox@reply.madeinqatar.qa` (Cloudflare → Email Routing → Activity log).
 
 **Switch off:** remove the forwarder on the mail server (instant), or set the Pages variable `INBOX_AUTO_REPLY = 0` (Cloudflare → Workers & Pages →
 `madeinqatargate` → Settings → Variables). The daily cap: `INBOX_REPLY_DAILY_CAP` (default 100).

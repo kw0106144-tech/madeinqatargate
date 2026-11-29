@@ -11,7 +11,14 @@
        · X-Original-From only when From is one of OUR addresses (a forwarder that rewrites From keeps the writer there);
        · Reply-To only when it is on the same registrable domain as the sender and that domain is the company's own (a colleague's
          mailbox of the same company); a Reply-To on another domain, or on a free-mail domain, is ignored (it could make us mail a
-         third party).
+         third party);
+       · a RELAYED COPY (owner 2026-11-29; the same rule as Made in Egypt Gate): the owner's mail server does not forward, it SENDS a
+         copy of every message through Resend, From = a relay address (janna@madeinegyptgate.com, an address of the Pages variable
+         INBOX_RELAY_FROM, or any address on our own mail domains), the customer's address and name in Reply-To. When the relay is
+         authenticated (relayAuthentic: DKIM / DMARC pass for the From's domain) the customer is the Reply-To and the answer goes
+         there; the original's sender authentication is not read (the copy has none) and Feedback-ID (stamped by Resend / Amazon SES on
+         every message) is not a bulk sign for it; every other rule stays. Not authenticated → relay_unverified; no usable Reply-To
+         (none, one of our own addresses or domains, the relay itself) → relay_no_reply_to; no answer in both cases.
    - Never answered: our own addresses and domains (loops), robots (no-reply, mailer-daemon, postmaster, bounces, notifications …), bulk
      and list mail (List-Unsubscribe, List-Id, List-Post, Feedback-ID, Precedence bulk / list / junk), automatic mail (Auto-Submitted other
      than "no", X-Auto-Response-Suppress), bounces, mail flagged as spam upstream, failed sender authentication (inboxAuth: DMARC fail of
@@ -79,12 +86,26 @@ export function isOwnAddress(env, a) {
 const ROBOT = /^(?:no[-_.]?reply|do[-_.]?not[-_.]?reply|mailer[-_.]?daemon|postmaster|bounces?|notifications?|notify|newsletters?|news|alerts?|automailer|auto[-_.]?reply|auto[-_.]?responder|daemon|listserv|majordomo)(?:[-_.+].*)?$/;
 export const isRobot = a => { const s = String(a || "").toLowerCase(), i = s.lastIndexOf("@"); return i > 0 && ROBOT.test(s.slice(0, i)); };
 
+/* ---------- a relayed copy (owner 2026-11-29) ----------
+   The relay addresses: janna@madeinegyptgate.com (the relay of all the platforms), every address of the Pages variable INBOX_RELAY_FROM
+   (comma-separated), and any address on our own mail domains (the site's and the mailbox's, their subdomains too; never a free-mail
+   domain, never *.pages.dev). */
+export const RELAY_FROM = "janna@madeinegyptgate.com";
+export const relayList = env => [...new Set([RELAY_FROM, ...String((env && env.INBOX_RELAY_FROM) || "").split(/[\s,;]+/)].map(x => addrIn(x)).filter(isEmail))];
+const relayDomains = env => [...new Set([...P.own.filter(o => !/\.pages\.dev$/.test(o)), hostOf(SITE), domainOf(SENDER.email), domainOf(teamTo(env))].filter(d => d && !FREE.test(d)))];
+export function isRelayFrom(env, a) {
+  const e = String(a || "").toLowerCase().trim(), d = domainOf(e);
+  if (!isEmail(e)) return false;
+  return relayList(env).includes(e) || relayDomains(env).some(o => d === o || d.endsWith("." + o));
+}
+
 /* ---------- headers ([{key: lower case, value}], topmost first — as the Worker stored them) ---------- */
 const hAll = (headers, k) => (Array.isArray(headers) ? headers : []).filter(h => h && h.key === k).map(h => String(h.value || ""));
 const hGet = (headers, k) => hAll(headers, k)[0] || "";
-/* → "" when the message may be answered, else the reason */
-export function bulkReason(headers, subject) {
-  for (const k of ["list-unsubscribe", "list-id", "list-post", "list-help", "feedback-id"]) if (hGet(headers, k)) return "bulk";
+/* → "" when the message may be answered, else the reason. relayed: a relayed copy went through Resend (Amazon SES), which stamps
+   Feedback-ID on every message, so that header alone says nothing about the customer's message; the list headers still count */
+export function bulkReason(headers, subject, { relayed = false } = {}) {
+  for (const k of ["list-unsubscribe", "list-id", "list-post", "list-help", ...(relayed ? [] : ["feedback-id"])]) if (hGet(headers, k)) return "bulk";
   if (/\b(bulk|list|junk)\b/i.test(hGet(headers, "precedence"))) return "bulk";
   const as = hGet(headers, "auto-submitted").trim().toLowerCase(); if (as && as !== "no") return "auto_submitted";
   if (/\b(all|oof|autoreply)\b/i.test(hGet(headers, "x-auto-response-suppress"))) return "auto_submitted";
@@ -127,6 +148,23 @@ export function inboxAuth(headers, from, env) {
   const rs = hAll(list, "received-spf");
   for (let i = 1; i < rs.length; i++) if (/^\s*fail\b/i.test(rs[i])) { const ef = rs[i].match(/envelope-from\s*=\s*"?([^\s;"]+)/i); if (ef && domainOf(ef[1]) === dom) return { ok: false, why: "spf_fail", verified: false }; }
   return { ok: true, why: "", verified };
+}
+/* a relayed copy really comes from the relay's domain: an Authentication-Results / ARC-Authentication-Results header (ALL of them are
+   read) says dkim=pass with header.d (or header.i) on the From's domain or a subdomain of it, or dmarc=pass header.from=<that domain>
+   — and none says dmarc=fail for it. A forged relay From gets dmarc=fail from the receiver, so it cannot make us mail a third party. */
+export function relayAuthentic(headers, from) {
+  const dom = domainOf(from); if (!dom) return false;
+  const on = v => { const d = String(v || "").toLowerCase().replace(/^.*@/, "").replace(/\.+$/, ""); return d === dom || d.endsWith("." + dom); };
+  let pass = false;
+  for (const h of (Array.isArray(headers) ? headers : []).filter(x => x && (x.key === "authentication-results" || x.key === "arc-authentication-results"))) {
+    for (const p of arParts(h)) {
+      const hf = p.match(/header\.from\s*=\s*([^\s;]+)/i), f = hf ? hf[1].toLowerCase().replace(/\.+$/, "") : "";
+      if (/^dmarc\s*=\s*fail\b/i.test(p)) { if (!f || f === dom) return false; }
+      else if (/^dmarc\s*=\s*pass\b/i.test(p)) { if (f === dom) pass = true; }
+      else if (/^dkim\s*=\s*pass\b/i.test(p)) { if ([...p.matchAll(/header\.[di]\s*=\s*([^\s;]+)/gi)].some(m => on(m[1]))) pass = true; }
+    }
+  }
+  return pass;
 }
 
 /* ---------- attachments and phishing ---------- */
@@ -337,31 +375,41 @@ export function messageOf(row) {
     headers: jsonList(row && row.headers).filter(h => Array.isArray(h) && h[0]).map(h => ({ key: String(h[0]).toLowerCase(), value: String(h[1] == null ? "" : h[1]) })),
     attachments: jsonList(row && row.attachments).filter(Array.isArray).map(a => ({ filename: String(a[0] || ""), mimeType: String(a[1] || ""), disposition: String(a[2] || "") })),
     from: line(row && row.from_addr, 254).toLowerCase(), name: line(row && row.from_name, 120).replace(/[<>"]/g, ""), replyTo: addrIn(row && row.reply_to),
+    /* the Reply-To's display name: the Worker adds it to the headers as the entry «reply-to-name» (no real header has that name) */
+    replyName: line((jsonList(row && row.headers).find(h => Array.isArray(h) && h[0] === "reply-to-name") || [])[1] || "", 120).replace(/[<>"]/g, ""),
     subject: line(row && row.subject, LIM.subject), text: String((row && row.body) || ""),
   };
 }
 const no = why => ({ send: false, reason: why });
-/* → {send: false, reason} | {send: true, to, sender, displayName, subject, body, member, H}; reads D1 only for the member */
+/* → {send: false, reason} | {send: true, to, sender, displayName, subject, body, member, H, verified, relayed}; reads D1 only for the member */
 export async function decide(env, row, nowMs = Date.now()) {
   const m = messageOf(row), H = m.headers;
   const at = Date.parse(row && row.received_at);
   if (Number.isFinite(at) && nowMs - at > LIM.maxAgeDays * DAY) return no("stale");
-  let sender = m.from, displayName = m.name;
-  if ((!sender || isOwnAddress(env, sender)) && hGet(H, "x-original-from")) { const x = addrIn(hGet(H, "x-original-from")); if (x) { sender = x; displayName = line(hGet(H, "x-original-from").replace(/<[^>]*>/g, "").replace(/"/g, ""), 120); } }
-  if (!isEmail(sender)) return no("no_sender");
+  let sender = m.from, displayName = m.name, xof = false, relayed = false;
+  if ((!sender || isOwnAddress(env, sender)) && hGet(H, "x-original-from")) { const x = addrIn(hGet(H, "x-original-from")); if (x) { sender = x; xof = true; displayName = line(hGet(H, "x-original-from").replace(/<[^>]*>/g, "").replace(/"/g, ""), 120); } }
   const rt = m.replyTo;
+  /* a relayed copy (owner 2026-11-29): From = a relay address, the customer in Reply-To. Taken only when the relay itself is
+     authenticated, so a forged relay From cannot make us mail a third party; the customer is never one of our own addresses. */
+  if (!xof && isRelayFrom(env, sender)) {
+    if (!rt || !isEmail(rt) || isOwnAddress(env, rt) || isRelayFrom(env, rt)) return no("relay_no_reply_to");
+    if (!relayAuthentic(H, sender)) return no("relay_unverified");
+    sender = rt; displayName = m.replyName; relayed = true;
+  }
+  if (!isEmail(sender)) return no("no_sender");
   /* a colleague's mailbox of the same company: the same registrable domain, and never a free-mail domain (there it is another person) */
-  const to = rt && isEmail(rt) && !FREE.test(domainOf(sender)) && baseDomain(domainOf(rt)) === baseDomain(domainOf(sender)) ? rt : sender;
+  const to = relayed ? sender : rt && isEmail(rt) && !FREE.test(domainOf(sender)) && baseDomain(domainOf(rt)) === baseDomain(domainOf(sender)) ? rt : sender;
   if (isOwnAddress(env, sender) || isOwnAddress(env, to)) return no("own_address");          // loops: our own mail, the mailbox itself
   if (isRobot(sender) || isRobot(to)) return no("robot_sender");
-  const b0 = bulkReason(H, m.subject); if (b0) return no(b0);
-  const auth = inboxAuth(H, sender, env); if (!auth.ok) return no(auth.why);
+  const b0 = bulkReason(H, m.subject, { relayed }); if (b0) return no(b0);
+  /* the headers of a relayed copy are the relay's (already checked: relayAuthentic), not the customer's */
+  const auth = relayed ? { ok: true, why: "", verified: false } : inboxAuth(H, sender, env); if (!auth.ok) return no(auth.why);
   let member = null;
   try { member = await env.DB.prepare("SELECT id, email, name, company, plan, plan_until FROM members WHERE email IN (?, ?) ORDER BY created_at LIMIT 1").bind(sender, to).first(); } catch (e) { member = null; }
   const att = attachmentReason(m.attachments, { member: !!member }); if (att) return no(att);
   const body = stripQuoted(m.text);
   if (phishingHit(m.subject + "\n" + body)) return no("phishing");
-  return { send: true, to, sender, displayName, subject: m.subject, body, member, H, verified: auth.verified };
+  return { send: true, to, sender, displayName, subject: m.subject, body, member, H, verified: auth.verified, relayed };
 }
 
 /* ---------- the run: POST /api/mail/inbox-run[?limit=N] (public and idempotent; also inside followup-run) ---------- */
@@ -398,7 +446,7 @@ export async function processRow(env, row, nowMs = Date.now(), { contacts } = {}
   const b = bilingual({ lang, ar: r.ar, en: r.en, footAr: `${P.ar} — رد تلقائي على رسالتكم إلى بريد المنصة.`, footEn: `${P.en} — an automatic answer to your message to the platform's mailbox.` });
   const s = await sendMail(env, { to: d.to, id: `inbox-${day}-${k1.slice(0, 12)}-${row.id}`, replyTo: teamTo(env), subject: r.subject, text: b.text, html: b.html,
     headers: { "Auto-Submitted": "auto-replied", "X-Auto-Response-Suppress": "All", ...(orig ? { "In-Reply-To": orig, References: refs || orig } : {}) },
-    log: { kind: KIND, company, what: `رد تلقائي على بريد المنصة / Automatic answer to the mailbox (${cls}${d.member ? ", member" : ""}${profile ? ", profile" : ""})` } });
+    log: { kind: KIND, company, what: `رد تلقائي على بريد المنصة / Automatic answer to the mailbox (${cls}${d.member ? ", member" : ""}${profile ? ", profile" : ""}${d.relayed ? ", relayed" : ""})` } });
   await settle(env, row.id, s.sent ? "sent" : "failed", s.sent ? "sent" : line(s.error || "send_failed", 40).replace(/\s+/g, "_"), nowMs, { cls, mailId: s.sent ? s.id : "" });
   return { status: s.sent ? "sent" : "failed", reason: s.sent ? "sent" : "send_failed", cls, member: !!d.member, profile: profile ? profile.via : "" };
 }
@@ -436,6 +484,7 @@ export async function inboxRun(env, nowMs = Date.now(), { limit = 0, contacts } 
 /* ---------- the owner's daily report: one block (answered / skipped by reason) ---------- */
 const WHY = { sent: "أُرسل الرد / answered", recent_reply: "رُدّ عليه خلال 7 أيام / answered within 7 days", daily_cap: "حد اليوم / daily cap", own_address: "عنوان للمنصة / our own address", robot_sender: "مرسل آلي / robot sender",
   bulk: "قائمة بريدية / list or bulk", auto_submitted: "رسالة آلية / automatic mail", bounce: "إشعار تعذّر تسليم / bounce", spam_flag: "معلَّمة كمزعجة / flagged as spam", dmarc_fail: "فشل DMARC / DMARC fail", spf_fail: "فشل SPF / SPF fail",
+  relay_unverified: "نسخة مُرحَّلة غير موثَّقة / relayed copy not authenticated", relay_no_reply_to: "نسخة مُرحَّلة بلا عنوان العميل / relayed copy without the customer's Reply-To",
   suspicious_attachment: "مرفق مشبوه / suspicious attachment", phishing: "عبارات احتيال / phishing words", no_sender: "بلا مرسل صالح / no valid sender", stale: "انتظرت طويلاً / waited too long", feature_off: "الرد موقوف / switched off",
   mail_off: "الإرسال غير مفعّل / mail is off", claimed: "عولجت في تشغيل آخر / taken by another run", interrupted: "انقطع الإرسال / interrupted", error: "خطأ / error" };
 export async function inboxDayBlock(env, day) {
@@ -446,4 +495,22 @@ export async function inboxDayBlock(env, day) {
   const L = [`الرد التلقائي على بريد المنصة اليوم / Mailbox auto-answer today: ${answered} رد / answered · ${skipped} بلا رد / not answered · ${failed} لم يُرسل / failed${waiting ? ` · ${waiting} في الانتظار / waiting` : ""}`];
   for (const r of rows.filter(x => x.status !== "sent")) L.push(`  ${WHY[r.reason] || r.reason || "-"}: ${r.n}`);
   return { text: L.join("\n"), counts: { answered, skipped, failed, waiting } };
+}
+
+/* ---------- GET /api/mail/health: why a message was (not) answered — reason words, counts and a time, nothing personal ----------
+   inbox_today = {answered: n, <reason>: n, …} of the messages settled on the current local day (relay_unverified, relay_no_reply_to, bulk,
+   robot_sender, recent_reply, phishing … as in WHY above; a failed send = its error word); inbox_last = {reason, at} of the most recent
+   settled message (at = ISO time); inbox_waiting = the rows not handled yet. Fail soft: {} / null / 0 without the table. */
+const reasonKey = r => (r.status === "sent" ? "answered" : /^[a-z0-9_]{1,40}$/.test(String(r.reason || "")) ? r.reason : r.status === "failed" ? "failed" : "other");
+export async function inboxHealth(env, nowMs = Date.now()) {
+  const out = { inbox_today: {}, inbox_last: null, inbox_waiting: 0 };
+  if (!env || !env.DB || typeof env.DB.prepare !== "function") return out;
+  try {
+    const rows = ((await env.DB.prepare("SELECT status, reason, COUNT(*) AS n FROM inbox_queue WHERE day = ? AND status IN ('sent', 'skipped', 'failed') GROUP BY status, reason ORDER BY n DESC, reason").bind(localDay(nowMs)).all()).results) || [];
+    for (const r of rows) { const k = reasonKey(r); out.inbox_today[k] = (out.inbox_today[k] || 0) + r.n; }
+    const last = await env.DB.prepare("SELECT status, reason, done_at FROM inbox_queue WHERE status IN ('sent', 'skipped', 'failed') ORDER BY id DESC LIMIT 1").first();
+    if (last) out.inbox_last = { reason: reasonKey(last), at: String(last.done_at || "") };
+    out.inbox_waiting = (await env.DB.prepare("SELECT COUNT(*) AS n FROM inbox_queue WHERE status IN ('pending', 'claimed')").first("n")) || 0;
+  } catch (e) { /* the table comes with the deploy: the health answer never fails for it */ }
+  return out;
 }

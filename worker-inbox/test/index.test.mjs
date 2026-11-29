@@ -121,7 +121,7 @@ test("the two halves together: the Worker's row is answered ONCE by the site, wi
     await worker.email(fakeEmail({ from: `"Us" <${MAILBOX}>`, subject: "loop", body: "x", id: "<o1@x.example>" }), env, ctxOf());
     const r = (await inboxRun(env)).body;
     assert.deepEqual([r.processed, r.answered, r.skipped], [4, 1, 3]);
-    assert.deepEqual(env.DB.rows("SELECT reason FROM inbox_queue ORDER BY id").map(x => x.reason), ["sent", "bulk", "suspicious_attachment", "own_address"]);
+    assert.deepEqual(env.DB.rows("SELECT reason FROM inbox_queue ORDER BY id").map(x => x.reason), ["sent", "bulk", "suspicious_attachment", "relay_no_reply_to"]);   // our own From with no customer in Reply-To
     assert.equal(n.mail.length, 1);
     const s = n.mail[0];
     assert.deepEqual(s.to, ["gulfalu2010@gmail.com"], "the writer: a Reply-To on a free-mail domain is another person's mailbox");
@@ -129,5 +129,39 @@ test("the two halves together: the Worker's row is answered ONCE by the site, wi
     assert.ok(s.text.includes(SITE + "/register.html") && s.text.includes(SITE + "/?live=1"));
     assert.equal(s.headers["In-Reply-To"], "<orig-123@sender.example>"); assert.equal(s.headers["Auto-Submitted"], "auto-replied");
     assert.equal(env.DB.rows("SELECT COUNT(*) AS n FROM inbox_queue WHERE body != '' OR from_addr != '' OR subject != ''")[0].n, 0, "nothing personal stays");
+  } finally { n.restore(); }
+});
+
+test("a relayed copy (the mail server sends it again through Resend): EVERY Authentication-Results header, the Reply-To address and its name are stored; the site answers the customer", async () => {
+  const env = envOf({ RESEND_API_KEY: "re_test_dummy", AUTH_SECRET: "test-secret-not-real-0123456789" }), n = net();
+  try {
+    const AUTH = ["ARC-Authentication-Results: i=1; mx.cloudflare.net; dkim=pass header.d=madeinegyptgate.com header.s=resend header.b=AAAA; dmarc=pass header.from=madeinegyptgate.com policy.dmarc=none; spf=pass smtp.mailfrom=send.madeinegyptgate.com",
+      "Authentication-Results: mx.cloudflare.net; dkim=pass header.d=amazonses.com header.s=abc header.b=CCCC; dkim=pass header.d=madeinegyptgate.com header.s=resend header.b=AAAA",
+      "Authentication-Results: mx.cloudflare.net; dmarc=pass header.from=madeinegyptgate.com policy.dmarc=none; spf=pass smtp.mailfrom=send.madeinegyptgate.com"];
+    const COPY = { from: "Janna <janna@madeinegyptgate.com>", replyTo: '"Customer Co" <Buyer@Customer-Co.example>', subject: "Registration", body: "We are a manufacturer and want to receive tenders. How do we register?",
+      headers: [...AUTH, "Feedback-ID: 1.eu-west-1.AbCdEf123:AmazonSES"], id: "<0100018f-relay-1@eu-west-1.amazonses.com>" };
+    const envelope = { from: "0100018f-bounce@send.madeinegyptgate.com" };
+    assert.equal((await worker.email(fakeEmail(COPY, envelope), env, ctxOf())).stored, true);
+    const q = env.DB.rows("SELECT * FROM inbox_queue")[0], H = JSON.parse(q.headers);
+    assert.deepEqual([q.from_addr, q.from_name, q.reply_to], ["janna@madeinegyptgate.com", "Janna", "buyer@customer-co.example"]);
+    assert.deepEqual(H.filter(h => /authentication-results$/.test(h[0])).map(h => h[0]), ["arc-authentication-results", "authentication-results", "authentication-results"], "all of them, in the message's order");
+    assert.ok(H.some(h => h[0] === "feedback-id")); assert.deepEqual(H.at(-1), ["reply-to-name", "Customer Co"]);
+    const m = messageOf(q);
+    assert.deepEqual([m.replyTo, m.replyName], ["buyer@customer-co.example", "Customer Co"]);
+    assert.ok(!m.headers.some(h => h.key === "reply-to"), "the Reply-To header itself is not kept: its address has its own column");
+    // a message that names no Reply-To has no such entry; a header a sender calls «Reply-To-Name» is not kept
+    await worker.email(fakeEmail({ ...COPY, replyTo: "", headers: [...AUTH, "Reply-To-Name: Forged Co"], id: "<relay-2@x.example>" }, envelope), env, ctxOf());
+    // the same copy without authentication, and one whose Reply-To is our own mailbox
+    await worker.email(fakeEmail({ ...COPY, replyTo: "victim@third.example", headers: ["Feedback-ID: 1.eu-west-1.AbCdEf123:AmazonSES"], id: "<relay-3@x.example>" }, envelope), env, ctxOf());
+    await worker.email(fakeEmail({ ...COPY, replyTo: `Team <${MAILBOX}>`, id: "<relay-4@x.example>" }, envelope), env, ctxOf());
+    assert.ok(!JSON.parse(env.DB.rows("SELECT headers FROM inbox_queue ORDER BY id")[1].headers).some(h => h[0] === "reply-to-name"));
+    const r = (await inboxRun(env)).body;
+    assert.deepEqual([r.processed, r.answered, r.skipped], [4, 1, 3]);
+    assert.deepEqual(env.DB.rows("SELECT reason FROM inbox_queue ORDER BY id").map(x => x.reason), ["sent", "relay_no_reply_to", "relay_unverified", "relay_no_reply_to"]);
+    assert.equal(n.mail.length, 1);
+    assert.deepEqual(n.mail[0].to, ["buyer@customer-co.example"], "the customer in Reply-To, although the copy carries Feedback-ID");
+    assert.equal(n.mail[0].reply_to, MAILBOX);
+    assert.ok(n.mail[0].text.includes(SITE + "/register.html") && n.mail[0].text.includes(SITE + "/?live=1"));
+    assert.equal(env.DB.rows("SELECT COUNT(*) AS n FROM inbox_queue WHERE body != '' OR from_addr != '' OR reply_to != '' OR headers != ''")[0].n, 0, "nothing personal stays");
   } finally { n.restore(); }
 });

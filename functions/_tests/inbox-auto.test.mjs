@@ -12,7 +12,8 @@ import { activatePlan } from "../_lib/auth.js";
 import { setIndex } from "../_lib/lookup.js";
 import { handleMail } from "../_lib/mail-api.js";
 import { ownerReport, setOwnerIndex } from "../_lib/owner-report.js";
-import { inboxRun, inboxReply, inboxAuth, bulkReason, attachmentReason, phishingHit, classify, findProfile, isOwnAddress, isRobot, emailKey, P, LIM } from "../_lib/inbox-auto.js";
+import { inboxRun, inboxReply, inboxAuth, bulkReason, attachmentReason, phishingHit, classify, findProfile, isOwnAddress, isRobot, emailKey, P, LIM,
+  inboxHealth, relayAuthentic, isRelayFrom, relayList, RELAY_FROM } from "../_lib/inbox-auto.js";
 
 const INDEX = {
   factories: [
@@ -38,9 +39,10 @@ function net() {
 }
 const env0 = over => envOf({ RESEND_API_KEY: "re_test_dummy", ...(over || {}) });
 let SEQ = 0;
-/* one row of inbox_queue as worker-inbox/src/index.js writes it: headers [[key, value]], attachments [[name, mime, disposition]] */
-async function put(env, { from, name = "", subject = "", body = "", headers = [], atts = [], replyTo = "", at = T0, size = 2000 }) {
-  const H = [["message-id", `<orig-${++SEQ}@sender.example>`], ...headers];
+/* one row of inbox_queue as worker-inbox/src/index.js writes it: headers [[key, value]] (the Reply-To's display name is the entry
+   «reply-to-name»), attachments [[name, mime, disposition]] */
+async function put(env, { from, name = "", subject = "", body = "", headers = [], atts = [], replyTo = "", replyName = "", at = T0, size = 2000 }) {
+  const H = [["message-id", `<orig-${++SEQ}@sender.example>`], ...headers, ...(replyName ? [["reply-to-name", replyName]] : [])];
   const r = await env.DB.prepare(`INSERT INTO inbox_queue (msg_key, env_from, env_to, from_addr, from_name, reply_to, subject, headers, body, attachments, raw_size, received_at, status)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`)
     .bind("k" + SEQ, "srs0=ab=cd=sender.example=x@mailserver.example", "inbox@reply.madeinqatar.qa", from.toLowerCase(), name, replyTo.toLowerCase(), subject, JSON.stringify(H), body, JSON.stringify(atts), size, new Date(at).toISOString()).run();
@@ -170,7 +172,8 @@ test("DMARC / SPF fail of the sender's domain → no answer; the forwarder's own
 test("loops and robots → no answer: our own addresses and domains, the mailbox itself, no-reply, mailer-daemon, postmaster", async () => {
   const env = env0(), n = net();
   try {
-    for (const [from, why] of [["no-reply@madeinqatar.qa", "own_address"], [TEAM, "own_address"], ["x@reply.madeinqatar.qa", "own_address"], ["someone@madeinqatargate.pages.dev", "own_address"],
+    /* a From on our own mail domain is a relay address (owner 2026-11-29): with no customer in Reply-To it is still never answered */
+    for (const [from, why] of [["no-reply@madeinqatar.qa", "relay_no_reply_to"], [TEAM, "relay_no_reply_to"], ["x@reply.madeinqatar.qa", "relay_no_reply_to"], ["someone@madeinqatargate.pages.dev", "own_address"],
       ["no-reply@acme.example", "robot_sender"], ["mailer-daemon@mx.acme.example", "robot_sender"], ["postmaster@acme.example", "robot_sender"], ["not-an-address", "no_sender"]]) {
       const r = await one(env, { from, subject: "تحديث بيانات", body: "تحديث عنوان الشركة" });
       assert.deepEqual([r.status, r.reason], ["skipped", why], from);
@@ -305,5 +308,157 @@ test("the owner's daily report has the line: answered / not answered by reason (
     assert.deepEqual(rep.counts.inbox, { answered: 1, skipped: 2, failed: 0, waiting: 1 });
     assert.match(rep.text, /رد تلقائي على بريد المنصة \/ inbox_reply: 1/);
     assert.ok(!rep.text.includes("news.example") && !rep.text.includes("payments-portal"), "a skipped sender is never written down");
+  } finally { n.restore(); }
+});
+
+/* ---------- a relayed copy (owner 2026-11-29): the mail server SENDS every message of the mailbox again through Resend, From = a relay
+   address, the customer's address and name in Reply-To; Resend (Amazon SES) stamps Feedback-ID on it ---------- */
+const OWN = TEAM.split("@")[1];
+const AR = v => ["authentication-results", "mx.cloudflare.net; " + v], FEEDBACK = ["feedback-id", "1.eu-west-1.AbCdEf123:AmazonSES"];
+const DKIM = AR("dkim=pass header.d=amazonses.com header.s=abc header.b=AAAA; dkim=pass header.d=madeinegyptgate.com header.s=resend header.b=BBBB; dmarc=pass header.from=madeinegyptgate.com policy.dmarc=none; spf=pass (mx.cloudflare.net: domain of bounce@send.madeinegyptgate.com designates 54.240.0.1 as permitted sender) smtp.mailfrom=send.madeinegyptgate.com");
+const COPY = { from: RELAY_FROM, name: "Janna", replyTo: "buyer@customer-co.example", replyName: "Customer Co", subject: "Registration",
+  body: "We are a manufacturer and want to receive tenders. How do we register?", headers: [DKIM, FEEDBACK] };
+
+test("a relayed copy: From = the relay address, DKIM pass for its domain, a Feedback-ID header → the answer goes to the customer in Reply-To", async () => {
+  const env = env0(), n = net();
+  try {
+    assert.equal(RELAY_FROM, "janna@madeinegyptgate.com");
+    const id = await put(env, COPY), r = await run(env);
+    assert.deepEqual([r.processed, r.answered, r.skipped], [1, 1, 0]);
+    const s = n.mail[0];
+    assert.deepEqual(s.to, ["buyer@customer-co.example"], "the customer, never the relay");
+    assert.equal(s.reply_to, TEAM); assert.equal(s.subject, "Re: Registration"); assert.equal(s.headers["Auto-Submitted"], "auto-replied");
+    assert.ok(s.text.includes(P.register) && s.text.includes(P.live));
+    const row = await rowOf(env, id);
+    assert.deepEqual([row.status, row.reason, row.cls, row.reply_to, row.headers], ["sent", "sent", "join", "", ""]);
+    // the 7-day rule is the customer's, not the relay's: his next copy is not answered, another customer's is
+    assert.equal((await one(env, { ...COPY, subject: "Again" })).reason, "recent_reply");
+    assert.equal((await one(env, { ...COPY, replyTo: "ahmed@second-co.example" })).status, "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["ahmed@second-co.example"]);
+    // the customer's name (the Reply-To's display name) finds his company's page, like a writer's own name does
+    assert.equal((await one(env, { ...COPY, replyTo: "someone@gmail.com", replyName: "Gulf Aluminium Factory", subject: "Hello", body: "Good morning" })).status, "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["someone@gmail.com"]);
+    assert.match(n.mail.at(-1).text, /Your company's current page on the platform: https:\/\//);
+    // authenticated by the ARC result only (header.i), or by DMARC alone
+    assert.equal((await one(env, { ...COPY, replyTo: "a@third-co.example", headers: [["arc-authentication-results", "i=1; mx.cloudflare.net; dkim=pass header.i=@madeinegyptgate.com header.s=resend; spf=pass smtp.mailfrom=send.madeinegyptgate.com"], FEEDBACK] })).status, "sent");
+    assert.equal((await one(env, { ...COPY, replyTo: "a@fourth-co.example", headers: [AR("spf=pass smtp.mailfrom=x.example"), AR("dmarc=pass (p=quarantine) header.from=madeinegyptgate.com"), FEEDBACK] })).status, "sent");
+    // the relay address may also be on the platform's own mail domain: info@ / no-reply@ / janna@, or a sending subdomain
+    for (const [from, d, to] of [[TEAM, OWN, "b1@fifth-co.example"], ["no-reply@" + OWN, OWN, "b2@sixth-co.example"], ["janna@" + OWN, OWN, "b3@seventh-co.example"], ["janna@send." + OWN, "send." + OWN, "b4@eighth-co.example"]]) {
+      const x = await one(env, { ...COPY, from, replyTo: to, headers: [AR(`dkim=pass header.d=${d} header.s=resend; spf=pass smtp.mailfrom=send.${OWN}`), FEEDBACK] });
+      assert.deepEqual([x.status, x.reason], ["sent", "sent"], from);
+      assert.deepEqual(n.mail.at(-1).to, [to]);
+    }
+    // … or any address the owner lists in INBOX_RELAY_FROM; an address that is not listed is an ordinary writer (answered himself)
+    const LISTED = AR("dkim=pass header.d=mailer.example; dmarc=pass header.from=mailer.example");
+    const env2 = env0({ INBOX_RELAY_FROM: "Relay <relay@mailer.example>, second@other-relay.example" });
+    assert.deepEqual(relayList(env2), ["janna@madeinegyptgate.com", "relay@mailer.example", "second@other-relay.example"]);
+    assert.equal((await one(env2, { ...COPY, from: "relay@mailer.example", headers: [LISTED, FEEDBACK] })).status, "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["buyer@customer-co.example"]);
+    assert.equal((await one(env0(), { ...COPY, from: "relay@mailer.example", headers: [LISTED] })).status, "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["relay@mailer.example"], "not a relay address: the writer is answered, a Reply-To on another domain is ignored");
+    assert.ok(n.mail.every(m => m.to[0] !== RELAY_FROM && !m.to[0].endsWith("@" + OWN)), "never the relay, never ourselves");
+  } finally { n.restore(); }
+});
+
+test("a relayed copy that is not authenticated → relay_unverified; no usable customer in Reply-To → relay_no_reply_to; never an answer", async () => {
+  const env = env0(), n = net();
+  try {
+    const V = { ...COPY, replyTo: "victim@third.example" };
+    for (const [headers, what] of [[[FEEDBACK], "no result at all"], [[AR("spf=pass smtp.mailfrom=madeinegyptgate.com")], "SPF alone"],
+      [[AR("dkim=pass header.d=evil.example; spf=pass smtp.mailfrom=evil.example")], "DKIM of another domain"], [[AR("dkim=pass header.d=notmadeinegyptgate.com")], "a look-alike domain"],
+      [[AR("dkim=fail header.d=madeinegyptgate.com; dmarc=none header.from=madeinegyptgate.com")], "DKIM fail"],
+      [[AR("dkim=pass header.d=madeinegyptgate.com"), AR("dkim=pass header.d=evil.example; dmarc=fail (p=none) header.from=madeinegyptgate.com")], "a DMARC fail anywhere wins over a pass"],
+      [[AR("dmarc=pass header.from=evil.example")], "DMARC of another domain"]]) {
+      const r = await one(env, { ...V, headers });
+      assert.deepEqual([r.status, r.reason], ["skipped", "relay_unverified"], what);
+    }
+    assert.equal((await one(env, { ...V, from: TEAM, headers: [AR("dkim=pass header.d=madeinegyptgate.com")] })).reason, "relay_unverified", "our own domain as the relay needs ITS domain's pass");
+    for (const [replyTo, what] of [["", "no Reply-To"], [TEAM, "the mailbox itself"], ["sales@" + OWN, "our own domain"], ["x@reply." + OWN, "a subdomain of ours"], [RELAY_FROM, "the relay itself"], ["not-an-address", "not an address"]]) {
+      const r = await one(env, { ...COPY, replyTo });
+      assert.deepEqual([r.status, r.reason], ["skipped", "relay_no_reply_to"], what);
+    }
+    assert.equal(n.mail.length, 0);
+    const H = (...v) => v.map(x => ({ key: "authentication-results", value: x }));
+    assert.equal(relayAuthentic(H("mx.cloudflare.net; dkim=pass header.d=madeinegyptgate.com"), RELAY_FROM), true);
+    assert.equal(relayAuthentic(H("mx.cloudflare.net; dkim=pass header.i=janna@mail.madeinegyptgate.com"), RELAY_FROM), true, "header.i, a subdomain");
+    assert.equal(relayAuthentic(H("mx.cloudflare.net; dkim=pass (2048-bit key) header.d=madeinegyptgate.com", "mx.old.example; dmarc=fail header.from=madeinegyptgate.com"), RELAY_FROM), false);
+    assert.equal(relayAuthentic(H("mx.cloudflare.net; dkim=pass header.d=madeinegyptgate.com; dmarc=fail header.from=other.example"), RELAY_FROM), true, "another domain's DMARC result");
+    assert.equal(relayAuthentic([], RELAY_FROM), false); assert.equal(relayAuthentic(H("mx.cloudflare.net; dkim=pass header.d=madeinegyptgate.com"), ""), false);
+    assert.equal(isRelayFrom(env, "JANNA@madeinegyptgate.com"), true); assert.equal(isRelayFrom(env, "info@madeinegyptgate.com"), false, "only the relay's address, not its whole domain");
+    assert.equal(isRelayFrom(env, "anyone@" + OWN), true); assert.equal(isRelayFrom(env, "x@elsewhere.example"), false);
+    assert.equal(isRelayFrom(env, "someone@" + P.own.find(o => o.endsWith(".pages.dev"))), false, "no mail comes from the Pages address");
+    assert.equal(isRelayFrom({ TEAM_EMAIL: "team@gmail.com" }, "anyone@gmail.com"), false, "a free-mail domain is never a relay domain");
+  } finally { n.restore(); }
+});
+
+test("every other rule holds for a relayed copy (the customer is judged, not the relay); a direct message is handled as before", async () => {
+  const env = env0(), n = net();
+  try {
+    const why = async over => (await one(env, { ...COPY, replyTo: `c${++SEQ}@some-co.example`, ...over })).reason;
+    assert.equal(await why({ replyTo: "no-reply@customer-co.example" }), "robot_sender");
+    assert.equal(await why({ headers: [DKIM, FEEDBACK, ["list-unsubscribe", "<https://news.example/u>"]] }), "bulk", "a list header still counts");
+    assert.equal(await why({ headers: [DKIM, FEEDBACK, ["precedence", "bulk"]] }), "bulk");
+    assert.equal(await why({ headers: [DKIM, FEEDBACK, ["auto-submitted", "auto-generated"]] }), "auto_submitted");
+    assert.equal(await why({ subject: "Payment Successful", body: "Your payment was successful." }), "phishing");
+    assert.equal(await why({ atts: [["payment-receipt .pdf", "application/pdf", "attachment"]] }), "suspicious_attachment");
+    assert.equal(await why({ at: T0 - 4 * DAY }), "stale");
+    assert.equal(n.mail.length, 0);
+    // Feedback-ID is ignored on a relayed copy ONLY
+    assert.equal(bulkReason([{ key: "feedback-id", value: "1.x:AmazonSES" }], "hello"), "bulk");
+    assert.equal(bulkReason([{ key: "feedback-id", value: "1.x:AmazonSES" }], "hello", { relayed: true }), "");
+    assert.equal(bulkReason([{ key: "feedback-id", value: "1.x:AmazonSES" }, { key: "list-id", value: "<l.example>" }], "hello", { relayed: true }), "bulk");
+    assert.equal((await one(env, { from: "sales@campaign-co.example", subject: "hello", body: "hi", headers: [FEEDBACK] })).reason, "bulk", "a direct message with Feedback-ID is bulk as before");
+    // a member who wrote to the mailbox is recognised through the copy
+    await activatePlan(env, "office@golden-food.example", "basic", "2099-01-01T00:00:00.000Z");
+    assert.equal(await why({ replyTo: "office@golden-food.example", subject: "question", body: "How do I see my requests?" }), "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["office@golden-food.example"]);
+    assert.ok(n.mail.at(-1).text.includes(P.signin) && !n.mail.at(-1).text.includes(P.register));
+    // direct outside messages: the writer is answered; a failed DMARC of HIS domain still stops the answer; the daily cap counts both kinds
+    assert.equal((await one(env, { from: "info@direct-co.example", name: "Direct Co", subject: "registration", body: "We are a manufacturer. How to register?",
+      headers: [AR("dkim=pass header.d=direct-co.example; dmarc=pass header.from=direct-co.example; spf=pass smtp.mailfrom=mailserver.example")] })).status, "sent");
+    assert.deepEqual(n.mail.at(-1).to, ["info@direct-co.example"]);
+    assert.equal((await one(env, { from: "info@forged-co.example", subject: "registration", body: "How to register?", headers: [AR("dmarc=fail header.from=forged-co.example")] })).reason, "dmarc_fail");
+    const cap = env0({ INBOX_REPLY_DAILY_CAP: "1" });
+    assert.equal((await one(cap, COPY)).reason, "sent");
+    assert.equal((await one(cap, { ...COPY, replyTo: "other@second-co.example" })).reason, "daily_cap");
+  } finally { n.restore(); }
+});
+
+test("GET /api/mail/health: inbox_today = today's counts by outcome, inbox_last = the latest outcome and its time, inbox_waiting; nothing personal", async () => {
+  const env = env0(), n = net();
+  try {
+    const EMPTY = { inbox_today: {}, inbox_last: null, inbox_waiting: 0 };
+    assert.deepEqual(await inboxHealth(env, T0), EMPTY);
+    assert.deepEqual(await inboxHealth({}), EMPTY); assert.deepEqual(await inboxHealth({ DB: new D1({ schema: false }) }), EMPTY, "no table: fail soft");
+    const now = Date.now() - 60e3;                                                                  // the endpoint runs on the real clock
+    await put(env, { ...COPY, at: now });                                                                                           // answered
+    await put(env, { ...COPY, replyTo: "victim@third.example", headers: [FEEDBACK], at: now });                                    // relay_unverified
+    await put(env, { ...COPY, replyTo: TEAM, at: now });                                                                           // relay_no_reply_to
+    await put(env, { from: "sales@news.example", subject: "Offers", body: "x", headers: [["list-id", "<news.example>"]], at: now });   // bulk
+    await put(env, { from: "no-reply@acme.example", subject: "x", body: "x", at: now });                                           // robot_sender
+    await put(env, { ...COPY, subject: "Again", at: now });                                                                        // recent_reply
+    await put(env, { from: "it@helpdesk.example", subject: "Your mailbox will be suspended", body: "Verify your account today.", at: now });   // phishing
+    const r = await run(env, Date.now());
+    assert.deepEqual([r.processed, r.answered, r.skipped], [7, 1, 6]);
+    await put(env, { from: "late@late-co.example", subject: "hi", body: "hi", at: now });           // not handled yet
+    const res = await handleMail(new Request(ORIGIN + "/api/mail/health"), env);
+    assert.equal(res.status, 200);
+    const h = await res.json();
+    assert.deepEqual([h.ok, h.db, h.mail, h.inbox], [true, true, true, true]);
+    assert.deepEqual(h.inbox_today, { answered: 1, relay_unverified: 1, relay_no_reply_to: 1, bulk: 1, robot_sender: 1, recent_reply: 1, phishing: 1 });
+    assert.equal(h.inbox_last.reason, "phishing"); assert.match(h.inbox_last.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+    assert.deepEqual(Object.keys(h.inbox_last), ["reason", "at"]);
+    assert.equal(h.inbox_waiting, 1);
+    assert.ok(!/@|customer-co|third\.example|news\.example|helpdesk|Registration|suspended/.test(JSON.stringify(h)), "reason words, counts and a time only");
+    // another day starts from nothing; the latest outcome stays
+    const later = await inboxHealth(env, Date.now() + 2 * DAY);
+    assert.deepEqual(later.inbox_today, {}); assert.equal(later.inbox_last.reason, "phishing");
+    // an answer that could not be sent is counted by its error word
+    const bad = env0(), real = globalThis.fetch;
+    globalThis.fetch = async () => new Response(JSON.stringify({ name: "validation_error" }), { status: 422 });
+    await one(bad, COPY);
+    globalThis.fetch = real;
+    const hb = await inboxHealth(bad, T0);
+    assert.deepEqual([hb.inbox_today, hb.inbox_last.reason], [{ resend_422: 1 }, "resend_422"]);
   } finally { n.restore(); }
 });

@@ -1,5 +1,8 @@
 // The mail centre's endpoints (functions/api/mail/[[path]].js, functions/api/assist/[[path]].js, functions/api/me/requests/[[path]].js):
-//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap, inbox}   (booleans and the cap only)
+//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap, inbox, inbox_today, inbox_last, inbox_waiting}
+//                                               (booleans, the cap where there is one, reason words and counts: nothing personal)
+//                                               inbox_today = {answered: n, <reason>: n, …} of the mailbox's messages settled today, inbox_last = {reason, at} of the
+//                                               latest one, inbox_waiting = the rows not handled yet (inbox-auto.js inboxHealth: reason words and counts, nothing personal)
 //   GET | POST /api/mail/stop?t=&e=&k=        → the stop page (mail-center.js); POST = a mail app's one-click (RFC 8058)
 //   POST /api/mail/daily-run[?limit=N]        → the 10:00 member report (member-daily.js), public and idempotent
 //   POST /api/mail/owner-run                  → the owner's daily report (owner-report.js), public and idempotent
@@ -20,7 +23,7 @@ import { memberDailyRun } from "./member-daily.js";
 import { ownerRun } from "./owner-report.js";
 import { followUpRun } from "./rfq-followup.js";
 import { ordersRemind } from "./orders.js";
-import { inboxRun, inboxOn } from "./inbox-auto.js";
+import { inboxRun, inboxOn, inboxHealth } from "./inbox-auto.js";
 import { teasersOn, teaserCap, memberRequests, replyRequest } from "./rfq-route.js";
 import { authMember, effPlan, bearer, secretOf } from "./auth.js";
 import { checkTool, readBody } from "./websearch.js";
@@ -31,7 +34,7 @@ export async function handleMail(request, env) {
   env = env || {};
   const url = new URL(request.url), p = url.pathname.replace(/\/+$/, ""), M = request.method;
   try {
-    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env), inbox: inboxOn(env) });
+    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env), inbox: inboxOn(env), ...(await inboxHealth(env)) });
     if (p === "/api/mail/stop") { if (M !== "GET" && M !== "POST") return json(405, { error: "GET / POST only", code: "method" }, { Allow: "GET, POST" }); return await mailStop(env, url); }
     if (p === "/api/mail/daily-run") { if (M !== "POST") return POST_ONLY(); const r = await memberDailyRun(env, url.origin, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
     if (p === "/api/mail/followup-run") {
