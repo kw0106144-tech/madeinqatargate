@@ -65,14 +65,18 @@ OL_JS = r'''
 var KIND = "%KIND%", R = window.MIGREG, PAGE = 1, PER = 20, RG = "", MKF = "", EN = window.MIGLANG === "en";
 var FEAT = KIND === "t" ? "tenders" : "rfq", can = window.MIGPLAN && MIGPLAN.can ? MIGPLAN.can(FEAT) : false;
 /* the details of REAL.tenders / REAL.tenders_intl come with the "tenders" right (data/opps.js KF: rt, ri), the same plan as "rfq" */
-var FULL = !!(window.MIGOPP && (MIGOPP.full(FEAT) || MIGOPP.full("tenders"))), LKB = FULL ? "" : '<span class="mig-lk">🔒 التفاصيل للأعضاء</span>';
+/* (a platform with data/locked.js instead of data/opps.js: MIGLOCK.on = the details are in this page, MIGLOCK.open = the click rule) */
+var FULL = !!(window.MIGLOCK ? MIGLOCK.on : window.MIGOPP && (MIGOPP.full(FEAT) || MIGOPP.full("tenders")));
+var LKB = FULL ? "" : window.MIGLOCK ? MIGLOCK.mask() : '<span class="mig-lk">🔒 التفاصيل للأعضاء</span>';
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 function fmt(n) { return Number(n).toLocaleString("en-US"); }
 function rname(c) { return c && R ? R.name(c) : "غير محددة"; }
 /* a text of the data in the visitor's language: the record's English (translate="no": already English), else the Arabic (the
    language engine translates it from the dictionary) */
 function bi(ar, en) { return EN && en ? '<span translate="no">' + esc(en) + '</span>' : esc(ar || en || ""); }
-var AR = /[؀-ۿ]/, ISO = /^\d{4}-\d{2}-\d{2}$/;
+var AR = /[\u0600-\u06FF]/, ISO = /^\d{4}-\d{2}-\d{2}$/;
+/* a date as YYYY-MM-DD (an old row may hold DD/MM/YYYY), else "" */
+function isoD(s) { s = String(s || "").trim(); if (ISO.test(s)) return s; var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s); return m ? m[3] + "-" + (m[2].length < 2 ? "0" : "") + m[2] + "-" + (m[1].length < 2 ? "0" : "") + m[1] : ""; }
 var today = window.MIGTODAY ? MIGTODAY() : new Date(Date.now() + 108e5).toISOString().slice(0, 10);
 function ddays(d) { return Math.round((Date.parse(d + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 864e5); }
 var MKN = { local: "السوق المحلي", gulf: "السوق الخليجي", arab: "الأسواق العربية", africa: "السوق الأفريقي", asia: "السوق الآسيوي", europe: "السوق الأوروبي" }, MKO = ["local", "gulf", "arab", "africa", "asia", "europe"];
@@ -96,15 +100,16 @@ function real(t, i, intl) {
   return { k: intl ? "ri" : "rt", x: t, ref: t.ref || "", ti: t.title_ar || t.title_en || "", te: String(t.title_en || (t.title_original && !AR.test(t.title_original) ? t.title_original : "")).replace(/\s*\(Arabic original:[\s\S]*$/, ""), to: t.title_original || "",
     ent: t.entity_ar || "", ente: t.entity_en || "", sec: t.sector_ar || "", sece: t.sector_en || "", rg: loc ? t.region_code || "" : "", mk: mk, pl: pl, ple: ple,
     pub: ISO.test(t.publish_date || "") ? t.publish_date : "", close: ISO.test(t.closing_date || "") ? t.closing_date : "",
-    oid: intl ? "in" + (i + 1) : window.MIGOPPID ? MIGOPPID(i) : "" };
+    oid: intl ? "in" + (i + 1) : window.MIGOPPID ? MIGOPPID(i) : t.ref ? ("et" + t.ref).toLowerCase() : "" };
 }
 function catOf(t) { return t && t.category === "rfq" ? "r" : "t"; }
 var RT = (window.REAL && REAL.tenders) || [], RIN = (window.REAL && REAL.tenders_intl) || [];
 RT.forEach(function (t, i) { if (t && catOf(t) === KIND) add(real(t, i, false)); });
-(KIND === "t" ? (window.MIGTEND || []) : (window.MIGRFQ || [])).forEach(function (x) {
+/* (data/lists.js MIGLIST.rfqs(), where it exists: the RFQs without glued CSV fragments and repeated titles) */
+(KIND === "t" ? (window.MIGTEND || []) : window.MIGLIST && MIGLIST.rfqs ? MIGLIST.rfqs().map(function (a) { return a[0]; }) : (window.MIGRFQ || [])).forEach(function (x) {
   if (!x) return;
-  if (KIND === "t") add({ k: "old", x: x, ref: x[0] || "", ti: x[3] || "", ent: x[4] || "", sec: x[6] || "", rg: x[10] || "", mk: "local", pl: x[10] ? rname(x[10]) : "على مستوى الدولة", pub: "", close: ISO.test(x[9] || "") ? x[9] : "" });
-  else add({ k: "old", x: x, ref: x[0] || "", ti: x[2] || "", sec: x[9] || "", rg: x[7] || "", mk: "local", pl: x[7] ? rname(x[7]) : "على مستوى الدولة", pub: ISO.test(x[1] || "") ? x[1] : "", close: ISO.test(x[6] || "") ? x[6] : "" });
+  if (KIND === "t") add({ k: "old", x: x, ref: x[0] || "", ti: x[3] || "", ent: x[4] || "", sec: x[6] || "", rg: x[10] || "", mk: "local", pl: x[10] ? rname(x[10]) : "على مستوى الدولة", pub: "", close: isoD(x[9]) });
+  else add({ k: "old", x: x, ref: x[0] || "", ti: x[2] || "", sec: x[9] || "", rg: x[7] || "", mk: "local", pl: x[7] ? rname(x[7]) : "على مستوى الدولة", pub: isoD(x[1]), close: isoD(x[6]) });
 });
 RIN.forEach(function (t, i) { if (t && catOf(t) === KIND) add(real(t, i, true)); });
 
@@ -176,7 +181,11 @@ function render() {
 }
 
 /* ---------- one notice (members: MIGOPP.go lets them through; a visitor goes to the registration page) ---------- */
-function open1(o) { if (window.MIGOPP && !MIGOPP.go(FEAT, (KIND === "t" ? "تفاصيل المناقصة: " : "تفاصيل الطلب: ") + o.ti)) return; detail(o); }
+function open1(o, e) {
+  if (window.MIGLOCK) { if (!MIGLOCK.open(FEAT, e)) return; }
+  else if (window.MIGOPP && !MIGOPP.go(FEAT, (KIND === "t" ? "تفاصيل المناقصة: " : "تفاصيل الطلب: ") + o.ti)) return;
+  detail(o);
+}
 /* an old request's details, delivery place and quantity in the visitor's language: column 10 of data/oldrfq.js holds their English when
    the import had it (members only, like columns 3-5: tools/opps_split.mjs); translate="no" keeps the engine away from English text */
 function RV(x, c) { var e = EN && Array.isArray(x[10]) ? x[10][{ 3: 0, 4: 1, 5: 2 }[c]] : ""; return e || x[c] || ""; }
@@ -210,7 +219,8 @@ function detail(o) {
 }
 
 /* ---------- events ---------- */
-$("#olL").addEventListener("click", function (e) { var b = e.target.closest("[data-i]"); if (b) open1(D[+b.dataset.i]); });
+$("#olL").addEventListener("click", function (e) { var b = e.target.closest("[data-i]"); if (b) open1(D[+b.dataset.i], e); });
+if (window.MIGLOCK && MIGLOCK.note) $("#olC").insertAdjacentHTML("beforebegin", MIGLOCK.note(FEAT));
 $("#olP").addEventListener("click", function (e) { var b = e.target.closest("[data-p]"); if (!b) return; PAGE = +b.dataset.p; render(); window.scrollTo({ top: $("#olK").getBoundingClientRect().bottom + window.scrollY - 90, behavior: "smooth" }); });
 $("#olRg").addEventListener("click", function (e) { var b = e.target.closest("[data-rg]"); if (!b) return; RG = b.dataset.rg; PAGE = 1; if (RG && MKF && MKF !== "local") { MKF = ""; $("#olM").value = ""; } history.replaceState(null, "", RG && RG !== "-" ? "#" + RG : location.pathname); render(); });
 $("#olM").addEventListener("change", function () { MKF = $("#olM").value; if (MKF && MKF !== "local") RG = ""; PAGE = 1; render(); });
