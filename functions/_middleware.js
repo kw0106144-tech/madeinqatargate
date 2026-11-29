@@ -1,21 +1,22 @@
 /* The gate in front of every page of Made in Qatar Gate (owner 2026-11-26: «الأمان والـ FIREWALL», like Made in Egypt Gate).
    Runs on the paths of _routes.json (pages and functions; the pictures, media and data files are served directly with _headers):
-   - exploit scanners and secret-file probes (wp-login, xmlrpc, .env, .git, phpmyadmin, server-status, backups …) → 404, counted;
+   - exploit scanners and secret-file probes (wp-login, xmlrpc, .env, .git, phpmyadmin, server-status, backups …) → 403, counted;
    - site-copying programs (HTTrack, WebCopier, SiteSucker, Wget, WebZIP, Offline Explorer, Teleport, scrapy, python-requests …)
-     asking for a page → 403, counted (functions/_lib/guard.js e-mails the owner at most once an hour);
+     asking for a page → 403, counted (functions/_lib/guard.js e-mails the owner a digest at most every 6 hours, within the hour during an attack spike);
    - methods other than GET / HEAD on a page → 405 (the APIs under /api/ answer for themselves);
    - every answer gets the security headers (Pages does not apply _headers to Function responses), and the page rules of _headers
      (noindex on *.pages.dev and on the private pages, no-store on the payment pages).
-   Search engines, browsers, Anam's tool calls (/api/…) and the deploy's smoke test (curl) are never refused here. */
+   Search engines, AI search crawlers, browsers, Anam's tool calls (/api/…) and the deploy's smoke test (curl with Accept-Language) are
+   never refused here. */
 import { blocked } from "./_lib/guard.js";
+import { COPIER, PROBE, WP_OLD, screen, apiScreen, stopPage } from "./_lib/shield.js";
+export { COPIER };
 
-const PROBE = /(^|\/)(wp-login\.php|xmlrpc\.php|wp-admin|wp-content|wp-includes|wp-json|\.env|\.git|\.svn|\.hg|\.DS_Store|phpmyadmin|pma|adminer|phpunit|cgi-bin|\.aws|\.ssh|server-status|server-info|config\.php|configuration\.php|web\.config|composer\.(json|lock)|package-lock\.json|\.npmrc|\.htaccess|\.htpasswd|id_rsa|vendor\/|actuator|boaform|HNAP1|owa\/|ecp\/|autodiscover)($|[\/?#.])|\.(sql|sqlite|db|bak|old|orig|swp|tar|tgz|gz|7z|rar|zip|log|ini|pem|key|crt)$/i;
-export const COPIER = /(HTTrack|WebCopier|SiteSucker|\bWget\b|WebZIP|Offline Explorer|Teleport ?Pro|WebReaper|BlackWidow|WebStripper|SiteSnagger|WebWhacker|Website ?Extractor|Website ?Downloader|Web ?Downloader|Website Ripper|grab-site|scrapy|python-requests|python-urllib|aiohttp|httpx|Go-http-client|libwww-perl|\bJava\/|okhttp|node-fetch|axios\/|PhantomJS|Nutch|Heritrix|ia_archiver|archive\.org_bot|MJ12bot|AhrefsBot|SemrushBot|DotBot|PetalBot|MegaIndex|BLEXBot|Bytespider|DataForSeoBot|SeekportBot|Barkrowler)/i;
 const SEC = {
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "SAMEORIGIN",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), serial=()",
+  "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()",
   "Strict-Transport-Security": "max-age=15552000",
   "Content-Security-Policy": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests",
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups",
@@ -88,6 +89,25 @@ export function enHead(html, path, m) {
   return h + html.slice(i);
 }
 
+/* «وزود الحماية» (owner 2026-11-29) — functions/_lib/shield.js, the same on the five Gulf platforms:
+   - secret-file and exploit probes (.env, .git, *.php, wp-login, backups …) → 403, counted as "probe" (functions/_lib/guard.js);
+   - pages: site copiers, scraping libraries, headless browsers, curl without Accept-Language, a "Chrome" without browser headers → 403;
+     more than shield LIMITS a minute from one network → 429 + Retry-After ("burst"); the search engines and AI search crawlers of the
+     robots.txt, link previews and the owner's app (MIGApp) are never refused (a claimed crawler only slowed past a high limit);
+   - /api/: flood control only (shield apiScreen; never the payment webhooks / returns or the health checks); an API answer without its
+     own Cache-Control gets no-store;
+   - an old WordPress address (feeds, tags, wp-json, uploads …) that this build has no page for → 410 Gone (not counted). */
+const stop = (status, retry) => { const p = stopPage(status, retry); return new Response(p.body, { status, headers: { ...SEC, ...p.headers } }); };
+const apiBusy = retry => new Response(JSON.stringify({ error: "طلبات كتير ورا بعض، استنّى دقيقة / Too many requests, please wait a minute", code: "rate_limited" }),
+  { status: 429, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Retry-After": String(retry || 60) } });
+function apiOut(res) {
+  if (res.headers.has("Cache-Control") && res.headers.has("X-Content-Type-Options")) return res;
+  const out = new Headers(res.headers);
+  if (!out.has("Cache-Control")) out.set("Cache-Control", "no-store");
+  if (!out.has("X-Content-Type-Options")) out.set("X-Content-Type-Options", "nosniff");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: out });
+}
+
 export async function onRequest(context) {
   const { request, env } = context, url = new URL(request.url), path = url.pathname, m = request.method;
   const wait = context.waitUntil ? x => context.waitUntil(x) : null;
@@ -95,17 +115,22 @@ export async function onRequest(context) {
   // www → the apex in one 301 (path and query kept); only GET / HEAD, so no form or API call is re-sent
   if (url.hostname.toLowerCase() === "www." + APEX && (m === "GET" || m === "HEAD"))
     return new Response(null, { status: 301, headers: { Location: "https://" + APEX + path + url.search, "Cache-Control": "public, max-age=86400" } });
-  if (PROBE.test(path) && !path.startsWith("/media/")) { await blocked(env, request, "probe", wait); return plain(404, "Not found"); }
-  if (!api) {
+  if (PROBE.test(path) && !path.startsWith("/media/")) { await blocked(env, request, "probe", wait); return plain(403, "Forbidden"); }
+  if (api) {
+    const s = apiScreen(request, { path });
+    if (s) { if (s.first) await blocked(env, request, "burst", wait); return apiBusy(s.retry); }
+  } else {
     if (m !== "GET" && m !== "HEAD") return plain(405, "Method not allowed", { Allow: "GET, HEAD" });
-    if (COPIER.test(request.headers.get("User-Agent") || "")) { await blocked(env, request, "copier", wait); return plain(403, "Forbidden"); }
+    const s = screen(request, { path });
+    if (s) { if (s.status !== 429 || s.first) await blocked(env, request, s.kind, wait); return stop(s.status, s.retry); }
   }
   const res = await context.next();
-  if (api) return res;
+  if (api) return apiOut(res);
   if (res.status === 404 && (m === "GET" || m === "HEAD")) {
     const to = legacyTarget(await legacyMap(env, url), url);
     if (to) { try { await res.body?.cancel(); } catch (e) { /* ignore */ } return new Response(null, { status: 301, headers: { ...SEC, Location: to, "Cache-Control": "public, max-age=3600" } }); }
   }
+  if (res.status === 404 && (m === "GET" || m === "HEAD") && WP_OLD.test(path)) { try { await res.body?.cancel(); } catch (e) { /* ignore */ } return stop(410); }
   const h = new Headers(res.headers);
   for (const k in SEC) if (!h.has(k)) h.set(k, SEC[k]);
   let body = res.body;
@@ -114,7 +139,8 @@ export async function onRequest(context) {
     h.delete("Content-Length"); h.set("Content-Language", "en");
     const et = h.get("ETag"); if (et) h.set("ETag", 'W/"en-' + et.replace(/^W\//, "").replace(/"/g, "") + '"');
   }
-  if (/\.pages\.dev$/i.test(url.hostname) || /^\/(pay|pay-admin|advisor|dashboard)(\.html)?$/.test(path)) h.set("X-Robots-Tag", "noindex, nofollow");
-  if (/^\/pay(-admin)?(\.html)?$/.test(path)) { h.set("Cache-Control", "no-store"); h.set("Referrer-Policy", "no-referrer"); }
+  if (/\.pages\.dev$/i.test(url.hostname) || /^\/(pay|pay-admin|advisor|dashboard|admin)(\.html)?$/.test(path)) h.set("X-Robots-Tag", "noindex, nofollow");
+  if (/^\/(pay|pay-admin|advisor|dashboard|admin)(\.html)?$/.test(path)) h.set("Cache-Control", "no-store");   // the private pages are never cached
+  if (/^\/pay(-admin)?(\.html)?$/.test(path)) h.set("Referrer-Policy", "no-referrer");
   return new Response(body, { status: res.status, statusText: res.statusText, headers: h });
 }

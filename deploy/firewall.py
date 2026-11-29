@@ -1,15 +1,22 @@
 #!/usr/bin/env python3
 """Cloudflare firewall for madeinqatar.qa, the same layers as Made in Egypt Gate (docs there: the Egypt security notes; owner approval
-   2026-11-26 «موافق»). MODE=check (default) reads and prints only; MODE=apply sets; MODE=remove takes OUR rules away again.
+   2026-11-26 «موافق»). MODE=check (default) reads and prints only; MODE=apply sets; MODE=remove takes OUR rules away again; MODE=lint (offline).
    - zone settings: Always Use HTTPS on, minimum TLS 1.2, TLS 1.3 on (the site already sends HSTS itself);
    - WAF managed rules: the Cloudflare Free Managed Ruleset (updated by Cloudflare);
-   - WAF custom rules (ours start with "MQA-"; the owner's own rules are kept as they are):
+   - WAF custom rules (ours start with "MQA-"; the owner's own rules are kept as they are; 5 = the Free plan's limit, so each rule holds
+     several conditions; owner 2026-11-29 «وزود الحماية في كل المنصات»):
        MQA-1 block the IPs of the list mqa_blocklist (Spamhaus DROP, abuse.ch Feodo, Emerging Threats compromised — public IPv4 only);
-       MQA-2 block exploit scanners and secret-file probes (wp-login, xmlrpc, .env, .git, phpmyadmin, cgi-bin, server-status, backups …);
-       MQA-3 block unusual HTTP methods;
-       MQA-4 block requests without a User-Agent to the sign-in, forms and payment APIs (never Maryam's / Jassim's tool calls);
-       MQA-5 managed challenge on the owner's review page (pay-admin) for cloud-hosting networks;
-   - rate limiting: at most 15 POST requests per 10 s per IP on /api/auth/, /api/inquiries and /api/pay/ (blocked 10 s);
+       MQA-2 block exploit scanners and secret-file probes (wp-login, xmlrpc, .env, .git, *.php / *.asp, phpmyadmin, cgi-bin, backups …);
+       MQA-3 block unusual HTTP methods, and site copiers / scraping libraries / headless browsers / unwanted SEO crawlers on the pages and
+            the data files (never /api/, never a crawler Cloudflare verifies: cf.client.bot);
+       MQA-4 block form / payment API requests without a User-Agent (never the payment webhooks) and other sites hot-linking /data/;
+       MQA-5 managed challenge on the owner's review page (pay-admin) for cloud-hosting networks, and on pages / data files asked from a
+            hosting network without Accept-Language (a script, not a person), never for verified crawlers, the welcome AI crawlers, link
+            previews or the owner's app;
+     every rule keeps its narrower 2026-11-26 expression as a fallback (sent when Cloudflare refuses the new set); MODE=lint checks the
+     set offline (rule count, expression length);
+   - rate limiting (the Free plan's one rule): at most 15 POST requests per 10 s per IP on /api/auth, /api/inquiries, /api/pay (not the
+     webhooks), /api/opps, /api/me/ and /api/ev/ (blocked 10 s);
    - the IP list mqa_blocklist is (re)filled from the public feeds at every apply (the weekly schedule of firewall.yml keeps it current);
      never emptied when the feeds fail or return fewer than 50 entries.
    Token: CLOUDFLARE_API_TOKEN (never printed): Zone WAF / Zone Settings: Edit on the zone, Account Filter Lists: Edit."""
@@ -51,29 +58,110 @@ def errs(j):
     return "; ".join("%s %s" % (x.get("code"), x.get("message")) for x in (j.get("errors") or [])) or "?"
 
 
-PROBE = ('(http.request.uri.path contains "/wp-login.php") or (http.request.uri.path contains "/xmlrpc.php") or '
-         '(http.request.uri.path contains "/wp-admin") or (http.request.uri.path contains "/wp-content") or '
-         '(http.request.uri.path contains "/.env") or (http.request.uri.path contains "/.git") or '
-         '(http.request.uri.path contains "/phpmyadmin") or (http.request.uri.path contains "/phpunit") or '
-         '(http.request.uri.path contains "/cgi-bin") or (http.request.uri.path contains "/.aws") or '
-         '(http.request.uri.path contains "/server-status") or (http.request.uri.path contains "/.ssh") or '
-         '(http.request.uri.path contains "/.htaccess") or (http.request.uri.path contains "/vendor/") or '
-         '(ends_with(http.request.uri.path, ".sql")) or (ends_with(http.request.uri.path, ".bak")) or '
-         '(ends_with(http.request.uri.path, ".zip") and not starts_with(http.request.uri.path, "/media/"))')
+# ---- the rules (owner 2026-11-29 «وزود الحماية في كل المنصات»): the Free plan allows 5 custom rules and 1 rate-limit rule, so each rule
+# holds several conditions. Every rule has a "fallback": the narrower expression of 2026-11-26 that the zone already accepted; when
+# Cloudflare refuses the new set (a field the plan does not allow), apply sends the fallbacks instead, so a refusal never leaves the zone
+# with less than before. Search engines and AI search crawlers are never touched: cf.client.bot is Cloudflare's own verification of the
+# known crawlers (Googlebot, Bingbot, Applebot, DuckDuckBot, YandexBot, GPTBot, ClaudeBot, PerplexityBot …), and the welcome names of the
+# robots.txt and the link previews are exempt from the challenge by name as well. /api/ is never screened by User-Agent (Anam's tool
+# calls, the payment webhooks, the daily GitHub runs).
+PATH = "http.request.uri.path"
+LPATH = "lower(http.request.uri.path)"
+LUA = "lower(http.user_agent)"
+NOT_API = 'not starts_with(%s, "/api/")' % PATH
+
+
+def any_of(field, words, op="contains"):
+    return "(" + " or ".join(('%s %s "%s"' % (field, op, w)) if op == "contains" else ('%s(%s, "%s")' % (op, field, w)) for w in words) + ")"
+
+
+# secret files and exploit scanners (this site has no PHP / ASP, no dot-folders, no backups); the old WordPress uploads (/wp-content/)
+# are NOT here: functions/_middleware.js answers them 410 Gone, so search engines drop them
+PROBE_IN = ["/wp-login", "/xmlrpc.php", "/wp-admin", "/wp-config", "/.env", "/.git", "/.svn", "/.hg", "/.aws", "/.ssh", "/.docker", "/.ds_store",
+            "/.vscode", "/.idea", "/.htaccess", "/.htpasswd", "/phpmyadmin", "/pma/", "/adminer", "/phpunit", "/phpinfo", "/cgi-bin", "/server-status",
+            "/server-info", "/vendor/", "/actuator", "/boaform", "/hnap1", "/id_rsa", "/composer.", "/package.json", "/.npmrc", "/web.config", "/telescope"]
+PROBE_END = [".php", ".php5", ".phtml", ".asp", ".aspx", ".jsp", ".cgi", ".sql", ".sqlite", ".bak", ".old", ".orig", ".swp", ".tar", ".tgz", ".7z", ".rar",
+             ".log", ".ini", ".pem", ".key"]
+PROBE = (any_of(LPATH, PROBE_IN) + " or " + any_of(LPATH, PROBE_END, "ends_with")
+         + ' or (ends_with(%s, ".zip") and not starts_with(%s, "/media/"))' % (LPATH, PATH))
+PROBE_OLD = ('(http.request.uri.path contains "/wp-login.php") or (http.request.uri.path contains "/xmlrpc.php") or '
+             '(http.request.uri.path contains "/wp-admin") or (http.request.uri.path contains "/wp-content") or '
+             '(http.request.uri.path contains "/.env") or (http.request.uri.path contains "/.git") or '
+             '(http.request.uri.path contains "/phpmyadmin") or (http.request.uri.path contains "/phpunit") or '
+             '(http.request.uri.path contains "/cgi-bin") or (http.request.uri.path contains "/.aws") or '
+             '(http.request.uri.path contains "/server-status") or (http.request.uri.path contains "/.ssh") or '
+             '(http.request.uri.path contains "/.htaccess") or (http.request.uri.path contains "/vendor/") or '
+             '(ends_with(http.request.uri.path, ".sql")) or (ends_with(http.request.uri.path, ".bak")) or '
+             '(ends_with(http.request.uri.path, ".zip") and not starts_with(http.request.uri.path, "/media/"))')
+# site copiers, scraping libraries, headless browsers and the SEO crawlers this platform never wanted (= functions/_lib/shield.js COPIER):
+# on the pages AND the data files (/data/*.js holds the directories: the Functions do not run there)
+COPIERS = ["httrack", "webcopier", "webcopy", "sitesucker", "wget", "webzip", "offline explorer", "offline downloader", "teleport pro", "webreaper",
+           "webstripper", "sitesnagger", "webwhacker", "website extractor", "website downloader", "grab-site", "wpull", "scrapy", "python-requests",
+           "python-urllib", "aiohttp", "python-httpx", "pycurl", "go-http-client", "colly", "libwww-perl", "java/", "apache-httpclient", "okhttp",
+           "guzzlehttp", "node-fetch", "axios/", "undici", "phantomjs", "slimerjs", "headlesschrome", "puppeteer", "playwright", "selenium",
+           "ahrefsbot", "semrushbot", "mj12bot", "dotbot", "petalbot", "megaindex", "blexbot", "bytespider", "dataforseobot", "seekportbot",
+           "barkrowler", "screaming frog"]
+METHODS = 'not (http.request.method in {"GET" "HEAD" "POST" "OPTIONS" "PUT" "PATCH" "DELETE"})'
+# the welcome crawlers and link previews by name (= shield.js WELCOME), for the challenge of rule 5
+WELCOME = ["googlebot", "google-inspectiontool", "googleother", "google-extended", "storebot-google", "adsbot-google", "apis-google",
+           "feedfetcher-google", "chrome-lighthouse", "bingbot", "bingpreview", "applebot", "duckduckbot", "duckassistbot", "yandex", "gptbot",
+           "oai-searchbot", "chatgpt-user", "perplexitybot", "perplexity-user", "claudebot", "claude-searchbot", "claude-user", "ccbot",
+           "facebookexternalhit", "facebot", "whatsapp", "twitterbot", "linkedinbot", "slackbot", "telegrambot", "discordbot", "skypeuripreview",
+           "pinterestbot", "redditbot", "uptimerobot", "pingdom", "statuscake", "migapp"]
 CLOUD_ASN = "{16509 14618 8075 15169 396982 14061 16276 24940 63949 20473 51167 45102 132203 9009 212238 36352 200019}"
+# hosting / cloud networks where scrapers run (AWS, Azure, GCP, DigitalOcean, OVH, Hetzner, Linode, Vultr, Contabo, Alibaba, Tencent, Huawei,
+# Oracle, Scaleway, Leaseweb, M247, Datacamp, ColoCrossing …). Google's own AS15169 is NOT here (Translate, Gmail's image proxy).
+HOSTING_ASN = "{16509 14618 8075 396982 14061 16276 24940 213230 63949 20473 51167 45102 37963 132203 45090 136907 55990 31898 12876 60781 9009 212238 36352 200019 197540}"
+NO_AL = 'not any(http.request.headers.names[*] == "accept-language")'
+STATIC = '{"/robots.txt" "/sitemap.xml" "/llms.txt" "/en/llms.txt" "/favicon.ico" "/manifest.webmanifest" "/seo-en.json"}'
+FORMS = ('(starts_with(%(p)s, "/api/auth") or starts_with(%(p)s, "/api/inquiries") or starts_with(%(p)s, "/api/opps") or starts_with(%(p)s, "/api/me/") '
+         'or starts_with(%(p)s, "/api/ev/") or (starts_with(%(p)s, "/api/pay") and not starts_with(%(p)s, "/api/pay/webhook/")))') % {"p": PATH}
+HOTLINK = ('(starts_with(%s, "/data/") and len(http.referer) gt 0 and not http.referer contains "%s" and not http.referer contains "translate.goog" '
+           'and not cf.client.bot)') % (PATH, "@ZONE@")
 RULES = [
-    {"description": "MQA-1 block the IPs of the list mqa_blocklist", "action": "block", "expression": "(ip.src in $" + LIST + ")"},
-    {"description": "MQA-2 block exploit scanners and secret-file probes", "action": "block", "expression": PROBE},
-    {"description": "MQA-3 block unusual HTTP methods", "action": "block",
-     "expression": 'not (http.request.method in {"GET" "HEAD" "POST" "OPTIONS" "PUT" "PATCH" "DELETE"})'},
-    {"description": "MQA-4 block sign-in / forms / payment API requests without a User-Agent", "action": "block",
-     "expression": '(len(http.user_agent) eq 0) and (starts_with(http.request.uri.path, "/api/auth") or starts_with(http.request.uri.path, "/api/inquiries") or starts_with(http.request.uri.path, "/api/pay"))'},
-    {"description": "MQA-5 managed challenge on pay-admin for cloud-hosting networks", "action": "managed_challenge",
-     "expression": '(starts_with(http.request.uri.path, "/pay-admin")) and (ip.src.asnum in ' + CLOUD_ASN + ')'},
+    {"description": "@P@-1 block the IPs of the list " + LIST, "action": "block", "expression": "(ip.src in $" + LIST + ")"},
+    {"description": "@P@-2 block exploit scanners and secret-file probes (.env, .git, *.php, backups …)", "action": "block", "expression": PROBE,
+     "fallback": PROBE_OLD},
+    {"description": "@P@-3 block unusual HTTP methods, site copiers, scraping tools and headless browsers (pages and data files, never /api/)",
+     "action": "block",
+     "expression": METHODS + " or (" + NOT_API + ' and not cf.client.bot and not ' + LUA + ' contains "linkedinbot" and ' + any_of(LUA, COPIERS) + ")",
+     "fallback": METHODS},
+    {"description": "@P@-4 block form / payment API requests without a User-Agent (never the webhooks) and other sites hot-linking the data files",
+     "action": "block",
+     "expression": "((len(http.user_agent) eq 0) and " + FORMS + ") or " + HOTLINK,
+     "fallback": '(len(http.user_agent) eq 0) and (starts_with(http.request.uri.path, "/api/auth") or starts_with(http.request.uri.path, "/api/inquiries") or starts_with(http.request.uri.path, "/api/pay"))'},
+    {"description": "@P@-5 managed challenge on pay-admin for cloud networks, and on pages / data files asked from hosting networks without Accept-Language",
+     "action": "managed_challenge",
+     "expression": ('(starts_with(%s, "/pay-admin") and ip.src.asnum in %s) or (ip.src.asnum in %s and not cf.client.bot and %s '
+                    'and not starts_with(%s, "/img/") and not starts_with(%s, "/media/") and not starts_with(%s, "/.well-known/") and not %s in %s '
+                    'and %s and not %s)') % (PATH, CLOUD_ASN, HOSTING_ASN, NOT_API, PATH, PATH, PATH, PATH, STATIC, NO_AL, any_of(LUA, WELCOME)),
+     "fallback": '(starts_with(http.request.uri.path, "/pay-admin")) and (ip.src.asnum in ' + CLOUD_ASN + ')'},
 ]
-RATE = {"description": "MQA-RL at most 15 POST per 10 s per IP on sign-in, forms and payments", "action": "block",
-        "expression": '(http.request.method eq "POST") and (starts_with(http.request.uri.path, "/api/auth/") or starts_with(http.request.uri.path, "/api/inquiries") or starts_with(http.request.uri.path, "/api/pay/"))',
-        "ratelimit": {"characteristics": ["ip.src", "cf.colo.id"], "period": 10, "requests_per_period": 15, "mitigation_timeout": 10}}
+for _r in RULES:
+    _r["description"] = _r["description"].replace("@P@", "MQA")
+    _r["expression"] = _r["expression"].replace("@ZONE@", ZONE_NAME)
+RATE = {"description": "MQA-RL at most 15 POST per 10 s per IP on sign-in, forms, payments, opportunities and the member APIs (never the payment webhooks)",
+        "action": "block", "expression": '(http.request.method eq "POST") and ' + FORMS,
+        "ratelimit": {"characteristics": ["ip.src", "cf.colo.id"], "period": 10, "requests_per_period": 15, "mitigation_timeout": 10},
+        "fallback": '(http.request.method eq "POST") and (starts_with(http.request.uri.path, "/api/auth/") or starts_with(http.request.uri.path, "/api/inquiries") or starts_with(http.request.uri.path, "/api/pay/"))'}
+MAX_EXPR = 4096   # Cloudflare's limit for one rule expression
+
+
+def lint():
+    """offline (MODE=lint): the rule set fits the Free plan — at most 5 custom rules, 1 rate-limit rule, every expression within MAX_EXPR"""
+    bad = 0
+    say("### rules of %s (offline lint, nothing sent)" % ZONE_NAME)
+    for r in RULES + [RATE]:
+        for k in ("expression", "fallback"):
+            if k in r:
+                n = len(r[k])
+                ok = n <= MAX_EXPR and r[k].count("(") == r[k].count(")") and r[k].count('"') % 2 == 0
+                bad += 0 if ok else 1
+                say("- %s [%s]: %d characters%s" % (r["description"][:48], k, n, "" if ok else "  <-- TOO LONG / UNBALANCED"))
+    if len(RULES) > 5:
+        bad += 1
+        say("- more than 5 custom rules")
+    return 1 if bad else 0
 
 
 def entry(zid, phase):
@@ -118,6 +206,8 @@ def feed_ips():
 
 
 def main():
+    if MODE == "lint":
+        return lint()
     if not TOKEN:
         say("no CLOUDFLARE_API_TOKEN (main branch only)")
         return 3
@@ -170,10 +260,20 @@ def main():
         else:
             say("- list %s: feeds gave %d entries, list kept as it is" % (LIST, len(ips)))
     rules = [dict(r, expression=r["expression"].replace("$" + LIST, "$" + lst["name"]), description=r["description"].replace(LIST, lst["name"])) for r in RULES] if lst else RULES[1:]
-    custom = strip_ids([r for r in phases["http_request_firewall_custom"] if not ours(r)]) + rules
-    say("- custom rules (%d, ours first-in-name MQA-): %s" % (len(custom), put_phase(zid, "http_request_firewall_custom", custom)))
+    keep = strip_ids([r for r in phases["http_request_firewall_custom"] if not ours(r)])
+    res = put_phase(zid, "http_request_firewall_custom", keep + strip_ids(rules))
+    say("- custom rules (%d, ours first-in-name MQA-): %s" % (len(keep) + len(rules), res))
+    if res != "ok":
+        fb = [dict(r, expression=r.get("fallback", r["expression"])) for r in rules]
+        say("- custom rules, the narrower fallback set: %s" % put_phase(zid, "http_request_firewall_custom", keep + strip_ids(fb)))
     rate = strip_ids([r for r in phases["http_ratelimit"] if not ours(r)])
-    say("- rate limiting: %s" % (put_phase(zid, "http_ratelimit", rate + [RATE]) if not rate else "kept (the zone already has its own rate-limit rule)"))
+    if rate:
+        say("- rate limiting: kept (the zone already has its own rate-limit rule)")
+    else:
+        res = put_phase(zid, "http_ratelimit", strip_ids([RATE]))
+        say("- rate limiting: %s" % res)
+        if res != "ok":
+            say("- rate limiting, the narrower fallback: %s" % put_phase(zid, "http_ratelimit", strip_ids([dict(RATE, expression=RATE["fallback"])])))
     rs = cf("GET", "/zones/%s/rulesets" % zid)
     avail = [r for r in (rs.get("result") or []) if r.get("kind") == "managed" and r.get("phase") == "http_request_firewall_managed"]
     say("- managed rulesets this zone may run: " + (", ".join("%s (%s)" % (r.get("name"), r.get("id")) for r in avail) or "none listed"))

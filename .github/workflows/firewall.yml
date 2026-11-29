@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "check (read only), apply or remove"
+        description: "check (read only), apply, remove or lint (offline)"
         type: choice
-        options: [check, apply, remove]
+        options: [check, apply, remove, lint]
         default: check
   # schedule:
   #   - cron: "17 3 * * 1"

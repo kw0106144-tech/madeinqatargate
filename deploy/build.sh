@@ -30,13 +30,14 @@ https://:project.pages.dev/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
-  Permissions-Policy: camera=(), geolocation=(), payment=(), usb=(), serial=()
+  Permissions-Policy: camera=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), browsing-topics=()
   Strict-Transport-Security: max-age=15552000
   Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests
   X-Permitted-Cross-Domain-Policies: none
 
 /data/*
   Cache-Control: public, max-age=3600
+  Cross-Origin-Resource-Policy: same-origin
 
 /pay*
   X-Robots-Tag: noindex, nofollow

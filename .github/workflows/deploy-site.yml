@@ -67,7 +67,8 @@ jobs:
           set -euo pipefail
           sleep 20
           for p in / /market.html /factories.html /tenders.html /register.html /pay.html; do
-            code=$(curl -sL -o /dev/null -w '%{http_code}' "https://$PAGES_PROJECT.pages.dev$p")
+            # Accept-Language like a browser: the gate (functions/_lib/shield.js) refuses curl without it on a page
+            code=$(curl -sL -H "Accept-Language: ar,en;q=0.8" -o /dev/null -w '%{http_code}' "https://$PAGES_PROJECT.pages.dev$p")
             echo "$p -> $code"; test "$code" = 200
           done
           # the production alias can serve the previous deployment's Functions for a little while: retry
