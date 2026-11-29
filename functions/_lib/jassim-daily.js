@@ -59,7 +59,22 @@ export function daysLeft(deadline, nowMs) {
   const d = qaDay(nowMs).split("-").map(Number); // calendar days in Qatar time: today = 0
   return Math.round((Date.UTC(+m[1], +m[2] - 1, +m[3]) - Date.UTC(d[0], d[1] - 1, d[2])) / 86400e3);
 }
-const keyOf = (s, it) => s + ":" + (it.id || it.open_url || it.title || it.name || "");
+/* the «already sent» key of an item (jassim_daily_items, member_daily_items): what names THIS item, never a link or a position that other
+   items share. The news rows of the index have no id and all open /news.html (tools/build_index.mjs), so the key "news:/news.html" was
+   the same for every news item and, once one was sent, no news ever reached the member again (a tender without a reference: the same
+   with /tenders.html); a position-numbered id ("n<i>", "rt<i>", "it<i>", as on the Saudi platform) would name another item after the
+   next update. Rows with an id of their own (a tender's reference, an RFQ, a project, an award, a found opportunity) keep it; the
+   others are keyed by their source link when the row carries one, else their normalised title + date. The ids and links themselves
+   are unchanged. */
+export const POSITIONAL_ID = /^(?:n|rt|it)\d+$/;
+export function itemKey(s, it) {
+  const id = String((it && it.id) || "");
+  if (id && !POSITIONAL_ID.test(id)) return s + ":" + id;
+  const src = String((it && (it.source_url || it.official)) || "");
+  if (/^https?:\/\//i.test(src)) return s + ":u:" + src.trim().slice(0, 300);
+  const t = norm((it && (it.title || it.name)) || "").slice(0, 200), d = String((it && (it.date || it.published || it.deadline)) || "").slice(0, 10);
+  return t ? s + ":t:" + t + "|" + d : s + ":" + (id || String((it && it.open_url) || ""));
+}
 const abs = u => { const s = String(u || ""); if (/^https?:\/\/([a-z0-9-]+\.)*(madeinqatar\.qa|madeinqatargate\.pages\.dev)\//i.test(s)) return s; if (/^https?:/i.test(s) || !s) return SITE + "/"; return SITE + "/" + s.replace(/^\/+/, ""); };
 
 /* the matches of one member that he has not been sent before */
@@ -68,7 +83,7 @@ export async function memberMatches(env, origin, m, words, nowMs) {
   try { const rs = await env.DB.prepare("SELECT item_key FROM jassim_daily_items WHERE member_id = ?").bind(m.id).all(); for (const r of rs.results || []) seen.add(r.item_key); } catch (e) { /* first run */ }
   for (const [s, n] of Object.entries(DAILY.perSection)) {
     const r = await lookup(env, origin, { section: s, query: q, limit: 10 }, { full: true });
-    const rows = (r.results || []).map(it => ({ s, it, g: grade(it, words), k: keyOf(s, it), d: daysLeft(it.deadline, nowMs) }))
+    const rows = (r.results || []).map(it => ({ s, it, g: grade(it, words), k: itemKey(s, it), d: daysLeft(it.deadline, nowMs) }))
       .filter(x => x.g && !seen.has(x.k) && (s === "projects" || x.d === null || x.d >= 0))
       .sort((a, b) => b.g.rank - a.g.rank);
     picked[s] = rows.slice(0, n);

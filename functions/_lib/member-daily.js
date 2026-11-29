@@ -13,7 +13,7 @@
 import { lookup } from "./lookup.js";
 import { sendMail, bilingual, mailOn } from "./mail.js";
 import { now, line } from "./db.js";
-import { grade, daysLeft } from "./jassim-daily.js";
+import { grade, daysLeft, itemKey } from "./jassim-daily.js";
 import { PLAN_LV, PLAN_MARKETS, oppsData, NEED } from "./opps.js";
 import { registeredMembers } from "./rfq-route.js";
 import { SITE, qaDay, qaHour, isStopped, stopParts } from "./mail-center.js";
@@ -27,7 +27,9 @@ export const SECTIONS = { tenders: ["مناقصات جديدة تطابق نشا
 const MK = { local: "qa", gulf: "gcc", africa: "africa", asia: "asia", europe: "europe" };
 const EM = { DOH: "الدوحة", RAY: "الريان", WAK: "الوكرة", KHO: "الخور والذخيرة", SHA: "الشمال", USL: "أم صلال", DAA: "الضعاين", SHH: "الشحانية" };
 const abs = u => { const s = String(u || ""); if (/^https?:\/\/([a-z0-9-]+\.)*(madeinqatar\.qa|madeinqatargate\.pages\.dev)\//i.test(s)) return s; if (/^https?:/i.test(s) || !s) return SITE + "/"; return SITE + "/" + s.replace(/^\/+/, ""); };
-const keyOf = (s, it) => s + ":" + (it.id || it.open_url && it.open_url.includes("#") && it.open_url || it.title || it.name || "");
+/* the key this report stored before 2026-11-29 (an item without an id: its title): still read, so an item sent under it is not sent
+   again; new rows are stored under itemKey (jassim-daily.js) */
+const oldKey = (s, it) => s + ":" + (it.id || it.open_url && it.open_url.includes("#") && it.open_url || it.title || it.name || "");
 
 /* the contract awards: their public teaser (the site's /data/real.js) and, for a plan that includes them, the details (functions/_gen/opps.js) */
 let AW = null, AW_AT = 0;
@@ -48,8 +50,8 @@ export async function awards(env, origin) {
 /* the member's new matches, section by section ({section: [{s, it, g, k, d}]}) */
 export async function memberPicks(env, origin, m, nowMs, seen) {
   const lv = PLAN_LV[m.plan] || 0, full = lv >= PLAN_LV[NEED], words = m.words.slice(0, MDAILY.maxKeywords), q = words.join(" "), picked = {};
-  const take = (s, rows, n) => { picked[s] = rows.map(it => ({ s, it, g: grade(it, words), k: keyOf(s, it), d: daysLeft(it.deadline, nowMs) }))
-    .filter(x => x.g && !seen.has(x.k) && (x.d === null || x.d >= 0)).sort((a, b) => b.g.rank - a.g.rank).slice(0, n); };
+  const take = (s, rows, n) => { picked[s] = rows.map(it => ({ s, it, g: grade(it, words), k: itemKey(s, it), k0: oldKey(s, it), d: daysLeft(it.deadline, nowMs) }))
+    .filter(x => x.g && !seen.has(x.k) && !seen.has(x.k0) && (x.d === null || x.d >= 0)).sort((a, b) => b.g.rank - a.g.rank).slice(0, n); };
   const place = EM[m.municipality] || "";
   /* tenders: only the markets of his plan; a «company data only» member: Qatar teaser */
   const mks = full ? (PLAN_MARKETS[m.plan] || []).map(x => MK[x]).filter(Boolean) : ["qa"];
