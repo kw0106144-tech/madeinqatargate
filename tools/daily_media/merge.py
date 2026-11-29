@@ -81,7 +81,8 @@ UNDATED_HOSTS = ('etendering.tenderboard.gov.om',)
 # international (Africa, Asia, Europe). PLAYBOOK «Procurement». One rule set for every item:
 #   - required fields (below), dates YYYY-MM-DD, the source page https (an official or reputable page opened on the day of the update);
 #   - publish date not in the future; a tender / RFQ still open (closing date today or later) and closing after it was published;
-#   - no duplicate: the same reference number + entity, the same title + entity, or the same notice / source page;
+#   - no duplicate: the same reference number + entity, the same title + entity, or the same notice / source page (on an official
+#     dashboard of UNDATED_HOSTS, whose one URL lists every notice, the same reference number + title instead: page_key);
 #   - no e-mail, phone number or person's name / contact line in any text;
 #   - no «status» field: the pages derive open / closing soon / closed from closing_date, so a status is never stored as text.
 DAY = re.compile(r'^\d{4}-\d{2}-\d{2}$')
@@ -116,6 +117,17 @@ def undated_ok(t):
     """a notice of an official dashboard that publishes no date (UNDATED_HOSTS)"""
     h = host_of(t.get('source_url'))
     return any(h == x or h.endswith('.' + x) for x in UNDATED_HOSTS)
+
+def page_key(t, url):
+    """the «same notice / source page» key of a tender / RFQ / award: its page's URL, except on an official dashboard (UNDATED_HOSTS)
+    whose ONE URL lists every notice (every row of Oman's Tender Board «المناقصات المطروحة» has the same source_url): there the notice
+    is told apart by its reference number + title, so different notices of the dashboard are never dropped as duplicates"""
+    url = clean(url) if isinstance(url, str) else ''
+    if not url: return ''
+    h = host_of(url)
+    if any(h == x or h.endswith('.' + x) for x in UNDATED_HOSTS):
+        return 'dashboard|' + dk(t.get('ref'), t.get('title_ar'))
+    return url
 
 def proc_common(t, closing=True):
     """the checks every tender / RFQ / award shares; returns the reason to drop it, or None"""
@@ -298,16 +310,16 @@ seen_t = set()
 for t in R['tenders']:
     if t:
         seen_t.update([dk(t.get('ref'), t.get('entity_ar')), dk(t.get('title_ar'), t.get('entity_ar'))])
-        if t.get('detail_url'): seen_t.add(clean(t['detail_url']))
+        if t.get('detail_url'): seen_t.add(page_key(t, t['detail_url']))
 for t in read('new-tenders.json'):
     why = proc_common(t)
     if not why:
         mk, why = market_of(dict(t, market='local'))
     ent = clean(t.get('entity_ar')) if isinstance(t, dict) else ''
     if not why and not (ent and clean(t.get('entity_en'))): why = 'entity_ar / entity_en'
-    if not why and (dk(t.get('ref'), ent) in seen_t or dk(t.get('title_ar'), ent) in seen_t or (t.get('detail_url') and clean(t['detail_url']) in seen_t)): why = 'duplicate'
+    if not why and (dk(t.get('ref'), ent) in seen_t or dk(t.get('title_ar'), ent) in seen_t or (t.get('detail_url') and page_key(t, t['detail_url']) in seen_t)): why = 'duplicate'
     if why: drop.append(('tender', clean(t.get('title_ar') if isinstance(t, dict) else '')[:60], why)); continue
-    seen_t.update([dk(t.get('ref'), ent), dk(t.get('title_ar'), ent)]); t.get('detail_url') and seen_t.add(clean(t['detail_url']))
+    seen_t.update([dk(t.get('ref'), ent), dk(t.get('title_ar'), ent)]); t.get('detail_url') and seen_t.add(page_key(t, t['detail_url']))
     ta, cur = clean(t['title_ar']), clean(t.get('currency'))
     v = money(t.get('estimated_value')) if cur in ('', CUR_CODE) else None
     v = v if v is not None else money(t.get(CUR))
@@ -325,7 +337,7 @@ for t in read('new-tenders.json'):
 # -- Gulf and international tenders / RFQs (REAL.tenders_intl; appended: their page ids «IN<n>» are positional)
 seen_ti = set()
 for t in R.get('tenders_intl', []):
-    if t: seen_ti.update([dk(t.get('ref'), t.get('entity_ar')), dk(t.get('title_ar'), t.get('entity_ar')), clean(t.get('source_url'))])
+    if t: seen_ti.update([dk(t.get('ref'), t.get('entity_ar')), dk(t.get('title_ar'), t.get('entity_ar')), page_key(t, t.get('source_url'))])
 for t in read('new-tenders-intl.json'):
     why = proc_common(t)
     mk = None
@@ -334,9 +346,9 @@ for t in read('new-tenders-intl.json'):
         if not why and mk == 'local': why = 'a local tender goes into new-tenders.json'
     ent = clean(t.get('entity_ar')) if isinstance(t, dict) else ''
     if not why and not (ent and clean(t.get('entity_en'))): why = 'entity_ar / entity_en'
-    if not why and (dk(t.get('ref'), ent) in seen_ti or dk(t.get('title_ar'), ent) in seen_ti or clean(t.get('source_url')) in seen_ti): why = 'duplicate'
+    if not why and (dk(t.get('ref'), ent) in seen_ti or dk(t.get('title_ar'), ent) in seen_ti or page_key(t, t.get('source_url')) in seen_ti): why = 'duplicate'
     if why: drop.append(('tender-intl', clean(t.get('title_ar') if isinstance(t, dict) else '')[:60], why)); continue
-    seen_ti.update([dk(t.get('ref'), ent), dk(t.get('title_ar'), ent), clean(t['source_url'])])
+    seen_ti.update([dk(t.get('ref'), ent), dk(t.get('title_ar'), ent), page_key(t, t['source_url'])])
     v = money(t.get('estimated_value'))
     R.setdefault('tenders_intl', []).append({'ref': clean(t['ref']), 'market': mk, 'country_ar': clean(t['country_ar']), 'country_en': clean(t['country_en']),
         'city': clean(t.get('city')), 'kind': KIND_STORE[t['kind']], 'title_ar': clean(t['title_ar']), 'title_en': clean(t['title_en']), 'entity_ar': ent,
@@ -351,7 +363,7 @@ for t in read('new-tenders-intl.json'):
 seen_aw = set()
 for a in R['awards']:
     if a:
-        seen_aw.update([clean(a.get('source_url')), dk(a.get('title_ar')), dk(a.get('title_ar'), a.get('awarding_entity_ar'))])
+        seen_aw.update([page_key(a, a.get('source_url')), dk(a.get('title_ar')), dk(a.get('title_ar'), a.get('awarding_entity_ar'))])
         if a.get('ref'): seen_aw.add(dk(a['ref'], a.get('awarding_entity_ar')))
 for a in read('new-awards.json'):
     why = proc_common(a, closing=False)
@@ -363,9 +375,9 @@ for a in read('new-awards.json'):
     elif not why and not DAY.match(date): why = 'date (the day the award was published) not YYYY-MM-DD'
     elif not why and date > TODAY: why = 'future date'
     elif not why and mk == 'local' and a.get('region_code') not in REGS + ('', None): why = 'region_code (one of %s, or "" for a nation-wide award)' % ' '.join(REGS)
-    elif not why and (url in seen_aw or dk(t) in seen_aw or dk(t, ent) in seen_aw or (a.get('ref') and dk(a['ref'], ent) in seen_aw)): why = 'duplicate'
+    elif not why and (page_key(a, url) in seen_aw or dk(t) in seen_aw or dk(t, ent) in seen_aw or (a.get('ref') and dk(a['ref'], ent) in seen_aw)): why = 'duplicate'
     if why: drop.append(('award', t[:60], why)); continue
-    seen_aw.update([url, dk(t), dk(t, ent)]); a.get('ref') and seen_aw.add(dk(a['ref'], ent))
+    seen_aw.update([page_key(a, url), dk(t), dk(t, ent)]); a.get('ref') and seen_aw.add(dk(a['ref'], ent))
     vm, cur = money(a.get('value_million')), clean(a.get('currency'))
     v = vm if cur == CUR_CODE else money(a.get(AWARD_KEY))
     row = {'title_ar': t, 'winner_ar': w, 'awarding_entity_ar': ent, AWARD_KEY: v, 'region_code': (a.get('region_code') or None) if mk == 'local' else None,

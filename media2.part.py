@@ -6,7 +6,7 @@ def _tabs(on):
 assert _TABS_OLD in _mc[3]
 _HUB = '''<section class="mhub" aria-label="أقسام المركز الإعلامي">
   <a class="mh" href="news.html"><span class="im" style="background-image:url(img/e0.jpg)"></span><span class="tx"><b>📰 البوابة الإخبارية</b><small>أخبار الصناعة والاستثمار والتصدير في قطر بمصادرها الأصلية</small><em id="hN"></em><i>ادخل الصفحة ←</i></span></a>
-  <a class="mh" href="videos.html"><span class="im" style="background-image:url(img/v0.jpg)"></span><span class="tx"><b>🎥 المرئيات واللقاءات</b><small>فيديوهات ولقاءات من القنوات الرسمية والإخبارية عن الصناعة القطرية</small><em id="hV"></em><i>ادخل الصفحة ←</i></span></a>
+  <a class="mh" href="videos.html"><span class="im" style="background-image:url(img/about-poster.jpg)"></span><span class="tx"><b>🎥 المرئيات واللقاءات</b><small>فيديوهات ولقاءات من القنوات الرسمية والإخبارية عن الصناعة القطرية</small><em id="hV"></em><i>ادخل الصفحة ←</i></span></a>
   <a class="mh" href="events.html"><span class="im" style="background-image:url(img/m3.jpg)"></span><span class="tx"><b>📅 المعارض والفعاليات</b><small>رزنامة المعارض والمؤتمرات الصناعية القادمة في الدولة</small><em id="hE"></em><i>ادخل الصفحة ←</i></span></a>
 </section>
 <script>window.addEventListener("load",function(){function c(id,n,w){var e=document.getElementById(id);if(e)e.textContent=n+" "+w;}c("hN",((window.REAL&&REAL.news)||[]).length,"خبر");c("hV",(window.MIGVIDS||[]).length,"فيديو");c("hE",((window.REAL&&REAL.events)||[]).length,"فعالية");});</script>
@@ -30,7 +30,7 @@ for _k, _t, _hide in [('news', 'أخبار الصناعة – صنع في قطر
         _b = _b.replace('<div class="ngrid" id="ngrid">', '<div id="migWeb" data-kind="news" hidden translate="no"></div><script src="data/webopps.js" defer></script><div class="ngrid" id="ngrid">')
     PAGES[_k] = (_t, 'media', _mc[2] + _hide + '{display:none!important}', _b, _mc[4])
 HEROS['news'] = ('e0.jpg', '<a href="media-center.html">المركز الإعلامي</a> › الأخبار', 'البوابة الإخبارية', 'آخر أخبار الصناعة القطرية والاستثمار والتصدير، بمصادرها الأصلية.', '')
-HEROS['videos'] = ('v0.jpg', '<a href="media-center.html">المركز الإعلامي</a> › المرئيات', 'المرئيات واللقاءات الصناعية', 'لقاءات ومؤتمرات وجولات مرئية في القطاع الصناعي القطري.', '')
+HEROS['videos'] = ('about-poster.jpg', '<a href="media-center.html">المركز الإعلامي</a> › المرئيات', 'المرئيات واللقاءات الصناعية', 'لقاءات ومؤتمرات وجولات مرئية في القطاع الصناعي القطري.', '')
 
 EV_JS = r'''
 var EVI = [["البناء", "m3"], ["إنشاء", "m3"], ["الأغذية", "m2"], ["غذائ", "m2"], ["زراع", "m2"], ["التعدين", "m4"], ["المعادن", "m4"], ["المياه", "e3"], ["الطاقة", "e3"], ["البلاستيك", "m1"], ["البتروكيماويات", "m1"], ["الكيماويات", "m1"], ["الطباعة", "p6"], ["التغليف", "p6"], ["السيارات", "e0"], ["الأمن", "e2"], ["الصحة", "e1"], ["الأدوية", "e1"], ["الصناع", "m0"]];

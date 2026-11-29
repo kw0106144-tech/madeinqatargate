@@ -354,6 +354,11 @@ _P2F = set(u for u, x in zip(_data('oldprod.js', 'window.MIGP2F'), _data('oldpro
 _HASM = set(o[0] for o in _data('oldfac.js', 'window.MIGOLDFAC') if o and o[7] in _P2F)
 COUNTS['N_XPROD'] = sum(len(x.get('main_products_ar') or []) for x in _data('factories.js', 'window.MIGFAC') if x and x.get('slug') and x['name_ar'] not in _HASM)
 COUNTS['N_MPROD'] = COUNTS['N_PROD'] + COUNTS['N_XPROD']
+# the governorates / municipalities of data/regions.js (never typed: «8 محافظات» was a leftover of the platform this one was copied from)
+COUNTS['N_GOV'] = len(_regs) if _regs else 0
+# the published RFQs, as rfqs.html lists them: the requests of the daily update (REAL.tenders and REAL.tenders_intl, category «rfq», each
+# with its official source) + the members' (MIGRFQ)
+COUNTS['N_RFQPUB'] = len([t for t in _R.get('tenders', []) + _R.get('tenders_intl', []) if t and t.get('category') == 'rfq']) + COUNTS['N_RFQ']
 for _k in ('N_DIR', 'N_PROD', 'N_TEND', 'N_RFQ'):
     COUNTS[_k + '_FLOOR'] = _floor(COUNTS[_k])
 def _fmt(n):

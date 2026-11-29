@@ -21,4 +21,4 @@ if (MIG.PROJECTS_REAL && MIG.PROJECTS_REAL.length) {
   MIG.PROJECTS = MIG.PROJECTS_REAL;
   MIG.NEWS = MIG.PROJECTS.filter(function (p) { return p[14][0] && p[14][0][0]; }).map(function (p) { return [p[14][0][0], p[0], p[14][0][1]]; }).sort(function (a, b) { return a[0] < b[0] ? 1 : -1; }).slice(0, 80);
 }
-MIG.dAr = function (s) { if (!s) return ""; var p = String(s).split("-"); if (p.length < 2 || isNaN(+p[1])) return String(s); return new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", p.length > 2 ? { day: "numeric", month: "long", year: "numeric" } : { month: "long", year: "numeric" }).format(new Date(+p[0], +p[1] - 1, +(p[2] || 1))); };
+MIG.dAr = function (s) { if (!s) return ""; var p = String(s).split("-"); if (p.length < 2 || isNaN(+p[1])) return String(s); return new Intl.DateTimeFormat("ar-QA-u-ca-gregory-nu-latn", p.length > 2 ? { day: "numeric", month: "long", year: "numeric" } : { month: "long", year: "numeric" }).format(new Date(+p[0], +p[1] - 1, +(p[2] || 1))); };

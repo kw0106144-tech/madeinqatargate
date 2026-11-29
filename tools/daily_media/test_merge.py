@@ -102,6 +102,27 @@ check('undated tender closing today refused', 'is not after today' in r['stdout'
 r = run({'new-tenders.json': [dict(t, publish_date=D(-3), source_url='https://example.org/tenders')]})
 check('dated tender stored with its date', r['rc'] == 0 and r['R']['tenders'][0]['publish_date'] == D(-3), r['stdout'])
 
+# 5b. the official dashboard (UNDATED_HOSTS) lists every notice under ONE URL: its notices are told apart by reference number + title
+#     (the same ref + title again is a duplicate); on any other site the same source page is still a duplicate
+dash = 'https://%s/product/publicDash?viewFlag=NewTenders' % UNDATED
+ti = dict(t, market='gulf', country_ar='البحرين', country_en='Bahrain', region_code=None, source_name='Test', source_url=dash, entity_ar='جهة اختبار', ref='D-1')
+r = run({'new-tenders-intl.json': [ti, dict(ti, ref='D-2', title_ar='توريد مواد اختبار ثانية', title_en='Supply of second test materials', entity_ar='جهة ثانية', entity_en='Second entity'),
+                                   dict(ti, entity_ar='جهة ثالثة', entity_en='Third entity'),
+                                   dict(ti, ref='W-1', title_ar='توريد مواد من موقع آخر', source_url='https://example.org/tender-page', publish_date=D(-3), entity_ar='جهة رابعة', entity_en='Fourth entity'),
+                                   dict(ti, ref='W-2', title_ar='توريد مواد أخرى من الموقع نفسه', source_url='https://example.org/tender-page', publish_date=D(-3), entity_ar='جهة خامسة', entity_en='Fifth entity')]})
+il = r.get('R', {}).get('tenders_intl', [])
+check('dashboard notices with one URL: each ref + title kept', r['rc'] == 0 and [x['ref'] for x in il] == ['D-1', 'D-2', 'W-1'], r['stdout'])
+check('dashboard notice with the same ref + title dropped as duplicate', r['stdout'].count('duplicate') == 2, r['stdout'])
+r = run({'new-tenders.json': [dict(t, ref='L-1', detail_url=dash), dict(t, ref='L-2', title_ar='توريد مواد اختبار ثانية', entity_ar='جهة ثانية', entity_en='Second entity', detail_url=dash)]})
+check('local dashboard notices sharing the detail URL both kept', r['rc'] == 0 and [x['ref'] for x in r['R']['tenders']] == ['L-2', 'L-1'], r['stdout'])
+r = run({'new-awards.json': [dict(aw, source_url=dash, ref='A-1') for aw in [{'market': 'local', 'kind': 'gov', 'title_ar': 'ترسية عقد لوحة', 'title_en': 'Dashboard award',
+         'winner_ar': 'شركة فائزة', 'winner_en': 'Winning company', 'awarding_entity_ar': 'جهة مرسية', 'awarding_entity_en': 'Awarding entity', 'sector_ar': 'مواد البناء',
+         'sector_en': 'Building materials', 'region_code': '', 'city': '', 'city_en': '', 'date': D(-1)}]]
+         + [{'market': 'local', 'kind': 'gov', 'ref': 'A-2', 'title_ar': 'ترسية عقد لوحة ثان', 'title_en': 'Second dashboard award', 'winner_ar': 'شركة فائزة',
+             'winner_en': 'Winning company', 'awarding_entity_ar': 'جهة مرسية', 'awarding_entity_en': 'Awarding entity', 'sector_ar': 'مواد البناء',
+             'sector_en': 'Building materials', 'region_code': '', 'city': '', 'city_en': '', 'date': D(-1), 'source_url': dash}]})
+check('dashboard awards sharing one URL both kept', r['rc'] == 0 and len(r['R']['awards']) == 2, r['stdout'])
+
 # 6. a nation-wide local award (region "") is accepted; an unknown region is not
 aw = {'market': 'local', 'kind': 'gov', 'ref': '', 'title_ar': 'ترسية عقد اختبار', 'title_en': 'Test contract award', 'winner_ar': 'شركة فائزة',
       'winner_en': 'Winning company', 'awarding_entity_ar': 'جهة مرسية', 'awarding_entity_en': 'Awarding entity', 'sector_ar': 'مواد البناء',

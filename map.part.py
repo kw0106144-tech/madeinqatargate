@@ -14,6 +14,9 @@ PAGES['map'] = ('خريطة الفرص – صنع في قطر', 'cities', COMMON
 .stk i { display: block; height: 100%; }
 .lg3 { display: flex; flex-direction: column; gap: 4px; font-size: .74rem; }
 .lg3 span { display: flex; align-items: center; gap: 6px; } .lg3 i { width: 9px; height: 9px; border-radius: 2px; } .lg3 b { margin-inline-start: auto; }
+.natw { background: var(--surface); border: 1px dashed var(--green); border-radius: 14px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.natw h3 { font-size: .9rem; font-weight: 800; margin: 0; } .natw h3 small { display: block; font-weight: 600; color: var(--muted); font-size: .72rem; }
+.natw a { display: inline-flex; gap: 6px; align-items: baseline; color: var(--fg); font-size: .8rem; font-weight: 700; } .natw a b { color: var(--green); font-size: 1.15rem; font-weight: 900; }
 .tb-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .tb-tools input, .tb-tools select { font: inherit; font-size: .85rem; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; background: var(--surface); color: var(--fg); }
 .tb-tools input { flex: 1 1 200px; }
@@ -40,6 +43,7 @@ PAGES['map'] = ('خريطة الفرص – صنع في قطر', 'cities', COMMON
 <script src="data/oldrfq.js"></script>
 <main class="wrap pbody2" id="top">
   <div class="mk2" id="mk2"></div>
+  <div id="natW"></div>
   <div id="mapX"></div>
   <div class="ch3">
     <div class="cc"><h3>أعلى المدن والمناطق فرصاً <small>· اضغط على أي موقع</small></h3><div id="chTop" style="display:flex;flex-direction:column;gap:5px"></div></div>
@@ -84,15 +88,17 @@ var R = MIGREG, C = {}, OK = {}; R.list.forEach(function (r) { OK[r[0]] = 1; });
 function norm(c, reg) { c = String(c || ""); var keys = Object.keys(GEO); for (var i = 0; i < keys.length; i++) { if (reg && GEO[keys[i]][2] !== reg) continue; var a = GEO[keys[i]][3]; for (var j = 0; j < a.length; j++) if (c.indexOf(a[j]) > -1) return keys[i]; } return c.replace(/^(منطقة|مدينة|بلدية)\s+/, "").replace(/\s*[-–،,(].*$/, "").trim(); }
 function city(name, reg) { if (reg && !OK[reg]) return null; var n = norm(name, reg), g = GEO[n]; if (g && reg && g[2] !== reg) g = null; if (!g) { var rg0 = reg || R.of(n); if (!OK[rg0]) return null; n = R.name(rg0); g = GEO[n]; } if (!g) return null; var k = n; if (!C[k]) { C[k] = { name: k, reg: g[2], open: 0, tend: 0, rfq: 0, proj: 0, val: 0, fac: 0, zon: 0, sec: {}, L: { t: [], p: [], f: [], z: [] }, lon: g[0], lat: g[1] }; } return C[k]; }
 var now = new Date((window.MIGTODAY ? MIGTODAY() : new Date(Date.now() + 108e5).toISOString().slice(0, 10)) + "T00:00:00");  /* Qatar date */
-(window.REAL && REAL.tenders || []).forEach(function (t, i) { var c = city(t.city, t.region_code); if (!c) return; var open = t.closing_date && new Date(t.closing_date + "T00:00:00") >= now; c.tend++; if (open) c.open++; if (t.kind === "pvt") c.rfq++; c.sec[t.sector_ar] = (c.sec[t.sector_ar] || 0) + 1; c.L.t.push([window.MIGOPPID ? MIGOPPID(i) : t.ref ? "ET" + t.ref : "MD" + (i + 1), t.title_ar, t.entity_ar || "🔒 للأعضاء", open ? "مفتوحة حتى " + t.closing_date : "مغلقة"]); });
-(window.MIGRFQ || []).forEach(function (r) { if (Array.isArray(r)) r = { id: r[0], date: r[1], title: r[2], city: r[4], region: r[7], sector: r[9] }; var c = city(r.city, r.region); if (!c) return; c.rfq++; c.sec[r.sector || "أخرى"] = (c.sec[r.sector || "أخرى"] || 0) + 1; c.L.t.push([r.id, r.title, r.buyer || "طلب عرض سعر", r.date || "", "rfqs.html"]); });
-(window.MIG && MIG.PROJECTS || []).forEach(function (p) { var c = city(p[3], R.of(p[2])); if (!c) return; c.proj++; c.val += p[6] || 0; c.L.p.push([p[0], p[1], p[4], p[6]]); });
-(window.MIGFAC || []).forEach(function (f) { var c = city(f.city, f.region_code); if (!c) return; c.fac++; c.L.f.push([f.name_ar, f.sector_ar]); });
+var NAT = { tend: 0, open: 0, rfq: 0, proj: 0, fac: 0 };  /* no governorate / city in the source: «على مستوى الدولة» */
+(window.REAL && REAL.tenders || []).forEach(function (t, i) { var c = city(t.city, t.region_code); if (!c) { NAT.tend++; if (t.closing_date && new Date(t.closing_date + "T00:00:00") >= now) NAT.open++; if (t.category === "rfq" || t.kind === "pvt") NAT.rfq++; return; } var open = t.closing_date && new Date(t.closing_date + "T00:00:00") >= now; c.tend++; if (open) c.open++; if (t.kind === "pvt") c.rfq++; c.sec[t.sector_ar] = (c.sec[t.sector_ar] || 0) + 1; c.L.t.push([window.MIGOPPID ? MIGOPPID(i) : t.ref ? "ET" + t.ref : "MD" + (i + 1), t.title_ar, t.entity_ar || "🔒 للأعضاء", open ? "مفتوحة حتى " + t.closing_date : "مغلقة"]); });
+(window.MIGRFQ || []).forEach(function (r) { if (Array.isArray(r)) r = { id: r[0], date: r[1], title: r[2], city: r[4], region: r[7], sector: r[9] }; var c = city(r.city, r.region); if (!c) { NAT.rfq++; return; } c.rfq++; c.sec[r.sector || "أخرى"] = (c.sec[r.sector || "أخرى"] || 0) + 1; c.L.t.push([r.id, r.title, r.buyer || "طلب عرض سعر", r.date || "", "rfqs.html"]); });
+(window.MIG && MIG.PROJECTS || []).forEach(function (p) { var c = city(p[3], R.of(p[2])); if (!c) { NAT.proj++; return; } c.proj++; c.val += p[6] || 0; c.L.p.push([p[0], p[1], p[4], p[6]]); });
+(window.MIGFAC || []).forEach(function (f) { var c = city(f.city, f.region_code); if (!c) { NAT.fac++; return; } c.fac++; c.L.f.push([f.name_ar, f.sector_ar]); });
 (window.MIGZONES || []).forEach(function (z) { var c = city(z.city, z.region_code); if (!c) return; c.zon++; c.L.z.push([z.name_ar, z.status_ar || ""]); });
 var CITIES = Object.keys(C).map(function (k) { var c = C[k]; c.total = c.tend + c.rfq + c.proj; return c; });
 function fmtV(m) { return m ? (m >= 1000 ? (m / 1000).toFixed(1) + " مليار" : Math.round(m) + " مليون") : "—"; }
 var T = CITIES.reduce(function (a, c) { a.open += c.open; a.tend += c.tend; a.rfq += c.rfq; a.proj += c.proj; a.val += c.val; a.fac += c.fac; return a; }, { open: 0, tend: 0, rfq: 0, proj: 0, val: 0, fac: 0 });
 $("#mk2").innerHTML = [[CITIES.filter(function (c) { return c.total > 0; }).length, "مدينة ومنطقة عليها فرص"], [T.open, "مناقصة مفتوحة الآن"], [T.tend, "مناقصة منشورة"], [T.proj, "مشروع قائم"], (window.MIGOPP && !MIGOPP.full("projects") ? ["🔒", "قيمة المشاريع للأعضاء"] : [fmtV(T.val), "ريال قطري قيمة المشاريع"]), [T.fac, "مصنع من مصادر عامة"]].map(function (k) { return '<div><b class="num">' + k[0] + '</b><span>' + k[1] + '</span></div>'; }).join("");
+$("#natW").innerHTML = NAT.tend + NAT.rfq + NAT.proj + NAT.fac ? '<div class="natw"><h3>🇶🇦 على مستوى الدولة<small>بلا بلدية أو مدينة محددة في مصدرها، فلا تظهر على الخريطة</small></h3>' + [[NAT.open, "مناقصة مفتوحة الآن", "tenders.html"], [NAT.tend, "مناقصة منشورة", "tenders.html"], [NAT.rfq, "طلب عرض سعر", "rfqs.html"], [NAT.proj, "مشروع", "projects.html"], [NAT.fac, "مصنع من مصادر عامة", "factories.html"]].filter(function (k) { return k[0] > 0; }).map(function (k) { return '<a href="' + k[2] + '"><b class="num">' + k[0] + '</b><span>' + k[1] + '</span></a>'; }).join("") + '</div>' : "";
 /* charts */
 var top = CITIES.slice().sort(function (a, b) { return b.total - a.total; }).slice(0, 10), tm = Math.max(1, top[0] ? top[0].total : 1);
 $("#chTop").innerHTML = top.map(function (c) { return '<div class="hb3"><button type="button" data-c="' + c.name + '">' + c.name + '</button><span class="t"><i style="width:' + (c.total / tm * 100) + '%"></i></span><b class="num">' + c.total + '</b></div>'; }).join("");

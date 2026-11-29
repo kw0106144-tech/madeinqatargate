@@ -136,7 +136,7 @@ PAGES['about'] = ('عن المنصة – صنع في قطر', 'home', COMMON_CSS
     </div>
     <figure class="apic"><img src="img/about-poster.jpg" alt="منشآت النفط في دخان" loading="lazy"><figcaption>منصة صنع في قطر · Made in Qatar Gate<small>بوابة المنتج الصناعي القطري إلى الأسواق منذ 2020</small></figcaption></figure>
   </div>
-  <div class="astats" id="astats"><div><b data-n="6" data-s="+" id="stY">0</b><span>سنوات في الخدمة</span></div><div><b data-n="{{N_DIR}}">0</b><span>مصنع وشركة في الدليل</span></div><div><b data-n="{{N_SEC}}">0</b><span>قطاعاً صناعياً</span></div><div><b data-n="{{N_ZONES}}" id="stZ">0</b><span>منطقة صناعية وحرة</span></div><div><b data-n="8">0</b><span>بلديات</span></div><div><b data-n="5">0</b><span>أسواق مستهدفة</span></div></div>
+  <div class="astats" id="astats"><div><b data-n="6" data-s="+" id="stY">0</b><span>سنوات في الخدمة</span></div><div><b data-n="{{N_DIR}}">0</b><span>مصنع وشركة في الدليل</span></div><div><b data-n="{{N_SEC}}">0</b><span>قطاعاً صناعياً</span></div><div><b data-n="{{N_ZONES}}" id="stZ">0</b><span>منطقة صناعية وحرة</span></div><div><b data-n="{{N_GOV}}">0</b><span>بلديات</span></div><div><b data-n="5">0</b><span>أسواق مستهدفة</span></div></div>
 </div></section>
 
 <section class="asec alt" id="structure"><div class="wrap">
@@ -171,7 +171,7 @@ PAGES['about'] = ('عن المنصة – صنع في قطر', 'home', COMMON_CSS
 </div></section>
 
 <section class="asec alt" id="map"><div class="wrap">
-  <div class="ahead"><span class="eb">خريطة المناطق الصناعية</span><h2>المناطق الصناعية والحرة والموانئ في دولة قطر</h2><p>خريطة تفاعلية ثلاثية الأبعاد: صفِّ حسب النوع، واضغط على أي موقع لعرض تفاصيله والانتقال إلى صفحة إمارته.</p></div>
+  <div class="ahead"><span class="eb">خريطة المناطق الصناعية</span><h2>المناطق الصناعية والحرة والموانئ في دولة قطر</h2><p>خريطة تفاعلية ثلاثية الأبعاد: صفِّ حسب النوع، واضغط على أي موقع لعرض تفاصيله والانتقال إلى صفحة بلديته.</p></div>
   <div id="aboutMap"></div>
 </div></section>
 

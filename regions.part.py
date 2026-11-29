@@ -83,7 +83,7 @@ PAGES['region'] = ('البلديات الثماني – صنع في قطر', 'ci
       <div id="rgBody"></div>
     </div>
   </div>
-  <span class="note2">بيانات السكان والمساحة والصناعة مأخوذة من المصادر الرسمية المذكورة مع كل بلدية. الفرص والمنتجات والمشاريع المعروضة لبيان التقسيم الجغرافي، وتُصنَّف كل فرصة ومنتج ومنشأة ومشروع تلقائياً حسب إمارتها.</span>
+  <span class="note2">بيانات السكان والمساحة والصناعة مأخوذة من المصادر الرسمية المذكورة مع كل بلدية. الفرص والمنتجات والمشاريع المعروضة لبيان التقسيم الجغرافي، وتُصنَّف كل فرصة ومنتج ومنشأة ومشروع تلقائياً حسب بلديتها.</span>
 </main>
 <script src="data/zones.js"></script>
 ''', OPPS_JS + FAC_DIR_JS + '\n' + _FP + '\n' + _CITY + '\n' + _MKP + '\n' + _SREG + '''
@@ -119,7 +119,7 @@ function overview() {
   $("#rgTitle").textContent = "البلديات الثماني"; $("#rgCrumb").textContent = ""; $("#rgCred").textContent = ""; $("#rgText").textContent = "ثماني بلديات وسوق صناعي واحد: اختر بلدية لتعرض ملفها الصناعي ومناقصاتها وطلبات الأسعار فيها، ومنتجات مصانعها، ومشاريعها ومناطقها الصناعية والحرة.";
   $("#rgActs").innerHTML = '<a class="btn btn-gold" href="dashboard.html#tenders">كل المناقصات</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="cities.html">المناطق الصناعية والحرة</a>';
   $("#rgBg").style.backgroundImage = "url(img/hero.jpg)";
-  $("#rgGrid").innerHTML = R.list.map(function (r, i) { return '<a class="rg cin" style="animation-delay:' + i * 40 + 'ms" data-code="' + r[0] + '" href="region.html#' + r[0] + '"><span class="rimg" style="background-image:url(' + R.img(r[0]) + ')"></span><h3>' + r[1] + '</h3><p>' + r[2] + '</p>' + (EMP[r[0]] ? '<span class="pa"><span>👥 <b class="num">' + fmt(EMP[r[0]].pop) + '</b> ' + T("نسمة", "people") + ' (' + EMP[r[0]].py + ')</span><span>📐 <b class="num">' + fmt(EMP[r[0]].area) + '</b> كم²</span></span>' : '') + '<span class="cnt"><span><b>' + cnt(RO, r[0]) + '</b> فرصة</span><span><b>' + cnt(FACS, r[0]) + '</b> منشأة</span><span><b>' + cnt(PROJ, r[0]) + '</b> مشروع</span><span><b>' + cnt(CITIES, r[0]) + '</b> منطقة صناعية وحرة</span></span><span class="go">استكشف البلدية ←</span></a>'; }).join("");
+  $("#rgGrid").innerHTML = R.list.map(function (r, i) { return '<a class="rg cin" style="animation-delay:' + i * 40 + 'ms" data-code="' + r[0] + '" href="region.html#' + r[0] + '"><span class="rimg" style="background-image:url(' + R.img(r[0]) + ')"></span><h3>' + r[1] + '</h3><p>' + r[2] + '</p>' + (EMP[r[0]] ? '<span class="pa"><span>👥 <b class="num">' + fmt(EMP[r[0]].pop) + '</b> ' + T("نسمة", "people") + (EMP[r[0]].py ? ' (' + EMP[r[0]].py + ')' : '') + '</span><span>📐 <b class="num">' + fmt(EMP[r[0]].area) + '</b> كم²</span></span>' : '') + '<span class="cnt"><span><b>' + cnt(RO, r[0]) + '</b> فرصة</span><span><b>' + cnt(FACS, r[0]) + '</b> منشأة</span><span><b>' + cnt(PROJ, r[0]) + '</b> مشروع</span><span><b>' + cnt(CITIES, r[0]) + '</b> منطقة صناعية وحرة</span></span><span class="go">استكشف البلدية ←</span></a>'; }).join("");
   $("#rgOverview").hidden = false; $("#rgOne").hidden = true;
 }
 function one() {

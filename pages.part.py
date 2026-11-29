@@ -54,13 +54,17 @@ function realOpps(openOnly) {
 }
 function realIntl(openOnly) {
   if (!(window.REAL && REAL.tenders_intl && REAL.tenders_intl.length)) return null;
+  /* an item of market «arab» goes to its continent, as the daily update files it (PLAYBOOK: Egypt / Morocco → africa, Jordan / Iraq → asia) */
+  var AFA = ["مصر", "جيبوتي", "المغرب", "الجزائر", "تونس", "ليبيا", "السودان", "موريتانيا", "الصومال", "جزر القمر"];
   var MK = { gulf: "الخليجي", africa: "الأفريقي", asia: "الآسيوي", europe: "الأوروبي" }, now = new Date((window.MIGTODAY ? MIGTODAY() : new Date(Date.now() + 108e5).toISOString().slice(0, 10)) + "T00:00:00");
   return REAL.tenders_intl.map(function (t, i) {
     var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0;
     var vs = t.estimated_value ? Math.round(t.estimated_value).toLocaleString("en-US") + " " + (t.currency || "") : "";
-    return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, (t.city ? t.city + " – " : "") + t.country_ar, MK[t.market] || "الخليجي", t.sector_ar, d, vs, t.source_url, t.ref, t.source_name, t.publish_date, t.closing_date];
+    return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, (t.city ? t.city + " – " : "") + t.country_ar, MK[t.market === "arab" ? (AFA.indexOf(t.country_ar) > -1 ? "africa" : "asia") : t.market] || "الخليجي", t.sector_ar, d, vs, t.source_url, t.ref, t.source_name, t.publish_date, t.closing_date];
   }).filter(function (o) { return !openOnly || o[7] > 0; });
 }
+/* the closing line of an opportunity: today / tomorrow / in N days; an undated one points to its source */
+function closeIn(o) { return !o[13] ? "موعد الإغلاق في المصدر" : o[7] < 0 ? "مغلقة" : o[7] === 0 ? "يُغلق اليوم" : o[7] === 1 ? "يُغلق غداً" : "يُغلق بعد " + o[7] + " يوم"; }
 var RO_ = realOpps(false), RI_ = realIntl(false); OPPS = (RO_ || []).concat(RI_ || []); window.MIG_REAL_OPPS = true;
 '''
 
@@ -128,7 +132,7 @@ function show() {
     '</div>' +
     '<aside class="side2"><div class="card2"><h2>الوقت المتبقي</h2><div class="cdown" id="cd"><div><b>0</b><span>يوم</span></div><div><b>0</b><span>ساعة</span></div><div><b>0</b><span>دقيقة</span></div><div><b>0</b><span>ثانية</span></div></div><a class="btn btn-gold" href="#offer">كيف أقدّم؟</a></div>' +
     '<div class="card2"><h2>الجهة الطارحة</h2><b>' + t[3] + '</b><span class="muted">📍 ' + t[4] + ' · السوق ' + t[5] + '</span><span class="muted">' + (t[9] ? "التفاصيل الملزمة في الإعلان الرسمي لدى الجهة" : gov ? "جهة حكومية" : "مشترٍ على المنصة") + '</span><a class="btn btn-line btn-sm" href="dashboard.html#' + (gov ? "tenders" : "rfq") + '">كل طلبات الجهة</a></div>' +
-    '<div class="card2"><h2>فرص مشابهة</h2><div class="sim" style="display:flex;flex-direction:column;gap:8px">' + (sim.length ? sim.map(function (o) { return '<a href="#' + o[0].toLowerCase() + '"><b>' + o[2] + '</b><br><small class="muted">' + o[5] + ' · يُغلق بعد ' + o[7] + ' يوم</small></a>'; }).join("") : '<span class="muted">لا توجد فرص مشابهة حالياً.</span>') + '</div></div></aside>';
+    '<div class="card2"><h2>فرص مشابهة</h2><div class="sim" style="display:flex;flex-direction:column;gap:8px">' + (sim.length ? sim.map(function (o) { return '<a href="#' + o[0].toLowerCase() + '"><b>' + o[2] + '</b><br><small class="muted">' + o[5] + ' · ' + closeIn(o) + '</small></a>'; }).join("") : '<span class="muted">لا توجد فرص مشابهة حالياً.</span>') + '</div></div></aside>';
   clearInterval(cdT);
   function tick() { var ms = end ? Math.max(0, end - Date.now()) : 0, b = $$("#cd b"); b[0].textContent = Math.floor(ms / 864e5); b[1].textContent = Math.floor(ms % 864e5 / 36e5); b[2].textContent = Math.floor(ms % 36e5 / 6e4); b[3].textContent = Math.floor(ms % 6e4 / 1e3); }
   tick(); cdT = setInterval(tick, 1000);
@@ -177,7 +181,7 @@ PAGES['factories'] = ('دليل المصانع – صنع في قطر', 'factori
 ''', '''
 %HERO%
 <main class="wrap pbody2" id="top">
-  <div class="fstats"><a href="#verified"><b class="num" id="fsN">{{N_DIR}}</b><span>منشأة ومصنع في الدليل</span></a><a href="cities.html"><b class="num">8</b><span>بلديات بمناطقها الصناعية والحرة</span></a><a href="market.html"><b class="num">{{N_MPROD}}</b><span>منتج في السوق</span></a><a href="rfqs.html"><b class="num">{{N_RFQ}}</b><span>طلب عرض سعر منشور</span></a></div>
+  <div class="fstats"><a href="#verified"><b class="num" id="fsN">{{N_DIR}}</b><span>منشأة ومصنع في الدليل</span></a><a href="cities.html"><b class="num">{{N_GOV}}</b><span>بلديات بمناطقها الصناعية والحرة</span></a><a href="market.html"><b class="num">{{N_MPROD}}</b><span>منتج في السوق</span></a><a href="rfqs.html"><b class="num">{{N_RFQPUB}}</b><span>طلب عرض سعر منشور</span></a></div>
   <div class="tools2"><input type="search" id="q" placeholder="ابحث باسم المصنع أو المنتج أو التخصص…" aria-label="بحث"><select id="pp" aria-label="المنتج"><option value="">كل المنتجات</option></select><select id="c" aria-label="البلدية"></select><select id="s" aria-label="القطاع"><option value="">كل القطاعات</option></select><select id="k" aria-label="النوع"><option value="">كل الأنواع</option><option value="مصنع">مصانع</option><option value="مورد">موردون</option><option value="شركة">شركات</option></select><label style="display:flex;align-items:center;gap:6px;font-size:.88rem"><input type="checkbox" id="v"> ✓ موثّق فقط</label></div>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span id="cnt" class="muted"></span><span class="note2">يجمع الدليل مصانع قطرية من مصادر عامة موثّقة الرابط، إلى جانب أعضاء المنصة المسجّلين.</span></div>
   <div class="fgrid3" id="grid"></div>
