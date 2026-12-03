@@ -129,14 +129,14 @@ test("a buyer request: matching members get the FULL request, the company-data p
       assert.match(m.text, new RegExp(ref)); assert.match(m.text, /الكمية: 500 قطعة/); assert.match(m.text, /مطلية بودرة/); assert.match(m.text, /شركة المشتري للتجارة/);
       assert.match(m.text, /خلال يوم عمل واحد/); assert.match(m.text, /within one business day/); assert.match(m.text, /dashboard\.html#myrfq/);
       assert.doesNotMatch(m.text, /buyer@buyer-co\.qa|0501234567|123 4567|سالم/);     // the buyer's contact and name stay with the platform
-      assert.match(m.headers["List-Unsubscribe"], /^<https:\/\/madeinqatar\.qa\/api\/mail\/stop\?t=requests&e=[\w-]+&k=\w{24}>$/);
+      assert.match(m.headers["List-Unsubscribe"], /^<https:\/\/madeinqatargate\.pages\.dev\/api\/mail\/stop\?t=requests&e=[\w-]+&k=\w{24}>$/);
       assert.equal(m.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
       assert.match(m.text, /api\/mail\/stop\?t=requests/); assert.match(m.html, /api\/mail\/stop\?t=requests/);
     }
     assert.ok(n.mail.indexOf(prem) < n.mail.indexOf(full), "the higher plan first");
     /* the company-data plan gets the teaser: the product with its quantity (owner 2026-11-29), never the buyer, his notes or a contact */
     assert.ok(prof, "the company-data plan gets the teaser"); assert.match(prof.text, /الكمية: 500 قطعة/); assert.doesNotMatch(prof.text + prof.html, /مطلية|شركة المشتري|سالم|buyer@|0501234567|123 4567/);
-    assert.match(prof.text, /ترقية باقتكم إلى الباقة الأساسية فأعلى:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/); assert.match(prof.text, /please upgrade to the Basic plan or above/);
+    assert.match(prof.text, /ترقية باقتكم إلى الباقة الأساسية فأعلى:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/); assert.match(prof.text, /please upgrade to the Basic plan or above/);
     assert.equal(n.to("food@food-member.qa").length, 0); assert.equal(n.to("old@alu-old.qa").length, 0);
     /* the directory's teasers wait for the follow-up (~10 minutes, rfq-followup.js): none went with the members' routing */
     assert.equal(n.mail.filter(m => /^طلب عرض سعر جديد في قطاعكم/.test(m.subject) && !/alu-three/.test(m.to[0])).length, 0);
@@ -155,8 +155,8 @@ test("a buyer request: matching members get the FULL request, the company-data p
     assert.match(toBuyer.text, /نقدر نورّد خلال أسبوعين/); assert.equal(toBuyer.reply_to, "inbox@reply.madeinqatar.qa"); assert.match(toBuyer.subject, /\[ref:[a-z0-9]{37}\]$/);
     assert.doesNotMatch(JSON.stringify(toBuyer), /basic@alu-member\.qa|alu-member/, "the supplier's mailbox is nowhere in the buyer's e-mail (not even inside a company name)");
     assert.doesNotMatch(toBuyer.text, /اضغط «رد»|press «Reply»/);
-    assert.match(toBuyer.text, /للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html/);
-    assert.match(toBuyer.text, /For direct dealing with suppliers, more quotes and following tenders, please register on the platform:\nhttps:\/\/madeinqatar\.qa\/register\.html/);
+    assert.match(toBuyer.text, /للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html/);
+    assert.match(toBuyer.text, /For direct dealing with suppliers, more quotes and following tenders, please register on the platform:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html/);
     const tp = await signIn(env, n, "profile@alu-three.qa");
     const pl = await (await handleMeRequests(rq("/api/me/requests", { token: tp }), env)).json();
     assert.equal(pl.requests[0].locked, true); assert.equal(pl.requests[0].quantity, undefined); assert.equal(pl.requests[0].from, undefined); assert.equal(pl.requests[0].details, undefined);
@@ -179,8 +179,8 @@ test("directory companies: the teaser only, at their official address, one per r
     assert.match(t.text, /آخر موعد: 2099-12-15/); assert.match(t.text, /register\.html#basic/); assert.match(t.text, /خلال يوم عمل واحد/); assert.match(t.text, /within one business day/);
     /* owner 2026-11-29: the invitation shows the product with its quantity, then the registration line; never the buyer, his notes or a contact */
     assert.match(t.text, /الأصناف المطلوبة \(1\):\n1\. .*مقاطع ألمنيوم للنوافذ — الكمية: 500 قطعة/); assert.match(t.text, /Requested items \(1\):\n1\. .* — Quantity: 500 قطعة/);
-    assert.match(t.text, /للاطلاع على طلب عرض السعر كاملاً وإرسال عرضكم للمشتري يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
-    assert.match(t.text, /To see the full request for quotation and send your quote to the buyer, please register on the platform:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
+    assert.match(t.text, /للاطلاع على طلب عرض السعر كاملاً وإرسال عرضكم للمشتري يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);
+    assert.match(t.text, /To see the full request for quotation and send your quote to the buyer, please register on the platform:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);
     for (const x of [/مطلية/, /شركة المشتري/, /سالم/, /buyer@/, /buyer-co/, /0501234567/, /123 4567/, new RegExp(a.ref)]) assert.doesNotMatch(t.text + t.html + t.subject, x);
     assert.match(t.headers["List-Unsubscribe"], /t=teaser/);
     /* one per request */

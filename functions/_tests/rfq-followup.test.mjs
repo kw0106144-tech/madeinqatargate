@@ -69,7 +69,7 @@ test("the maker of a named product (or of a market basket's product) comes first
   assert.ok(c.some(x => x.path === "/company.html#x-gulf-aluminium"));
   assert.ok(!c.some(x => x.path === "/company.html#1"), "a food company does not match aluminium");
   assert.ok(!c.some(x => /factories\.html/.test(x.url)), "a row without its own page is never listed");
-  assert.ok(c.every(x => x.url.startsWith("https://madeinqatar.qa/company.html#")));
+  assert.ok(c.every(x => x.url.startsWith("https://madeinqatargate.pages.dev/company.html#")));
 });
 
 test("an unmatched request: teasers ~10 minutes later at official addresses, the buyer's closest companies once, the team's list, one reminder at 48 h", async () => {
@@ -87,7 +87,7 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     assert.equal(g.length, 1); assert.equal(o.length, 1);
     assert.equal(n.to("ahmed.k@person-alu.ae").length + n.to("info@gmail.com").length, 0, "never a person's address or free mail");
     /* owner 2026-11-29: the invitation shows the product with its quantity; never the buyer, his notes, a contact or the reference */
-    assert.match(g[0].text, /1\. باب ألمنيوم حراري موديل T-40 — الكمية: 300 قطعة/); assert.match(g[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);
+    assert.match(g[0].text, /1\. باب ألمنيوم حراري موديل T-40 — الكمية: 300 قطعة/); assert.match(g[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);
     for (const x of [/سالم/, /شركة المشتري/, /buyer@/, /0501234567/, /للنوافذ أيضاً/, new RegExp(a.ref)]) assert.doesNotMatch(g[0].text + g[0].html + g[0].subject, x);
     assert.match(g[0].text, /register\.html#basic/); assert.match(g[0].text, /خلال يوم عمل واحد/); assert.match(g[0].text, /آخر موعد: \d{4}-\d{2}-\d{2}/);
     assert.match(g[0].headers["List-Unsubscribe"], /t=teaser/);
@@ -106,7 +106,7 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     const t = n.to("info@madeinqatar.qa").filter(m => /^\[متابعة طلب\]/.test(m.subject));
     assert.equal(t.length, 1);
     assert.match(t[0].text, /info@gulf-alu\.ae/); assert.match(t[0].text, /sales@oasis-alu\.com/);
-    assert.match(t[0].text, /مصنع الألمنيوم الحديث — https:\/\/madeinqatar\.qa\/company\.html#0 \(صاحب المنتج المطلوب/);
+    assert.match(t[0].text, /مصنع الألمنيوم الحديث — https:\/\/madeinqatargate\.pages\.dev\/company\.html#0 \(صاحب المنتج المطلوب/);
     assert.match(t[0].text, /المشتري وصله بريد بأقرب الشركات/);
     /* never twice */
     const before = n.mail.length;
@@ -117,7 +117,7 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     assert.equal(x.reminders.sent, 2);
     const rem = n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject));
     assert.equal(rem.length, 1); assert.match(rem[0].text, /ما زال مفتوحاً/); assert.match(rem[0].text, /still open/); assert.doesNotMatch(rem[0].text + rem[0].html, /سالم|شركة المشتري|buyer@|0501234567/);
-    assert.match(rem[0].text, /الكمية: 300 قطعة/); assert.match(rem[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html#basic/);   // the reminder shows what the invitation showed
+    assert.match(rem[0].text, /الكمية: 300 قطعة/); assert.match(rem[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);   // the reminder shows what the invitation showed
     x = await run(env, Date.now() + 52 * HOUR);
     assert.equal(x.reminders.sent, 0);
     assert.equal(n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject)).length, 1);

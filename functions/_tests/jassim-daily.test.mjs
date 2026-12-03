@@ -59,12 +59,12 @@ test("sends once a day to partner members in force, only new open matches, never
     assert.match(m.text, /توريد مقاطع ألمنيوم للواجهات/); assert.match(m.text, /طلب سعر نوافذ ألمنيوم/); assert.match(m.text, /مجمع سكني/);
     assert.doesNotMatch(m.text, /ألمنيوم قديم|صيانة مكيفات/);           // closed or not matching: never
     assert.match(m.text, /مطابقة قوية لمنتجاتك/); assert.match(m.text, /باقي \d+ يوم/);
-    assert.match(m.text, /https:\/\/madeinqatar\.qa\/tenders\.html#t1/);
+    assert.match(m.text, /https:\/\/madeinqatargate\.pages\.dev\/tenders\.html#t1/);
     assert.match(m.text, /daily-stop\?m=m1&k=/);
     /* the partner's PDF report is attached, and a mail app's own «unsubscribe» works (RFC 8058) */
     assert.equal(m.attachments.length, 1); assert.match(m.attachments[0].filename, /^Jassim-daily-report-\d{4}-\d{2}-\d{2}\.pdf$/);
     assert.match(Buffer.from(m.attachments[0].content, "base64").toString("latin1"), /^%PDF-1\.7[\s\S]*%%EOF\n$/);
-    assert.match(m.headers["List-Unsubscribe"], /^<https:\/\/madeinqatar\.qa\/api\/jassim\/daily-stop\?m=m1&k=\w+>$/);
+    assert.match(m.headers["List-Unsubscribe"], /^<https:\/\/madeinqatargate\.pages\.dev\/api\/jassim\/daily-stop\?m=m1&k=\w+>$/);
     assert.equal(m.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
     const again = await dailyRun(env, ORIGIN, NOW + 3600e3);
     assert.equal(again.body.sent, 0); assert.equal(mail.length, 1);          // never twice a day

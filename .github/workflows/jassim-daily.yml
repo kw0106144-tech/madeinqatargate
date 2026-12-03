@@ -24,7 +24,7 @@ jobs:
       - name: Morning report
         run: |
           set -e
-          out=$(curl -fsS --max-time 240 -X POST -H "Content-Type: application/json" -d '{}' https://madeinqatar.qa/api/jassim/daily-run)
+          out=$(curl -fsS --max-time 240 -X POST -H "Content-Type: application/json" -d '{}' https://madeinqatargate.pages.dev/api/jassim/daily-run)
           echo "$out"
           echo "### تقرير جاسم اليومي" >> "$GITHUB_STEP_SUMMARY"
           echo '```' >> "$GITHUB_STEP_SUMMARY"; echo "$out" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"

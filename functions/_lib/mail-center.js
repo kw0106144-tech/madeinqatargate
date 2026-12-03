@@ -16,7 +16,11 @@ import { keyHash, line, lines, ipHash, rateOk } from "./db.js";
 import { isEmail, isPhone } from "./inquiries.js";
 import { NAMES as N } from "./names.js";
 
-export const SITE = "https://madeinqatar.qa";
+/* the links in every e-mail and report. madeinqatar.qa still answers with a hosting company's default page and a certificate for another
+   name (2026-12-03), so the links point at the platform's working address until the owner moves the domain (docs/OWNER-TODO.md);
+   then set this back to "https://madeinqatar.qa" (and in jassim-daily.js). The mail domain itself (info@ / reply.) stays madeinqatar.qa. */
+export const SITE = "https://madeinqatargate.pages.dev";
+export const MAIL_DOMAIN = "madeinqatar.qa";
 export const STOP_KINDS = Object.freeze({
   daily: ["التقرير اليومي للأعضاء", "the members' daily report"],
   requests: ["طلبات المشترين المطابقة لنشاطكم", "the buyer requests that match your activity"],

@@ -87,7 +87,7 @@ export function tokensIn(msg) {
 /* the platform's receiving address (worker-inbox/): RELAY_INBOX, default inbox@reply.<site domain> */
 export function relayInbox(env) {
   const v = String((env && env.RELAY_INBOX) || "").trim().toLowerCase();
-  return /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v) ? v : "inbox@reply." + new URL(SITE).hostname.replace(/^www\./, "");
+  return /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v) ? v : "inbox@reply.madeinqatar.qa" /* the mail domain, not the temporary web address of SITE */;
 }
 /* the Reply-To of a thread side: inbox+<token>@… only once the owner turned on «Subaddressing» (RELAY_SUBADDRESS = 1) */
 export function relayAddress(env, tok) {

@@ -26,7 +26,7 @@ const INDEX = {
 };
 setIndex(INDEX); setOwnerIndex(INDEX);
 const DIR = [{ name: "Oasis Plast Industries LLC", name_ar: "الواحة للبلاستيك", email: "info@oasis-plast.ae", website: "oasis-plast.ae", source_url: "https://oasis-plast.ae/contact", sector: "البلاستيك", products: "عبوات", emirate: "AJM" }];
-const SITE = "https://madeinqatar.qa", TEAM = "info@madeinqatar.qa";
+const SITE = "https://madeinqatargate.pages.dev", TEAM = "info@madeinqatar.qa";
 const T0 = Date.UTC(2026, 10, 29, 6, 30), DAY = 864e5;
 
 function net() {

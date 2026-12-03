@@ -28,7 +28,7 @@ jobs:
           set -e
           echo "### التقرير اليومي للأعضاء" >> "$GITHUB_STEP_SUMMARY"
           for i in $(seq 1 40); do
-            out=$(curl -fsS --max-time 120 -X POST -H "Content-Type: application/json" -d '{}' "https://madeinqatar.qa/api/mail/daily-run?limit=25")
+            out=$(curl -fsS --max-time 120 -X POST -H "Content-Type: application/json" -d '{}' "https://madeinqatargate.pages.dev/api/mail/daily-run?limit=25")
             echo "$out"
             echo '```' >> "$GITHUB_STEP_SUMMARY"; echo "$out" >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
             case "$out" in *'"more":true'*) sleep 2 ;; *) break ;; esac

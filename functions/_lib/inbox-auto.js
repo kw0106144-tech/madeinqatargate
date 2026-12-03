@@ -46,7 +46,7 @@ import { sendMail, bilingual, mailOn, SENDER } from "./mail.js";
 import { line, keyHash } from "./db.js";
 import { norm } from "./text.js";
 import { isEmail } from "./inquiries.js";
-import { SITE, qaDay as localDay, teamTo } from "./mail-center.js";
+import { SITE, MAIL_DOMAIN, qaDay as localDay, teamTo } from "./mail-center.js";
 import { effPlan } from "./auth.js";
 import { dirIndex } from "./lookup.js";
 import { directoryContacts } from "./dir-contacts.js";
@@ -87,7 +87,7 @@ export function emailKey(e) {
 export function isOwnAddress(env, a) {
   const e = String(a || "").toLowerCase().trim(), d = domainOf(e);
   if (!e) return false;
-  const own = [...P.own, hostOf(SITE), domainOf(SENDER.email), domainOf(teamTo(env))].filter(Boolean);
+  const own = [...P.own, MAIL_DOMAIN, hostOf(SITE), domainOf(SENDER.email), domainOf(teamTo(env))].filter(Boolean);
   if (own.some(o => d === o || d.endsWith("." + o))) return true;
   return [teamTo(env), SENDER.email, env && env.MAIL_REPLY_TO].map(x => addrIn(x)).filter(Boolean).includes(e);
 }
@@ -100,7 +100,7 @@ export const isRobot = a => { const s = String(a || "").toLowerCase(), i = s.las
    domain, never *.pages.dev). */
 export const RELAY_FROM = "janna@madeinegyptgate.com";
 export const relayList = env => [...new Set([RELAY_FROM, ...String((env && env.INBOX_RELAY_FROM) || "").split(/[\s,;]+/)].map(x => addrIn(x)).filter(isEmail))];
-const relayDomains = env => [...new Set([...P.own.filter(o => !/\.pages\.dev$/.test(o)), hostOf(SITE), domainOf(SENDER.email), domainOf(teamTo(env))].filter(d => d && !FREE.test(d)))];
+const relayDomains = env => [...new Set([...P.own.filter(o => !/\.pages\.dev$/.test(o)), MAIL_DOMAIN, domainOf(SENDER.email), domainOf(teamTo(env))].filter(d => d && !FREE.test(d)))];
 export function isRelayFrom(env, a) {
   const e = String(a || "").toLowerCase().trim(), d = domainOf(e);
   if (!isEmail(e)) return false;

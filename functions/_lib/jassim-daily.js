@@ -25,7 +25,7 @@ import { memberDailyPart, memberDailyDone, memberDailyLines, composeMemberDaily 
 import { NAMES as N } from "./names.js";
 import { daysLeft, openOrUndated } from "./open.js";
 
-export const SITE = "https://madeinqatar.qa";
+export const SITE = "https://madeinqatargate.pages.dev"; /* back to https://madeinqatar.qa once the domain moves (mail-center.js) */
 export const DAILY = Object.freeze({ hourQa: 6, maxMembers: 200, perSection: { tenders: 5, rfqs: 3, projects: 3, news: 3 }, maxKeywords: 6 });
 const LBL = { tenders: ["مناقصات مفتوحة", "Open tenders"], rfqs: ["طلبات عروض أسعار مفتوحة", "Open RFQs"], projects: ["مشاريع تحتاج منتجاتك", "Projects that need your products"],
   news: ["أخبار تخص قطاعك", "News about your sector"] };
