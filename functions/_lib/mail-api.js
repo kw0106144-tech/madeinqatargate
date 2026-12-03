@@ -1,5 +1,6 @@
 // The mail centre's endpoints (functions/api/mail/[[path]].js, functions/api/assist/[[path]].js, functions/api/me/requests/[[path]].js):
-//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap, inbox, inbox_today, inbox_last, inbox_waiting}
+//   GET  /api/mail/health                     → {ok, db, mail, teaser, teaser_cap, inbox, inbox_today, inbox_last, inbox_waiting, relay, relay_email,
+//                                               relay_subaddress}
 //                                               (booleans, the cap where there is one, reason words and counts: nothing personal)
 //                                               inbox_today = {answered: n, <reason>: n, …} of the mailbox's messages settled today, inbox_last = {reason, at} of the
 //                                               latest one, inbox_waiting = the rows not handled yet (inbox-auto.js inboxHealth: reason words and counts, nothing personal)
@@ -16,6 +17,7 @@
 //   POST /api/assist/register-help {what, …}  → the assistants' «could not register» tool (mail-center.js) → 200 {ok, text}
 //   GET  /api/me/requests                     → the buyer requests routed to the signed-in member (rfq-route.js)
 //   POST /api/me/requests/reply {ref, message}→ his answer to the buyer, through the platform
+//   POST /api/me/requests/message {ref, text} → «رسالة للمشتري»: a message to the buyer of a request he answered (relay.js, owner 2026-12-03)
 import { json, errOut, readJson, sameOrigin, needDb, ipHash, rateOk } from "./db.js";
 import { mailOn } from "./mail.js";
 import { mailStop, registerHelpTool } from "./mail-center.js";
@@ -25,6 +27,7 @@ import { followUpRun } from "./rfq-followup.js";
 import { ordersRemind } from "./orders.js";
 import { inboxRun, inboxOn, inboxHealth } from "./inbox-auto.js";
 import { teasersOn, teaserCap, memberRequests, replyRequest } from "./rfq-route.js";
+import { memberMessage, relayOn, relayMailOn } from "./relay.js";
 import { authMember, effPlan, bearer, secretOf } from "./auth.js";
 import { checkTool, readBody } from "./websearch.js";
 import { jassimToolOk } from "./jassim-lookup.js";
@@ -34,7 +37,9 @@ export async function handleMail(request, env) {
   env = env || {};
   const url = new URL(request.url), p = url.pathname.replace(/\/+$/, ""), M = request.method;
   try {
-    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env), inbox: inboxOn(env), ...(await inboxHealth(env)) });
+    if (p === "/api/mail/health") return json(200, { ok: true, db: !!env.DB, mail: mailOn(env), teaser: teasersOn(env), teaser_cap: teaserCap(env), inbox: inboxOn(env), ...(await inboxHealth(env)),
+      /* the buyer ↔ supplier relay (relay.js): its tables, the relay Reply-To on (RELAY_EMAIL), replies to inbox+<token>@ (RELAY_SUBADDRESS) */
+      relay: await relayOn(env), relay_email: relayMailOn(env), relay_subaddress: /^(1|on|true|yes)$/i.test(String(env.RELAY_SUBADDRESS || "").trim()) });
     if (p === "/api/mail/stop") { if (M !== "GET" && M !== "POST") return json(405, { error: "GET / POST only", code: "method" }, { Allow: "GET, POST" }); return await mailStop(env, url); }
     if (p === "/api/mail/daily-run") { if (M !== "POST") return POST_ONLY(); const r = await memberDailyRun(env, url.origin, Date.now(), { limit: parseInt(url.searchParams.get("limit"), 10) || 0 }); return json(r.status, r.body); }
     if (p === "/api/mail/followup-run") {
@@ -81,9 +86,9 @@ export async function handleMeRequests(request, env) {
   env = env || {};
   const url = new URL(request.url), p = url.pathname.replace(/\/+$/, ""), M = request.method;
   try {
-    if (p !== "/api/me/requests" && p !== "/api/me/requests/reply") return json(404, { error: "غير موجود / not found", code: "not_found" });
+    if (p !== "/api/me/requests" && p !== "/api/me/requests/reply" && p !== "/api/me/requests/message") return json(404, { error: "غير موجود / not found", code: "not_found" });
     if (p === "/api/me/requests" && M !== "GET") return json(405, { error: "GET only", code: "method" }, { Allow: "GET" });
-    if (p === "/api/me/requests/reply" && M !== "POST") return POST_ONLY();
+    if (p !== "/api/me/requests" && M !== "POST") return POST_ONLY();
     if (M === "POST") sameOrigin(request, url);
     needDb(env);
     if (!secretOf(env)) return json(503, { error: "الحسابات غير متاحة بعد / accounts are not available yet", code: "auth_off" });
@@ -91,6 +96,8 @@ export async function handleMeRequests(request, env) {
     if (!m) return json(401, { error: "سجّل الدخول أولاً / sign in first", code: "unauthorized" });
     const plan = effPlan(m);
     if (p === "/api/me/requests") return json(200, { ok: true, plan, requests: await memberRequests(env, m, plan) });
+    /* «رسالة للمشتري» (owner 2026-12-03, functions/_lib/relay.js): a message to the buyer of a request the member answered */
+    if (p === "/api/me/requests/message") return json(201, await memberMessage(env, m, plan, await readJson(request, 16384)));
     return json(200, await replyRequest(env, m, plan, await readJson(request, 16384)));
   } catch (e) { return errOut(e, "me-requests"); }
 }

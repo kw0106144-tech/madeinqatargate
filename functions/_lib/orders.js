@@ -12,6 +12,8 @@
      POST /api/inquiries/<ref>/quotes/<id>/decline {t, reason} → {ok} (the supplier is told; he may send a revised quote)
      POST /api/inquiries/<ref>/received {t, supplier_stars?, …} → {ok, order}
      POST /api/inquiries/<ref>/rate {t, supplier_stars, supplier_comment, platform_stars, platform_comment} → {ok} (once, after receipt)
+     POST /api/inquiries/<ref>/messages {t, thread, text} → 201 {ok, thread} — «رسالة للمورّد» (owner 2026-12-03, functions/_lib/relay.js:
+       the GET above carries one thread per supplier who answered, and every quote its thread_id)
      GET  /api/inquiries/po?t=<id>.<sig>[&format=pdf]     → the printable purchase order (HTML, or the PDF)
    Supplier API (signed in; his own orders only): GET /api/me/orders · POST /api/me/orders/<po_no>/shipped|delivered {note}
    Cron (POST /api/mail/followup-run, every 15 minutes): ONE reminder to the buyer 3 days after «تم التسليم», or after a receipt without a rating.
@@ -23,12 +25,13 @@
    Without the tables every endpoint answers 503 orders_off. */
 import { ApiError, json, errOut, needDb, readJson, sameOrigin, line, lines, rid, now, iso, rateOk, ipHash } from "./db.js";
 import { sendMail, bilingual, mailOn, esc } from "./mail.js";
-import { authMember, secretOf, hmac, safeEq, bearer } from "./auth.js";
+import { authMember, secretOf, hmac, safeEq, bearer, effPlan } from "./auth.js";
 import { SITE } from "./mail-center.js";
 import { REF_RX } from "./inquiries.js";
 import { maskPII } from "./websearch.js";
 import { reportPdf, toBase64 } from "./report-pdf.js";
 import { contactIn, contactInPrice, scrubLines, nameNoContact, CONTACT_MSG, CONTACT_MSG_TEXT } from "./contacts.js";
+import { buyerThreads, buyerMessage, memberThread } from "./relay.js";
 
 /* the brand of this platform (the only lines to change when this module is copied to another Gulf platform) */
 export const BRAND = Object.freeze({ ar: "منصة صنع في قطر", en: "Made in Qatar Gate", currency: "QAR", tz: 3, color: "#5E0F27" });
@@ -154,7 +157,12 @@ export async function buyerView(env, inq) {
      company name, and the purchase order — never a supplier's e-mail or phone (owner 2026-11-29) */
   const f = jp(inq.payload_json, {});
   const items = (Array.isArray(f.items) ? f.items : []).slice(0, 50).map(it => ({ name: line(it && it.name, 200), qty: line(it && it.qty, 60), unit: line(it && it.unit, 30) })).filter(it => it.name);
-  return { ok: true, ref: inq.ref, status: inq.status, about: line(f.product || inq.subject, 200), items, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null, register: "register.html" };
+  /* «رسالة للمورّد» (owner 2026-12-03): one thread per supplier who answered; each quote names its supplier's thread (never his member id) */
+  const threads = await buyerThreads(env, inq), byMember = new Map((threads || []).map(t => [t.member, t.id]));
+  const rows = (await env.DB.prepare("SELECT id, member_id FROM rfq_quotes WHERE inquiry_ref = ?").bind(inq.ref).all()).results || [], qm = new Map(rows.map(r => [r.id, r.member_id]));
+  for (const q of quotes) q.thread_id = byMember.get(qm.get(q.id)) || "";
+  return { ok: true, ref: inq.ref, status: inq.status, about: line(f.product || inq.subject, 200), items, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null, register: "register.html",
+    messages_on: !!threads, threads: (threads || []).map(t => ({ id: t.id, from: t.from, messages: t.messages, can_write: t.can_write, last_at: t.last_at })) };
 }
 
 /* ---------- buyer actions ---------- */
@@ -313,7 +321,7 @@ ${row("العرض ساري حتى", "Quote valid until", T.validity)}${row("ال
 }
 
 /* ---------- /api/inquiries/<ref>/… and /api/inquiries/po (functions/api/inquiries/[[path]].js) ---------- */
-export const isBuyerOrdersPath = p => /^\/api\/inquiries\/(po|[A-Za-z0-9-]{6,30}\/(orders|quotes\/[a-z0-9]{16}\/(accept|decline)|received|rate))$/.test(p);
+export const isBuyerOrdersPath = p => /^\/api\/inquiries\/(po|[A-Za-z0-9-]{6,30}\/(orders|quotes\/[a-z0-9]{16}\/(accept|decline)|received|rate|messages))$/.test(p);
 export async function handleBuyerOrders(request, env, nowMs = Date.now()) {
   env = env || {};
   const url = new URL(request.url), p = url.pathname.replace(/\/+$/, "");
@@ -322,7 +330,7 @@ export async function handleBuyerOrders(request, env, nowMs = Date.now()) {
     if (!secretOf(env)) throw err(503, "auth_off", "الخدمة غير متاحة بعد / not available yet");
     if (!(await ordersOn(env))) { if (p === "/api/inquiries/po") return poHtml("أمر شراء / Purchase order", "<h1>الخدمة غير متاحة الآن / Service unavailable</h1>", 503); throw OFF(); }
     if (p === "/api/inquiries/po") return request.method === "GET" ? await poPage(env, url) : json(405, { error: "GET only", code: "method" });
-    const m = /^\/api\/inquiries\/([A-Za-z0-9-]{6,30})\/(orders|quotes\/([a-z0-9]{16})\/(accept|decline)|received|rate)$/.exec(p);
+    const m = /^\/api\/inquiries\/([A-Za-z0-9-]{6,30})\/(orders|quotes\/([a-z0-9]{16})\/(accept|decline)|received|rate|messages)$/.exec(p);
     if (!m) throw err(404, "not_found", "غير موجود / not found");
     const ref = m[1].toUpperCase(), what = m[4] || m[2], isGet = what === "orders";
     if (isGet ? request.method !== "GET" : request.method !== "POST") return json(405, { error: "method not allowed", code: "method" });
@@ -337,7 +345,8 @@ export async function handleBuyerOrders(request, env, nowMs = Date.now()) {
     }
     if (isGet) return json(200, await buyerView(env, row));
     if (!(await rateOk(env, "ordbuy|" + ref, ORD.buyerPerRefHour, 3600, nowMs)) || !(await rateOk(env, "ordip|" + ih, ORD.buyerPerIpHour, 3600, nowMs))) throw err(429, "rate_limited", "طلبات كثيرة، حاول بعد قليل / too many requests, try again later");
-    const r = what === "accept" ? await acceptQuote(env, row, m[3], nowMs) : what === "decline" ? await declineQuote(env, row, m[3], b, nowMs) : what === "received" ? await markReceived(env, row, b, nowMs) : await rateOrder(env, row, b, nowMs);
+    const r = what === "accept" ? await acceptQuote(env, row, m[3], nowMs) : what === "decline" ? await declineQuote(env, row, m[3], b, nowMs) : what === "received" ? await markReceived(env, row, b, nowMs)
+      : what === "messages" ? await buyerMessage(env, row, b, nowMs) : await rateOrder(env, row, b, nowMs);
     return json(r.status, r.body);
   } catch (e) { return errOut(e, "orders"); }
 }
@@ -355,7 +364,8 @@ export async function handleMeOrders(request, env, nowMs = Date.now()) {
     if (p === "/api/me/orders") {
       if (request.method !== "GET") return json(405, { error: "GET only", code: "method" });
       const rows = (await env.DB.prepare("SELECT * FROM purchase_orders WHERE supplier_id = ? ORDER BY issued_at DESC LIMIT 200").bind(me.id).all()).results || [];
-      const out = []; for (const r of rows) out.push(await poFull(env, r, "supplier"));
+      /* each order with the supplier's thread with its buyer («رسالة للمشتري», functions/_lib/relay.js) */
+      const out = [], plan = effPlan(me); for (const r of rows) { const o = await poFull(env, r, "supplier"), th = await memberThread(env, me, plan, r.inquiry_ref); if (th) o.thread = th; out.push(o); }
       return json(200, { ok: true, as_supplier: out });
     }
     const m = /^\/api\/me\/orders\/([A-Za-z0-9-]{8,40})\/(shipped|delivered)$/.exec(p);

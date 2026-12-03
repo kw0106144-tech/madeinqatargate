@@ -3,7 +3,9 @@
      - the quotes on the request (each sent by a REGISTERED member from his factory dashboard): «✅ الموافقة على العرض» / «✋ رفض»;
      - the purchase order once a quote is accepted (PO-<ref>, its printable page and PDF), the steps «صدر أمر الشراء → تم الشحن / جاري
        التسليم → تم التسليم → تم الاستلام», the buyer's «📦 تم الاستلام» button, then the ratings of the supplier and the platform (1–5 + comment).
-   API: GET /api/inquiries/<ref>/orders?t= · POST …/quotes/<id>/accept|decline · POST …/received · POST …/rate. Without the tables
+     - «رسالة للمورّد» (owner 2026-12-03, functions/_lib/relay.js): under each quote the thread with its supplier (data/relay.js draws it;
+       POST …/messages {thread, text}); a supplier who answered without a price gets his thread under «رسائل مع المورّدين».
+   API: GET /api/inquiries/<ref>/orders?t= · POST …/quotes/<id>/accept|decline · POST …/received · POST …/rate · POST …/messages. Without the tables
    (503 orders_off) or without a valid token (404) nothing is drawn. Prices and names are the server's; every server string is escaped.
    Arabic first with the English twin (T). ES5. */
 (function () {
@@ -80,7 +82,16 @@
       + (o.rating.platform_stars ? "<div>" + T("المنصة: ", "Platform: ") + stars(o.rating.platform_stars) + (o.rating.platform_comment ? ' <small dir="auto">' + esc(o.rating.platform_comment) + "</small>" : "") + "</div>" : "") + "</div>";
     return h + '<p class="mo-er" role="alert" hidden></p></div>';
   }
+  /* the message box of one thread (data/relay.js); "" when the relay is not on or the script did not load */
+  function thr(j, id, used) {
+    if (!id || !W.MIGRELAY) return "";
+    var t = null; (j.threads || []).forEach(function (x) { if (x.id === id) t = x; });
+    if (!t) return "";
+    used[id] = 1;
+    return W.MIGRELAY.box(t, { side: "buyer", key: t.id, other: t.from });
+  }
   function view(j) {
+    var used = {};
     var qs = j.quotes || [], latest = qs.filter(function (q) { return q.latest || q.decision === "accepted"; }), older = qs.filter(function (q) { return !q.latest && q.decision !== "accepted"; });
     var h = '<div class="mo card2" translate="no"><h2>📦 ' + T("طلبك ", "Your request ") + '<bdi dir="ltr">' + esc(j.ref) + "</bdi></h2>";
     /* the product / items asked for (the buyer's own request) */
@@ -91,9 +102,14 @@
     if (latest.length) {
       h += "<h3>💰 " + T("عروض الأسعار على طلبك", "Quotes on your request") + " (" + latest.length + ")</h3>";
       if (j.can_accept) h += '<p class="muted" style="margin:0">' + T("هذه العروض من مصانع وشركات مسجّلة في المنصة، أرسلتها من لوحة المصنع. وافق على العرض المناسب فترسل المنصة أمر شراء إلى المورّد وإليك على البريد — عرض واحد فقط لكل طلب.", "These quotes come from factories and companies registered on the platform, sent from their dashboard. Accept the one that suits you and the platform sends a purchase order to the supplier and to you by e-mail — one quote per request.") + "</p>";
-      h += latest.map(quoteCard).join("");
+      h += latest.map(function (q) { return quoteCard(q) + thr(j, q.thread_id, used); }).join("");
       if (older.length) h += "<details><summary>" + T("نسخ أقدم من العروض (أرسل المورّد بعدها عرضاً معدّلاً)", "Older versions (the supplier later sent a revised quote)") + " (" + older.length + ")</summary>" + older.map(quoteCard).join("") + "</details>";
-    } else if (!j.order) h += '<p class="muted" style="margin:0">💰 ' + T("لا توجد عروض أسعار على طلبك بعد. عندما يرسل مصنع مسجّل عرضاً من لوحته يظهر هنا ويصلك على البريد، وتوافق عليه من هنا.", "No quotes on your request yet. As soon as a registered factory sends one from its dashboard it appears here and reaches you by e-mail, and you can accept it here.") + "</p>";
+    }
+    /* the suppliers who answered without a price: their threads */
+    var rest = (j.threads || []).filter(function (t) { return !used[t.id] && (t.can_write || (t.messages || []).length); });
+    if (rest.length && W.MIGRELAY) h += "<h3>💬 " + T("رسائل مع المورّدين", "Messages with the suppliers") + " (" + rest.length + ")</h3>" + rest.map(function (t) { used[t.id] = 1; return W.MIGRELAY.box(t, { side: "buyer", key: t.id, other: t.from }); }).join("");
+    if (j.messages_on && (j.threads || []).length && W.MIGRELAY) h += '<p class="muted" style="margin:0">💬 ' + T("تستطيع مراسلة كل مورّد ردّ على طلبك من مربع «رسالة للمورّد»، أو بالرد على بريده: ردّك يصل للمورّد عبر المنصة وردّه يصلك هنا وعلى بريدك. الرسالة التي فيها بيانات تواصل لا تُنقل.", "You can write to every supplier who answered your request in the «Message to the supplier» box, or by replying to his e-mail: your reply reaches the supplier through the platform and his answer reaches you here and by e-mail. A message with contact details is not passed on.") + "</p>";
+    if (!latest.length && !j.order) h += '<p class="muted" style="margin:0">💰 ' + T("لا توجد عروض أسعار على طلبك بعد. عندما يرسل مصنع مسجّل عرضاً من لوحته يظهر هنا ويصلك على البريد، وتوافق عليه من هنا.", "No quotes on your request yet. As soon as a registered factory sends one from its dashboard it appears here and reaches you by e-mail, and you can accept it here.") + "</p>";
     /* owner 2026-11-29: before a purchase order the buyer and the supplier deal through the platform only; direct dealing is for members */
     h += '<p class="muted" style="margin:0">ℹ️ ' + T("التواصل مع المورّدين قبل أمر الشراء يتم عبر المنصة. للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة: ", "Before a purchase order, contact with suppliers goes through the platform. For direct dealing with suppliers, more quotes and following tenders, please register on the platform: ")
       + '<a href="' + esc(j.register || "register.html") + '"><b>' + T("صفحة التسجيل", "the registration page") + "</b></a></p>";
@@ -146,7 +162,16 @@
       [].forEach.call(g.querySelectorAll("label"), function (l) { var i = l.querySelector("input"); l.className = +i.value <= +r.value ? "on" : ""; });
     });
     el.addEventListener("submit", function (e) {
-      var f = e.target; if (!f.hasAttribute || !f.hasAttribute("data-mo-rate")) return;
+      var f = e.target;
+      /* «رسالة للمورّد»: the thread's message through the platform (functions/_lib/relay.js) */
+      if (f.hasAttribute && f.hasAttribute("data-relay") && W.MIGRELAY) {
+        e.preventDefault(); if (st.busy) return;
+        var bad = W.MIGRELAY.check(f); if (bad) { W.MIGRELAY.err(f, bad); return; }
+        st.busy = true; W.MIGRELAY.busy(f);
+        post("/messages", { thread: f.getAttribute("data-relay"), text: W.MIGRELAY.text(f) }).then(function (j) { return after(j && j.supplier_notified ? T("✓ وصلت رسالتك إلى المورّد عبر المنصة.", "✓ Your message reached the supplier through the platform.") : T("✓ حُفظت رسالتك ويراها المورّد في لوحته.", "✓ Your message was saved; the supplier sees it on his dashboard.")); }, function (x) { st.busy = false; W.MIGRELAY.err(f, errMsg(x)); });
+        return;
+      }
+      if (!f.hasAttribute || !f.hasAttribute("data-mo-rate")) return;
       e.preventDefault(); if (st.busy) return;
       var pick = function (n) { var x = f.querySelector('input[name="' + n + '"]:checked'); return x ? +x.value : 0; }, ss = pick("ss"), ps = pick("ps"), er = f.querySelector(".mo-er");
       if (!ss || !ps) { er.hidden = false; er.textContent = T("اختر عدد النجوم للمورّد وللمنصة (من 1 إلى 5).", "Choose the stars for the supplier and for the platform (1 to 5)."); return; }

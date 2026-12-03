@@ -152,7 +152,7 @@ test("a buyer request: matching members get the FULL request, the company-data p
     const rep = await handleMeRequests(rq("/api/me/requests/reply", { method: "POST", token: tb, body: { ref, message: "نقدر نورّد خلال أسبوعين، السعر حسب المواصفات." } }), env);
     assert.equal(rep.status, 200);
     const toBuyer = n.to("buyer@buyer-co.qa").pop();
-    assert.match(toBuyer.text, /نقدر نورّد خلال أسبوعين/); assert.equal(toBuyer.reply_to, "info@madeinqatar.qa");
+    assert.match(toBuyer.text, /نقدر نورّد خلال أسبوعين/); assert.equal(toBuyer.reply_to, "inbox@reply.madeinqatar.qa"); assert.match(toBuyer.subject, /\[ref:[a-z0-9]{37}\]$/);
     assert.doesNotMatch(JSON.stringify(toBuyer), /basic@alu-member\.qa|alu-member/, "the supplier's mailbox is nowhere in the buyer's e-mail (not even inside a company name)");
     assert.doesNotMatch(toBuyer.text, /اضغط «رد»|press «Reply»/);
     assert.match(toBuyer.text, /للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatar\.qa\/register\.html/);
@@ -363,7 +363,7 @@ test("health and every e-mail logged for the owner (a sign-in code is never writ
   const env = envOf({ RESEND_API_KEY: "re_test_dummy" }), n = net();
   try {
     const h = await (await handleMail(rq("/api/mail/health"), env)).json();
-    assert.deepEqual(h, { ok: true, db: true, mail: true, teaser: true, teaser_cap: 100, inbox: true, inbox_today: {}, inbox_last: null, inbox_waiting: 0 });
+    assert.deepEqual(h, { ok: true, db: true, mail: true, teaser: true, teaser_cap: 100, inbox: true, inbox_today: {}, inbox_last: null, inbox_waiting: 0, relay: true, relay_email: true, relay_subaddress: false });
     await member(env, "basic@alu-member.qa", "basic", "ألمنيوم");
     await signIn(env, n, "basic@alu-member.qa");
     const rows = env.DB.rows("SELECT kind, to_email, what FROM mail_log");

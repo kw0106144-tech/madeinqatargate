@@ -8,8 +8,10 @@
      (the Premium plan's «أولوية في توزيع طلبات المشترين»).
      His answer / quote reaches the buyer with the product, the quote and his company's name ONLY (owner 2026-11-29): an answer that
      carries a phone number, an e-mail address, a link, a social handle or «واتساب / اتصل / call + digits» is refused (400
-     contact_in_text, functions/_lib/contacts.js) and nothing is sent; the buyer's e-mail has the platform's team mailbox in Reply-To,
-     never the supplier's, and ends with the line that invites the buyer to register (REGISTER_LINE).
+     contact_in_text, functions/_lib/contacts.js) and nothing is sent; the buyer's e-mail never carries the supplier's address: its
+     Reply-To is the platform's relay address of the thread (owner 2026-12-03, functions/_lib/relay.js: «[ref:<token>]» in the subject,
+     inbox[+<token>]@reply.<site domain>), so the buyer's reply reaches the supplier through the platform automatically (the team's
+     mailbox until schema/relay.sql is applied), and it ends with the line that invites the buyer to register (REGISTER_LINE).
    - a member on the «company data only» plan whose activity matches gets the TEASER with the upgrade link;
    - directory companies that are NOT registered and have an OFFICIAL company e-mail (functions/_lib/dir-contacts.js) get the TEASER only
      (the invitation; owner 2026-11-29: «هو بيشوف ان في عرض سعر بالكميه والمواصفات، وللاطلاع علي طلب عرض السعر وارسال عرضه للمشتري يرجي
@@ -35,6 +37,7 @@ import { SITE, qaDay, isStopped, stopParts, teamTo } from "./mail-center.js";
 import { directoryContacts, domainOf } from "./dir-contacts.js";
 import { quoteFields, saveQuote, quoteLines, trackLink, ordersOn, poForSupplier, noContactInQuote } from "./orders.js";
 import { contactIn, scrubContacts, nameNoContact } from "./contacts.js";
+import { relayHeaders, memberThread } from "./relay.js";
 
 export const ROUTE = Object.freeze({ maxMembers: 40, maxDirectory: 10, teaserDailyCap: 100, minScore: 2, replyMax: 3000, repliesPerRoute: 5, repliesPerDay: 30 });
 export const FULL_FROM = "basic";
@@ -297,6 +300,11 @@ export async function memberRequests(env, m, plan, nowMs = Date.now()) {
     const q = await env.DB.prepare("SELECT price, currency, created_at FROM rfq_quotes WHERE inquiry_ref = ? AND member_id = ? ORDER BY created_at DESC LIMIT 1").bind(r.inquiry_ref, m.id).first();
     extra.set(r.inquiry_ref, { quote: q || null, po: await poForSupplier(env, r.inquiry_ref, m.id) });
   }
+  /* «رسالة للمشتري» (owner 2026-12-03, functions/_lib/relay.js): the thread with the buyer once the member answered the request */
+  if (full) for (const r of rs) if (!(extra.get(r.inquiry_ref) || {}).thread && ((r.replies || 0) > 0 || (extra.get(r.inquiry_ref) || {}).quote || (extra.get(r.inquiry_ref) || {}).po)) {
+    const th = await memberThread(env, m, plan, r.inquiry_ref);
+    if (th) extra.set(r.inquiry_ref, { ...(extra.get(r.inquiry_ref) || {}), thread: th });
+  }
   return rs.filter(r => !seen.has(r.inquiry_ref) && seen.add(r.inquiry_ref)).map(r => {
     const f = jp(r.payload_json, {}), base = { ref: r.inquiry_ref, at: r.created_at, replies: r.replies || 0, replied_at: r.replied_at || "", title: teaserTitle(f.product || r.subject) + moreOf(f.items),
       sector: line(f.sector, 100), municipality: r.municipality || "", deadline: dateOnly(f.deadline) };
@@ -309,7 +317,12 @@ export async function memberRequests(env, m, plan, nowMs = Date.now()) {
   });
 }
 
-/* the two lines every quote / answer e-mail to a buyer ends with (and the tracking page shows the second: data/orders.js) */
+/* the two lines every quote / answer e-mail to a buyer ends with (and the tracking page shows the second: data/orders.js). RELAY_REPLY is
+   the first one once the automatic relay works (owner 2026-12-03, functions/_lib/relay.js); BUYER_REPLY stays for a platform where
+   schema/relay.sql is not applied yet (the reply then reaches the team's mailbox) */
+export const RELAY_REPLY = Object.freeze({
+  ar: "ردّك على هذا البريد يصل للمورّد عبر المنصة، وتستطيع أيضاً مراسلته من صفحة متابعة طلبك. لا تكتب بيانات تواصل: الرسالة التي فيها رقم هاتف أو بريد أو رابط لا تُنقل.",
+  en: "Your reply to this e-mail reaches the supplier through the platform; you can also write to him on your request's tracking page. Do not write contact details: a message with a phone number, an e-mail address or a link is not passed on." });
 export const BUYER_REPLY = Object.freeze({
   ar: "للاستفسار عن هذا العرض أو الرد على المورّد ردّوا على هذه الرسالة: يصل ردّكم إلى فريق المنصة ويُنقل إلى المورّد عبرها.",
   en: "To ask about this quote or answer the supplier, reply to this e-mail: your reply reaches the platform's team and is passed on to the supplier through the platform." });
@@ -336,19 +349,23 @@ export async function replyRequest(env, m, plan, body, nowMs = Date.now()) {
   const qf = quoteFields(body || {}), quoting = !!qf && (await ordersOn(env));
   if (!mailOn(env)) throw new ApiError(503, "mail_off", "إرسال الرسائل غير مفعّل بعد، وما انرسل شي / Sending e-mail is not switched on yet — nothing was sent");
   const f = jp(q.payload_json, {}), who = line(nameNoContact(m.company), 160) || line(nameNoContact(m.name), 120) || "عضو في المنصة";
-  const track = quoting ? await trackLink(env, ref) : "";
+  /* the thread's relay address in Reply-To and its token in the subject (owner 2026-12-03); null = the team's mailbox, as before */
+  const rel = await relayHeaders(env, ref, m.id, "buyer", nowMs);
+  const track = quoting || rel ? await trackLink(env, ref) : "";
   /* the buyer gets ONLY the product, the quote (price, minimum order, lead time, validity, the supplier's notes) and the supplier's
-     company name — never the supplier's mailbox or phone: the reply goes to the platform's team mailbox (Reply-To), not to the supplier,
+     company name — never the supplier's mailbox or phone: the reply goes to the platform's relay address of the thread (Reply-To), not to the supplier,
      and the last line invites the buyer to register (owner 2026-11-29) */
   const items = Array.isArray(f.items) ? f.items : [], ib = l => { const b = itemsBlock(items, l, s => scrubContacts(s, 500)); return b ? "\n" + b : ""; };
   const qa = quoting ? `\n\nعرض السعر:\n${quoteLines(qf, false)}` : "", qe = quoting ? `\n\nThe quote:\n${quoteLines(qf, true)}` : "";
-  const ta = quoting ? `\n\nللموافقة على العرض (يصدر أمر شراء) أو رفضه افتح صفحة متابعة طلبك:\n${track}` : "";
-  const te = quoting ? `\n\nTo accept the quote (a purchase order is issued) or decline it, open your request's tracking page:\n${track}` : "";
-  const ar = `${quoting ? "عرض سعر من" : "ردّ من"} ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}${moreOf(f.items)}${ib("ar")}${qa}\n\n${quoting ? "ملاحظات المورّد" : "ردّ المورّد"}:\n${msg}${ta}\n\n${BUYER_REPLY.ar}\n\n${REGISTER_LINE.ar}\n${REGISTER_URL}`;
-  const en = `${quoting ? "A quote from" : "An answer from"} ${who} on your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}${moreOf(f.items, true)}${ib("en")}${qe}\n\n${quoting ? "The supplier's notes" : "The supplier's answer"}:\n${msg}${te}\n\n${BUYER_REPLY.en}\n\n${REGISTER_LINE.en}\n${REGISTER_URL}`;
+  const ta = quoting ? `\n\nللموافقة على العرض (يصدر أمر شراء) أو رفضه، أو لمراسلة المورّد، افتح صفحة متابعة طلبك:\n${track}` : rel ? `\n\nلمراسلة المورّد افتح صفحة متابعة طلبك:\n${track}` : "";
+  const te = quoting ? `\n\nTo accept the quote (a purchase order is issued) or decline it, or to write to the supplier, open your request's tracking page:\n${track}` : rel ? `\n\nTo write to the supplier, open your request's tracking page:\n${track}` : "";
+  const RL = rel ? RELAY_REPLY : BUYER_REPLY;
+  const ar = `${quoting ? "عرض سعر من" : "ردّ من"} ${who} على طلبكم ${ref}\n\nالطلب: ${line(f.product || q.subject, 200)}${moreOf(f.items)}${ib("ar")}${qa}\n\n${quoting ? "ملاحظات المورّد" : "ردّ المورّد"}:\n${msg}${ta}\n\n${RL.ar}\n\n${REGISTER_LINE.ar}\n${REGISTER_URL}`;
+  const en = `${quoting ? "A quote from" : "An answer from"} ${who} on your request ${ref}\n\nRequest: ${line(f.product || q.subject, 200)}${moreOf(f.items, true)}${ib("en")}${qe}\n\n${quoting ? "The supplier's notes" : "The supplier's answer"}:\n${msg}${te}\n\n${RL.en}\n\n${REGISTER_LINE.en}\n${REGISTER_URL}`;
   const mail = bilingual({ lang: q.lang === "en" ? "en" : "ar", ar, en, footAr: "منصة صنع في قطر — وصل هذا الرد عبر المنصة من عضو مسجّل يطابق نشاطه طلبكم.", footEn: "Made in Qatar Gate — this answer came through the platform from a registered member whose activity matches your request." });
   const id = rid(16);
-  const r = await sendMail(env, { to: q.email, id: "rfqr-" + id, replyTo: teamTo(env), subject: (q.lang === "en" ? `Answer to your request ${ref} from ${who}` : `رد على طلبكم ${ref} من ${who}`), text: mail.text, html: mail.html,
+  const subj = (q.lang === "en" ? `Answer to your request ${ref} from ${who}` : `رد على طلبكم ${ref} من ${who}`).slice(0, rel ? 150 : 200) + (rel ? " " + rel.tag : "");
+  const r = await sendMail(env, { to: q.email, id: "rfqr-" + id, replyTo: rel ? rel.replyTo : teamTo(env), subject: subj, text: mail.text, html: mail.html,
     log: { kind: "rfq_reply", company: who, what: "رد عضو على طلب مشترٍ / A member's answer to a buyer " + ref } });
   await env.DB.prepare("INSERT INTO rfq_replies (id, inquiry_ref, member_id, message, status, mail_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(id, ref, m.id, msg, r.sent ? "sent" : "failed", r.sent ? r.id : "", new Date(nowMs).toISOString()).run();
   if (!r.sent) throw new ApiError(502, "send_failed", "ما انرسل الرد: مزوّد البريد رفض الرسالة أو ما ردّ / Not sent: the mail provider refused it or did not answer");

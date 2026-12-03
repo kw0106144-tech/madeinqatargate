@@ -77,6 +77,30 @@ Variables. تغيير الحد اليومي: `INBOX_REPLY_DAILY_CAP` (الافت
 **الخصوصية:** الرسالة تُحفظ مؤقتاً في جدول `inbox_queue` إلى أن تُعالَج (ثوانٍ إلى ربع ساعة)، ثم تُمسح منها العناوين والموضوع والنص وأسماء المرفقات؛ يبقى
 السبب واليوم فقط. المرفقات نفسها لا تُحفظ أبداً، ولا يُكتب أي عنوان في السجلات.
 
+### نقل الرسائل بين المشتري والمورّد تلقائياً (قرار المالك 2026-12-03)
+
+**ما هو:** ردّ المشتري على عرض السعر لم يعد يحتاج أن ينقله الفريق بيده. لكل طلب ومورّد ردّ عليه «محادثة» على المنصة:
+- المشتري يكتب في مربع **«رسالة للمورّد»** تحت كل عرض في صفحة متابعة طلبه (الرابط الموقَّع في بريده)، أو **يردّ على البريد** ببساطة.
+- المورّد يكتب في مربع **«رسالة للمشتري»** تحت الطلب في لوحة المصنع («طلبات واردة لي» و«أوامر الشراء»)، أو يردّ على بريد الرسالة.
+- كل رسالة جديدة تصل الطرف الآخر على بريده بنصها ورابط صفحته، **ولا يرى أيٌّ منهما بريد الآخر أو هاتفه أبداً**. الرسالة التي فيها رقم هاتف أو واتساب أو بريد
+  أو رابط أو حساب تواصل تُرفض كاملة (ولمن ردّ بالبريد يصله سبب الرفض مرة واحدة في اليوم). نسخة من كل رسالة تصل بريد الفريق للمتابعة.
+- الرد بالبريد يُنقل فقط إذا جاء من بريد المشتري أو المورّد نفسه في تلك المحادثة، ويُؤخذ النص الجديد فقط (بلا الرسائل المقتبسة والتوقيع)، ولا يأخذ الرد التلقائي العام.
+
+**كيف يعرف النظام المحادثة:** في عنوان (Subject) كل بريد من المحادثة رمز موقَّع مثل `[ref:…]`، و Reply-To هو `inbox@reply.madeinqatar.qa`. هذا يعمل بلا أي إعداد إضافي،
+وحتى لو ردّ المشتري على `info@` (نسخة صندوق الفريق التي تصل الـ Worker تحمل الرمز نفسه في العنوان).
+
+**خطوة اختيارية للمالك — «Subaddressing»:** لتصل الردود حتى لو حذف برنامج البريد الرمز من العنوان، يمكن أن يكون Reply-To عنواناً خاصاً بكل محادثة
+`inbox+<الرمز>@reply.madeinqatar.qa`:
+1. Cloudflare ← النطاق `madeinqatar.qa` ← **Email** ← **Email Routing** ← **Settings** ← **Subaddressing** ← **Enable** (فيصل `inbox+أي-شيء@reply.madeinqatar.qa`
+   إلى قاعدة `inbox@reply.madeinqatar.qa` نفسها، أي إلى الـ Worker).
+2. **بعد ذلك فقط** أضف المتغيّر `RELAY_SUBADDRESS = 1` في Cloudflare ← Workers & Pages ← `madeinqatargate` ← Settings ← Variables (ثم إعادة نشر). لا تضفه قبل
+   تفعيل الخطوة 1: بدونها يرتدّ البريد المرسَل إلى `inbox+…@`.
+
+**التحقق:** `https://madeinqatar.qa/api/mail/health` يُظهر `"relay":true` (الجدول جاهز؛ يُنشأ تلقائياً من `schema/relay.sql` مع النشر)، و`relay_subaddress`، وفي
+`inbox_today` أعداد مثل `relayed` (رد نُقل)، `relay_contact` (فيه بيانات تواصل)، `relay_wrong_sender` (من عنوان ليس طرفاً في المحادثة)، `relay_bad_token` (رمز غير صالح).
+
+**الإيقاف:** `RELAY_EMAIL = 0` يعيد Reply-To إلى بريد الفريق (الرسائل من الصفحات تبقى تعمل، والرمز في العنوان يبقى)، و`RELAY_TEAM_COPY = 0` يوقف نسخ الفريق.
+
 ---
 
 ## English
@@ -155,6 +179,38 @@ changed after the test? Then the copy never reached `inbox@reply.madeinqatar.qa`
 **Privacy:** a message waits in the table `inbox_queue` only until it is handled (seconds, a quarter of an hour at most); then its addresses, subject, text
 and attachment names are emptied — only the reason and the day stay. Attachments themselves are never stored and no address is ever logged.
 
+### The automatic relay between a buyer and a supplier (owner decision 2026-12-03)
+
+**What it is:** a buyer's answer to a quote no longer needs the team to pass it on by hand. Every request and supplier who answered it has a
+thread on the platform:
+- the buyer writes in the **«Message to the supplier»** box under each quote on his tracking page (the signed link of his e-mails), or simply
+  **replies to the e-mail**;
+- the supplier writes in the **«Message to the buyer»** box under the request on his dashboard («Requests for me» and «Purchase orders»), or
+  replies to the message's e-mail;
+- each new message reaches the other side by e-mail with its text and the link to his own page — **neither ever sees the other's e-mail or
+  phone**. A message with a phone or WhatsApp number, an e-mail address, a link or a social handle is refused whole (an e-mail writer is told
+  why, once a day). The team's mailbox gets a copy of every message for monitoring;
+- an e-mail reply is relayed only when it comes from that thread's buyer or supplier mailbox; only the new text is taken (no quoted history,
+  no signature), and it never gets the generic automatic answer.
+
+**How a reply finds its thread:** the subject of every e-mail of a thread carries a signed token `[ref:…]`, and its Reply-To is
+`inbox@reply.madeinqatar.qa`. This works with no extra setting — even when the buyer replies to `info@` (the copy of the team's mailbox that reaches the
+Worker carries the same token in its subject).
+
+**Optional owner step — «Subaddressing»:** so that a reply is relayed even when a mail program drops the token from the subject, the Reply-To
+can be an address of its own for each thread, `inbox+<token>@reply.madeinqatar.qa`:
+1. Cloudflare → zone `madeinqatar.qa` → **Email** → **Email Routing** → **Settings** → **Subaddressing** → **Enable** (then `inbox+anything@reply.madeinqatar.qa`
+   reaches the rule of `inbox@reply.madeinqatar.qa`, i.e. the Worker).
+2. **Only then** set the Pages variable `RELAY_SUBADDRESS = 1` (Cloudflare → Workers & Pages → `madeinqatargate` → Settings → Variables, then a redeploy).
+   Do not set it before step 1: without Subaddressing, mail sent to `inbox+…@` bounces.
+
+**Check:** `https://madeinqatar.qa/api/mail/health` shows `"relay":true` (the tables exist: `schema/relay.sql` is applied by the deploy) and
+`relay_subaddress`; `inbox_today` counts e.g. `relayed`, `relay_contact` (contact details), `relay_wrong_sender` (from an address outside the
+thread), `relay_bad_token` (an invalid token).
+
+**Switch off:** `RELAY_EMAIL = 0` puts the team's mailbox back in Reply-To (the page messages keep working, the subject token stays);
+`RELAY_TEAM_COPY = 0` stops the team's copies.
+
 ### For developers
 
 | Piece | Where |
@@ -162,6 +218,7 @@ and attachment names are emptied — only the reason and the day stay. Attachmen
 | The e-mail Worker (`email()`, postal-mime, D1 binding `DB` = `mqa-db`, no secrets) | `worker-inbox/` — tests `cd worker-inbox && npm ci && npm test` |
 | The queue table (additive) | `schema/inbox.sql` |
 | The decision and the answer | `functions/_lib/inbox-auto.js` — tests `functions/_tests/inbox-auto.test.mjs` |
+| The buyer ↔ supplier relay (threads, tokens, notifications; owner 2026-12-03) | `functions/_lib/relay.js`, `schema/relay.sql`, `data/relay.js` — tests `functions/_tests/relay.test.mjs` |
 | `POST /api/mail/inbox-run` (public, idempotent, rate-limited; also inside `followup-run`) | `functions/_lib/mail-api.js` |
 | The owner's report line | `functions/_lib/owner-report.js` |
 | Deploy of the Worker | `.github/workflows/deploy-inbox.yml` → `worker-inbox/ci-deploy.sh` |

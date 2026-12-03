@@ -408,7 +408,7 @@ css, body, js = split_part(B + 'market.part.html')
 pages['market'] = ('سوق صنع في قطر', 'market', css + '\n.spr { display: block; width: 100%; aspect-ratio: 1; background-size: 1000% 1000%; background-repeat: no-repeat; }\n.th { width: 100%; min-width: 0; } .th > .spr { width: 100%; height: 100%; min-width: 64px; min-height: 64px; }', body, '<script src="data/oldprod.js"></script><script src="data/oldfac.js"></script>' + js)
 # dashboard
 css, body, js = split_part(B + 'dash.part.html')
-pages['dashboard'] = ('لوحة المصنع – صنع في قطر', 'rfq', css, body, '<script src="data/oldrfq.js"></script><script src="data/projects.js"></script>' + js)
+pages['dashboard'] = ('لوحة المصنع – صنع في قطر', 'rfq', css, body, '<script src="data/oldrfq.js"></script><script src="data/projects.js"></script><script src=\"data/relay.js\"></script>' + js)
 # factory profile
 pm = prof[prof.index('<main class="wrap" id="top">'):prof.index('<footer class="site-ftr">')]
 pj = '<script>' + re.findall(r'<script>(.*?)</script>', prof, re.S)[-1] + '</script>'

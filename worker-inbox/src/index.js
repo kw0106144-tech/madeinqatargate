@@ -16,10 +16,12 @@ export const LIM = Object.freeze({ raw: 10 * 1024 * 1024, body: 20000, subject: 
 /* the headers the decision reads (functions/_lib/inbox-auto.js), kept in the order of the message (topmost first). EVERY
    Authentication-Results / ARC-Authentication-Results header is kept, not only the first: a relayed copy is taken only when one of them
    says the relay's domain passed DKIM / DMARC. The Reply-To's display name (the customer's, on a relayed copy) is added as the entry
-   «reply-to-name»: no real header has that name, and the table needs no new column. */
+   «reply-to-name»: no real header has that name, and the table needs no new column. To / Cc / Delivered-To / X-Original-To are kept for
+   the buyer ↔ supplier relay (owner 2026-12-03, functions/_lib/relay.js): a reply to inbox+<token>@reply.<site domain> names its thread
+   there (and in env_to); the row is emptied once it is settled, like every other header. */
 export const KEEP = Object.freeze(["authentication-results", "arc-authentication-results", "received-spf", "list-unsubscribe", "list-id", "list-post", "list-help",
   "feedback-id", "precedence", "auto-submitted", "x-auto-response-suppress", "x-autoreply", "x-autorespond", "x-spam-flag", "x-spam-status", "x-original-from",
-  "content-type", "message-id", "references", "in-reply-to"]);
+  "content-type", "message-id", "references", "in-reply-to", "to", "cc", "delivered-to", "x-original-to"]);
 
 const line = (v, max) => String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 const text = (v, max) => String(v == null ? "" : v).replace(/\r\n?/g, "\n").replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, max);

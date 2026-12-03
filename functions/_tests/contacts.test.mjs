@@ -144,8 +144,8 @@ test("the buyer's quote e-mail: the product, the quote and the supplier's compan
     const r = await reply(env, tok, { ref, message: "السعر شامل التوصيل داخل المدينة.\nالدفع 50% مقدماً.", price: "45,000", currency: "QAR", lead_time: "14 يوماً", moq: "100 قطعة", validity });
     assert.equal(r.status, 200); assert.ok(r.j.quote_id);
     const m = n.to(BUYER.email).pop();
-    /* headers: the buyer cannot answer the supplier directly */
-    assert.equal(m.reply_to, TEAM); assert.deepEqual(m.to, [BUYER.email]); assert.ok(m.from.includes("<" + SENDER.email + ">"));
+    /* headers: the buyer cannot answer the supplier directly — his reply goes to the platform's relay address (owner 2026-12-03) */
+    assert.equal(m.reply_to, "inbox@reply.madeinqatar.qa"); assert.match(m.subject, / \[ref:[a-z0-9]{16}b[0-9a-f]{20}\]$/); assert.deepEqual(m.to, [BUYER.email]); assert.ok(m.from.includes("<" + SENDER.email + ">"));
     assert.doesNotMatch(JSON.stringify(m), /alu-member\.ae|sales@|أحمد علي المورّد/, "no supplier mailbox, domain or person anywhere (headers, subject, text, HTML)");
     assert.doesNotMatch(m.text + m.html, /0501234567|press «Reply»|اضغط «رد»|للتواصل مع المورد مباشرة|To reach the supplier directly/);
     /* the content: the company name, the product / items, the quote, the notes */
@@ -153,8 +153,9 @@ test("the buyer's quote e-mail: the product, the quote and the supplier's compan
     for (const x of [/A quote from مصنع الألمنيوم الأول on your request/, /عرض سعر من مصنع الألمنيوم الأول على طلبكم/, /Requested items \(2\):\n1\. مقاطع ألمنيوم للنوافذ — Quantity: 500 قطعة/, /2\. زجاج شفاف 6 مم — الكمية: 1200 م²/,
       /Price: 45,000 QAR/, /السعر: 45,000 QAR/, /Minimum order: 100 قطعة/, /Lead time: 14 يوماً/, new RegExp("Valid until: " + validity), /The supplier's notes:\nالسعر شامل التوصيل داخل المدينة\.\nالدفع 50% مقدماً\./, /ملاحظات المورّد:/]) assert.match(m.text, x);
     assert.ok(m.text.includes(`${SITE}/track.html#${ref}&t=${t}`), "the signed tracking link, to accept or decline");
-    assert.match(m.text, /reply to this e-mail: your reply reaches the platform's team and is passed on to the supplier through the platform/);
-    assert.match(m.text, /ردّوا على هذه الرسالة: يصل ردّكم إلى فريق المنصة ويُنقل إلى المورّد عبرها/);
+    assert.match(m.text, /Your reply to this e-mail reaches the supplier through the platform/);
+    assert.match(m.text, /ردّك على هذا البريد يصل للمورّد عبر المنصة/);
+    assert.doesNotMatch(m.text, /passed on to the supplier through the platform\.|ويُنقل إلى المورّد عبرها/, "the old line (the team passes it on) is gone");
     /* the registration line, Arabic and English, with the registration page */
     assert.ok(m.text.includes(`${REGISTER_LINE.en}\n${SITE}/register.html`)); assert.ok(m.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register.html`));
     assert.equal(REGISTER_LINE.ar, "للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:");
@@ -165,7 +166,7 @@ test("the buyer's quote e-mail: the product, the quote and the supplier's compan
     const r2 = await reply(env, tok, { ref, message: "نحتاج توضيح المقاسات المطلوبة قبل التسعير." });
     assert.equal(r2.status, 200);
     const m2 = n.to(BUYER.email).pop();
-    assert.equal(m2.reply_to, TEAM); assert.match(m2.text, /An answer from مصنع الألمنيوم الأول/); assert.match(m2.text, /The supplier's answer:\nنحتاج توضيح المقاسات/);
+    assert.equal(m2.reply_to, "inbox@reply.madeinqatar.qa"); assert.equal(m2.subject.slice(-44), m.subject.slice(-44), "the same thread"); assert.match(m2.text, /An answer from مصنع الألمنيوم الأول/); assert.match(m2.text, /The supplier's answer:\nنحتاج توضيح المقاسات/);
     assert.doesNotMatch(JSON.stringify(m2), /alu-member\.ae|sales@/); assert.ok(m2.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register.html`));
   } finally { n.restore(); _resetOrdersOn(); }
 });
@@ -187,7 +188,7 @@ test("the tracking page and the purchase order: names only — no supplier e-mai
     assert.doesNotMatch(JSON.stringify(v.j), /alu-member|sales@|0501234567|www\./, "the buyer's page data holds no supplier contact");
     assert.ok(v.j.quotes.every(x => x.from === "مصنع الألمنيوم الأول")); assert.match(v.j.quotes.find(x => x.id === "oldquote00000001").note, /^عرض قديم\./);
     assert.equal(v.j.about, BUYER.product); assert.equal(v.j.register, "register.html");
-    assert.deepEqual(Object.keys(v.j.quotes[0]).sort(), ["can_accept", "can_decline", "created_at", "currency", "decision", "decline_reason", "expired", "from", "id", "latest", "lead_time", "moq", "note", "price", "validity"]);
+    assert.deepEqual(Object.keys(v.j.quotes[0]).sort(), ["can_accept", "can_decline", "created_at", "currency", "decision", "decline_reason", "expired", "from", "id", "latest", "lead_time", "moq", "note", "price", "thread_id", "validity"]);
     /* what the buyer and the supplier write to each other on the way: no contact */
     for (const reason of ["اتصل بي 0501234567", "راسلني على insta: buyer_co", "واتساب 55 123 45"]) assert.equal((await buyerCall(env, `/api/inquiries/${ref}/quotes/oldquote00000001/decline`, { method: "POST", body: { t, reason } })).status, 400, reason);
     const acc = await buyerCall(env, `/api/inquiries/${ref}/quotes/${q.j.quote_id}/accept`, { method: "POST", body: { t } });

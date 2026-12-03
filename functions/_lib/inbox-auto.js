@@ -35,6 +35,12 @@
      and the assistant's live-call link for any question; a data-update sender also gets its current profile link when it is found with
      confidence (findProfile); a buyer also gets the RFQ form and the directory; a registered member gets the sign-in link instead.
      No price and no number is typed in it (the plans are on the registration page); it promises only what the platform does.
+   - A REPLY TO A BUYER ↔ SUPPLIER THREAD (owner 2026-12-03, functions/_lib/relay.js): a queued message that carries a thread's signed
+     token (delivered to inbox+<token>@reply.<site domain>, or «[ref:<token>]» in its subject) is a RELAY, handled BEFORE the rules of the
+     automatic answer and never answered by it: the writer (From; X-Original-From; the customer in Reply-To of an authenticated relayed
+     copy — the same rules as below) must be the thread's buyer or supplier mailbox, robots / lists / automatic mail / failed DMARC /
+     phishing are dropped, only the new text is taken (quoted history and signature cut), and relay.js stores it and tells the other side.
+     A forged token or another writer → nothing (relay_bad_token / relay_wrong_sender). It works even while INBOX_AUTO_REPLY = 0.
    Never logs an address, a subject or a text. */
 import { sendMail, bilingual, mailOn, SENDER } from "./mail.js";
 import { line, keyHash } from "./db.js";
@@ -44,6 +50,7 @@ import { SITE, qaDay as localDay, teamTo } from "./mail-center.js";
 import { effPlan } from "./auth.js";
 import { dirIndex } from "./lookup.js";
 import { directoryContacts } from "./dir-contacts.js";
+import { tokensIn, relayInbound } from "./relay.js";
 import { NAMES as N } from "./names.js";
 
 /* ---------- this platform ---------- */
@@ -358,7 +365,7 @@ export function inboxReply(env, { cls, member = null, paid = !!member, profile =
 }
 
 /* ---------- one queued message: decide ---------- */
-function stripQuoted(t) {
+export function stripQuoted(t) {
   const out = [];
   for (const l of String(t || "").split(/\r?\n/)) {
     if (/^\s*>/.test(l)) continue;
@@ -381,22 +388,29 @@ export function messageOf(row) {
   };
 }
 const no = why => ({ send: false, reason: why });
-/* → {send: false, reason} | {send: true, to, sender, displayName, subject, body, member, H, verified, relayed}; reads D1 only for the member */
-export async function decide(env, row, nowMs = Date.now()) {
-  const m = messageOf(row), H = m.headers;
-  const at = Date.parse(row && row.received_at);
-  if (Number.isFinite(at) && nowMs - at > LIM.maxAgeDays * DAY) return no("stale");
+/* the ORIGINAL writer of a queued message (the rules at the top) → {sender, displayName, relayed} | {why} */
+function originOf(env, m) {
+  const H = m.headers;
   let sender = m.from, displayName = m.name, xof = false, relayed = false;
   if ((!sender || isOwnAddress(env, sender)) && hGet(H, "x-original-from")) { const x = addrIn(hGet(H, "x-original-from")); if (x) { sender = x; xof = true; displayName = line(hGet(H, "x-original-from").replace(/<[^>]*>/g, "").replace(/"/g, ""), 120); } }
   const rt = m.replyTo;
   /* a relayed copy (owner 2026-11-29): From = a relay address, the customer in Reply-To. Taken only when the relay itself is
      authenticated, so a forged relay From cannot make us mail a third party; the customer is never one of our own addresses. */
   if (!xof && isRelayFrom(env, sender)) {
-    if (!rt || !isEmail(rt) || isOwnAddress(env, rt) || isRelayFrom(env, rt)) return no("relay_no_reply_to");
-    if (!relayAuthentic(H, sender)) return no("relay_unverified");
+    if (!rt || !isEmail(rt) || isOwnAddress(env, rt) || isRelayFrom(env, rt)) return { why: "relay_no_reply_to" };
+    if (!relayAuthentic(H, sender)) return { why: "relay_unverified" };
     sender = rt; displayName = m.replyName; relayed = true;
   }
-  if (!isEmail(sender)) return no("no_sender");
+  if (!isEmail(sender)) return { why: "no_sender" };
+  return { sender, displayName, relayed, rt };
+}
+/* → {send: false, reason} | {send: true, to, sender, displayName, subject, body, member, H, verified, relayed}; reads D1 only for the member */
+export async function decide(env, row, nowMs = Date.now()) {
+  const m = messageOf(row), H = m.headers;
+  const at = Date.parse(row && row.received_at);
+  if (Number.isFinite(at) && nowMs - at > LIM.maxAgeDays * DAY) return no("stale");
+  const o = originOf(env, m); if (o.why) return no(o.why);
+  const { sender, displayName, relayed, rt } = o;
   /* a colleague's mailbox of the same company: the same registrable domain, and never a free-mail domain (there it is another person) */
   const to = relayed ? sender : rt && isEmail(rt) && !FREE.test(domainOf(sender)) && baseDomain(domainOf(rt)) === baseDomain(domainOf(sender)) ? rt : sender;
   if (isOwnAddress(env, sender) || isOwnAddress(env, to)) return no("own_address");          // loops: our own mail, the mailbox itself
@@ -410,6 +424,38 @@ export async function decide(env, row, nowMs = Date.now()) {
   const body = stripQuoted(m.text);
   if (phishingHit(m.subject + "\n" + body)) return no("phishing");
   return { send: true, to, sender, displayName, subject: m.subject, body, member, H, verified: auth.verified, relayed };
+}
+
+/* ---------- a reply to a buyer ↔ supplier thread (owner 2026-12-03) ---------- */
+/* the new text of a reply: the quoted history (stripQuoted) and the signature cut — «-- », «__», «Sent from my …», «Get Outlook for …»,
+   and what follows a closing line («Best regards», «مع التحية» …) when it is short (a name, a title, a phone) */
+const SIG_RX = /^\s*(--\s*|—\s*|_{2,}\s*|sent from my .*|get outlook for .*|\u0623\u064f?\u0631\u0633\u0644\u062a? من .*|مرسل من .*)$/i;
+const CLOSE_RX = /^\s*(best regards|kind regards|warm regards|regards|best wishes|yours sincerely|sincerely|thanks (?:and|&) regards|مع (?:خالص )?(?:التحية|التحيات)|مع تحياتي|تحياتي|وتفضلوا بقبول (?:فائق )?الاحترام)[\s,.!،]*$/i;
+export function relayText(t) {
+  const L = stripQuoted(t).split(/\r?\n/), out = [];
+  for (let i = 0; i < L.length; i++) {
+    if (SIG_RX.test(L[i])) break;
+    if (CLOSE_RX.test(L[i]) && out.some(x => x.trim()) && L.slice(i + 1).filter(x => x.trim()).length <= 8) { out.push(L[i]); break; }
+    out.push(L[i]);
+  }
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+/* → null when the row carries no thread token (an ordinary message: the automatic answer), else {status, reason} once settled */
+async function relayRow(env, row, nowMs) {
+  const m = messageOf(row), tokens = tokensIn({ env_to: row && row.env_to, headers: m.headers, subject: row && row.subject });
+  if (!tokens.length) return null;
+  const done = async why => { await settle(env, row.id, "skipped", why, nowMs, { cls: "relay" }); return { status: "skipped", reason: why }; };
+  const at = Date.parse(row && row.received_at);
+  if (Number.isFinite(at) && nowMs - at > LIM.maxAgeDays * DAY) return done("stale");
+  const o = originOf(env, m); if (o.why) return done(o.why);
+  if (isOwnAddress(env, o.sender)) return done("own_address");
+  if (isRobot(o.sender)) return done("robot_sender");
+  const b0 = bulkReason(m.headers, m.subject, { relayed: o.relayed }); if (b0) return done(b0);
+  if (!o.relayed) { const auth = inboxAuth(m.headers, o.sender, env); if (!auth.ok) return done(auth.why); }
+  const text = relayText(m.text);
+  if (phishingHit(m.subject + "\n" + text)) return done("phishing");
+  const r = await relayInbound(env, { tokens, sender: o.sender, text, subject: m.subject, srcKey: "inbox:" + row.id, inReplyTo: msgId(hGet(m.headers, "message-id")) }, nowMs);
+  return done(r.reason);
 }
 
 /* ---------- the run: POST /api/mail/inbox-run[?limit=N] (public and idempotent; also inside followup-run) ---------- */
@@ -465,7 +511,11 @@ export async function inboxRun(env, nowMs = Date.now(), { limit = 0, contacts } 
       const c = await env.DB.prepare("UPDATE inbox_queue SET status = 'claimed', claimed_at = ? WHERE id = ? AND (status = 'pending' OR (status = 'claimed' AND claimed_at < ?))").bind(t, row.id, stale).run();
       if (!c.meta || !c.meta.changes) continue;                                              // another run has it
       let r;
-      if (off) { await settle(env, row.id, "skipped", off, nowMs); r = { status: "skipped", reason: off }; }
+      /* a reply to a buyer ↔ supplier thread first: relayed (never the automatic answer), even while the answers are switched off */
+      try { r = await relayRow(env, row, nowMs); }
+      catch (e) { if (noTable(e)) throw e; console.error("inbox relay", (e && e.name) || "error"); await settle(env, row.id, "failed", "relay_error", nowMs); r = { status: "failed", reason: "relay_error" }; }
+      if (r) { /* settled */ }
+      else if (off) { await settle(env, row.id, "skipped", off, nowMs); r = { status: "skipped", reason: off }; }
       else {
         try { r = await processRow(env, row, nowMs, { contacts }); }
         catch (e) { if (noTable(e)) throw e; console.error("inbox auto-reply", (e && e.name) || "error"); await settle(env, row.id, "failed", "error", nowMs); r = { status: "failed", reason: "error" }; }
@@ -486,7 +536,11 @@ const WHY = { sent: "أُرسل الرد / answered", recent_reply: "رُدّ ع
   bulk: "قائمة بريدية / list or bulk", auto_submitted: "رسالة آلية / automatic mail", bounce: "إشعار تعذّر تسليم / bounce", spam_flag: "معلَّمة كمزعجة / flagged as spam", dmarc_fail: "فشل DMARC / DMARC fail", spf_fail: "فشل SPF / SPF fail",
   relay_unverified: "نسخة مُرحَّلة غير موثَّقة / relayed copy not authenticated", relay_no_reply_to: "نسخة مُرحَّلة بلا عنوان العميل / relayed copy without the customer's Reply-To",
   suspicious_attachment: "مرفق مشبوه / suspicious attachment", phishing: "عبارات احتيال / phishing words", no_sender: "بلا مرسل صالح / no valid sender", stale: "انتظرت طويلاً / waited too long", feature_off: "الرد موقوف / switched off",
-  mail_off: "الإرسال غير مفعّل / mail is off", claimed: "عولجت في تشغيل آخر / taken by another run", interrupted: "انقطع الإرسال / interrupted", error: "خطأ / error" };
+  mail_off: "الإرسال غير مفعّل / mail is off", claimed: "عولجت في تشغيل آخر / taken by another run", interrupted: "انقطع الإرسال / interrupted", error: "خطأ / error",
+  /* replies to a buyer ↔ supplier thread (relay.js) */
+  relayed: "رد نُقل بين المشتري والمورّد / reply relayed between a buyer and a supplier", relay_duplicate: "رد نُقل من قبل / reply already relayed", relay_contact: "رد فيه بيانات تواصل: لم يُنقل / reply with contact details: not relayed",
+  relay_wrong_sender: "رد من عنوان غير طرفي المحادثة / reply from an address outside the thread", relay_bad_token: "رمز محادثة غير صالح / invalid thread token", relay_empty: "رد بلا نص جديد / reply without new text",
+  relay_rate: "حد ردود المحادثة / thread's reply limit", relay_closed: "الطلب مغلق / request closed", relay_off: "النقل غير مفعّل بعد / relay not enabled yet", relay_error: "خطأ في النقل / relay error" };
 export async function inboxDayBlock(env, day) {
   let rows = [];
   try { rows = ((await env.DB.prepare("SELECT status, reason, COUNT(*) AS n FROM inbox_queue WHERE day = ? AND status IN ('sent', 'skipped', 'failed') GROUP BY status, reason ORDER BY n DESC").bind(day).all()).results) || []; } catch (e) { return { text: "", counts: null }; }

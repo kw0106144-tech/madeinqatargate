@@ -219,6 +219,18 @@ body.lg-on{overflow:hidden}
       toast(j && j.quote_id ? L("وصل عرض السعر إلى المشتري، ويستطيع الموافقة عليه من صفحة طلبه.", "Your quote reached the buyer, who can accept it on his request's page.") : L("وصل ردّك إلى المشتري.", "Your answer reached the buyer.")); S.rq.st = ""; render();
     }, function (x) { b.disabled = false; b.textContent = bt; say(apiErr(x)); });
   }
+  /* «رسالة للمشتري» (owner 2026-12-03, functions/_lib/relay.js; the box is data/relay.js): a message to the buyer of a request this
+     member answered — POST /api/me/requests/message {ref, text}; the buyer's answers (from his tracking page or by replying to the
+     platform's e-mail) appear in the same box */
+  function relayBox(th, ref) { return th && window.MIGRELAY ? MIGRELAY.box(th, { side: "supplier", key: ref }) : ""; }
+  function relaySend(f) {
+    if (!window.MIGRELAY) return;
+    var bad = MIGRELAY.check(f); if (bad) { MIGRELAY.err(f, bad); return; }
+    MIGRELAY.busy(f);
+    MIGAPI.request("/me/requests/message", { method: "POST", body: { ref: f.getAttribute("data-relay"), text: MIGRELAY.text(f) } }).then(function (j) {
+      toast(j && j.buyer_notified ? L("وصلت رسالتك إلى المشتري عبر المنصة.", "Your message reached the buyer through the platform.") : L("حُفظت رسالتك ويراها المشتري في صفحة طلبه.", "Your message was saved; the buyer sees it on his request's page.")); S.rq.st = ""; S.po.st = ""; render();
+    }, function (x) { MIGRELAY.err(f, apiErr(x)); });
+  }
   /* «أوامر الشراء» (functions/_lib/orders.js): the purchase orders of this supplier; he marks them shipped, then delivered */
   S.po = { st: "", list: [], err: "" };
   var PST = { issued: ["صدر أمر الشراء", "Purchase order issued"], shipped: ["تم الشحن / جاري التسليم", "Shipped / being delivered"], delivered: ["تم التسليم", "Delivered"], received: ["تم الاستلام (أكّد المشتري)", "Received (confirmed by the buyer)"] };
@@ -367,7 +379,7 @@ body.lg-on{overflow:hidden}
           (o.ship_note ? '<p class="sub" style="margin:0" translate="no" dir="auto">' + L("ملاحظتك: ", "Your note: ") + esc(o.ship_note) + '</p>' : '') +
           (o.rating ? '<div class="okbox">⭐ ' + L("تقييم المشتري: ", "Buyer's rating: ") + esc(o.rating.supplier_stars) + '/5' + (o.rating.supplier_comment ? ' — <bdi translate="no" dir="auto">' + esc(o.rating.supplier_comment) + '</bdi>' : '') + '</div>' : '') +
           (acts ? '<label class="f">' + L("ملاحظة للمشتري (اختياري: شركة الشحن، الموعد المتوقع…)", "A note for the buyer (optional: carrier, expected date…)") + '<textarea rows="2" maxlength="300"></textarea></label><p class="ferr" role="alert" hidden style="color:#B42318;font-weight:700;margin:0"></p><div style="display:flex;gap:8px;flex-wrap:wrap">' + acts + '</div>' : '') +
-          '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (o.url ? '<a class="btn btn-line btn-sm" href="' + esc(o.url) + '" target="_blank" rel="noopener">📄 ' + L("أمر الشراء (للطباعة)", "Purchase order (printable)") + '</a>' : '') + (o.pdf_url ? '<a class="btn btn-line btn-sm" href="' + esc(o.pdf_url) + '" target="_blank" rel="noopener">PDF</a>' : '') + '</div></div>';
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">' + (o.url ? '<a class="btn btn-line btn-sm" href="' + esc(o.url) + '" target="_blank" rel="noopener">📄 ' + L("أمر الشراء (للطباعة)", "Purchase order (printable)") + '</a>' : '') + (o.pdf_url ? '<a class="btn btn-line btn-sm" href="' + esc(o.pdf_url) + '" target="_blank" rel="noopener">PDF</a>' : '') + '</div></div>' + relayBox(o.thread, o.ref);
       }).join("");
     },
     stats: function () {
@@ -404,7 +416,7 @@ body.lg-on{overflow:hidden}
     myrfq: function () {
       /* the buyer requests the platform routed to this member (GET /api/me/requests, functions/_lib/rfq-route.js): the full request when his
          plan includes it, else the teaser and the upgrade link; his answer goes to the buyer through the platform (POST /api/me/requests/reply) */
-      var R = S.rq, h = head(L("مصنعي", "My factory"), L("طلبات أسعار واردة لك", "Quote requests for you"), L("طلبات المشترين التي وصلت المنصة وتطابق نشاط شركتك. ردّ على كل طلب خلال يوم عمل واحد، ويصل ردّك إلى المشتري عبر المنصة.", "Buyer requests that reached the platform and match your company's activity. Answer each within one business day; your answer reaches the buyer through the platform."));
+      var R = S.rq, h = head(L("مصنعي", "My factory"), L("طلبات أسعار واردة لك", "Quote requests for you"), L("طلبات المشترين التي وصلت المنصة وتطابق نشاط شركتك. ردّ على كل طلب خلال يوم عمل واحد، ويصل ردّك إلى المشتري عبر المنصة. بعد ردّك يظهر تحت الطلب مربع «رسالة للمشتري»: تكتب فيه للمشتري ويصلك ردّه فيه وعلى بريدك (أو ردّ على بريد رسالته)، ولا يرى أيٌّ منكما بريد الآخر أو هاتفه.", "Buyer requests that reached the platform and match your company's activity. Answer each within one business day; your answer reaches the buyer through the platform. Once you answered, a «Message to the buyer» box appears under the request: you write to the buyer there and his answer arrives there and in your e-mail (or reply to his message's e-mail); neither of you sees the other's e-mail or phone."));
       if (!R.st) { R.st = "loading"; loadRq(); }
       if (R.st === "loading") return h + '<div class="card"><p class="sub" style="margin:0">' + L("جارٍ تحميل طلباتك…", "Loading your requests…") + '</p></div>';
       if (R.st === "err") return h + '<div class="card"><p class="sub" role="alert" style="margin:0;color:#B42318;font-weight:700">' + esc(R.err) + '</p><button class="btn btn-line btn-sm" type="button" data-rq-again style="align-self:flex-start">' + L("حاول مرة أخرى", "Try again") + '</button></div>';
@@ -431,7 +443,7 @@ body.lg-on{overflow:hidden}
             '<label class="f">' + L("مدة التوريد", "Lead time") + '<input data-k="lead_time" maxlength="80" placeholder="' + L("مثلاً: 14 يوماً", "e.g. 14 days") + '"></label>' +
             '<label class="f">' + L("العرض ساري حتى", "Valid until") + '<input data-k="validity" type="date" dir="ltr"></label>' +
             '<label class="f">' + L("أقل كمية (اختياري)", "Minimum order (optional)") + '<input data-k="moq" maxlength="60"></label></fieldset>' : '') +
-          '<p class="ferr" role="alert" hidden style="color:#B42318;font-weight:700;margin:0"></p><button class="btn btn-green" type="submit" style="align-self:flex-start">' + L("أرسل الرد عبر المنصة", "Send the answer through the platform") + '</button></form>';
+          '<p class="ferr" role="alert" hidden style="color:#B42318;font-weight:700;margin:0"></p><button class="btn btn-green" type="submit" style="align-self:flex-start">' + L("أرسل الرد عبر المنصة", "Send the answer through the platform") + '</button></form>' + relayBox(q.thread, q.ref);
       }).join("");
     }
   };
@@ -468,7 +480,7 @@ body.lg-on{overflow:hidden}
     var pb = e.target.closest("[data-po][data-step]"); if (pb) { poStep(pb); return; }
   });
   $("#panel").addEventListener("change", function (e) { if (e.target.id === "mkSel") { S.mk = e.target.value; render(); } if (e.target.id === "regSel") { S.reg = e.target.value; if (S.reg) S.mk = "local"; render(); } });
-  $("#panel").addEventListener("submit", function (e) { e.preventDefault(); if (e.target.id === "accF") { saveAcc(e.target); return; } if (e.target.getAttribute("data-rq")) { rqSend(e.target); return; } if (e.target.getAttribute("data-team")) teamSend(e.target); });
+  $("#panel").addEventListener("submit", function (e) { e.preventDefault(); if (e.target.id === "accF") { saveAcc(e.target); return; } if (e.target.getAttribute("data-rq")) { rqSend(e.target); return; } if (e.target.hasAttribute("data-relay")) { relaySend(e.target); return; } if (e.target.getAttribute("data-team")) teamSend(e.target); });
   render();
 })();
 </script>

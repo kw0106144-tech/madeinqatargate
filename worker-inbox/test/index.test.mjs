@@ -8,6 +8,7 @@ import worker, { store, ping, htmlToText, LIM } from "../src/index.js";
 import { D1 } from "../../functions/_tests/pay-helpers.mjs";
 import { inboxRun, messageOf } from "../../functions/_lib/inbox-auto.js";
 import { setIndex } from "../../functions/_lib/lookup.js";
+import { threadToken } from "../../functions/_lib/relay.js";
 
 setIndex({ factories: [], products: [], tenders: [], rfqs: [], projects: [], news: [], zones: [] });
 const INBOX = "inbox@reply.madeinqatar.qa", SITE = "https://madeinqatar.qa", MAILBOX = "info@madeinqatar.qa";
@@ -58,7 +59,8 @@ test("email(): one row of inbox_queue with what the decision reads, then the pin
     const H = JSON.parse(q.headers);
     assert.deepEqual(H.filter(h => h[0] === "authentication-results").map(h => h[1].split(";")[0]), ["mx.cloudflare.net", "mx.mailserver.example"], "topmost first");
     assert.ok(H.some(h => h[0] === "received-spf") && H.some(h => h[0] === "message-id" && h[1] === "<orig-123@sender.example>"));
-    assert.ok(!H.some(h => ["x-mailer", "received", "from", "to", "subject"].includes(h[0])), "only the headers the decision reads");
+    assert.ok(!H.some(h => ["x-mailer", "received", "from", "subject"].includes(h[0])), "only the headers the decision reads");
+    assert.ok(H.some(h => h[0] === "to" && h[1] === MAILBOX), "To is kept for the buyer ↔ supplier relay (inbox+<token>@…)");
     assert.deepEqual(JSON.parse(q.attachments), []);
     assert.deepEqual(n.calls, [{ url: SITE + "/api/mail/inbox-run", method: "POST", body: "{}" }]);
     // the same copy delivered twice is stored once (and not pinged again)
@@ -163,5 +165,29 @@ test("a relayed copy (the mail server sends it again through Resend): EVERY Auth
     assert.equal(n.mail[0].reply_to, MAILBOX);
     assert.ok(n.mail[0].text.includes(SITE + "/register.html") && n.mail[0].text.includes(SITE + "/?live=1"));
     assert.equal(env.DB.rows("SELECT COUNT(*) AS n FROM inbox_queue WHERE body != '' OR from_addr != '' OR reply_to != '' OR headers != ''")[0].n, 0, "nothing personal stays");
+  } finally { n.restore(); }
+});
+
+test("a reply to a buyer ↔ supplier thread (owner 2026-12-03): inbox+<token>@ and its To are stored; the site relays it to the other side, never the automatic answer", async () => {
+  const env = envOf({ AUTH_SECRET: "test-secret-not-real-0123456789", RESEND_API_KEY: "re_test_dummy", RELAY_SUBADDRESS: "1" }), n = net();
+  try {
+    const t0 = new Date().toISOString(), ref = "MQA-2026-000777", th = "abcdefghjkmnpqrs";
+    await env.DB.prepare("INSERT INTO inquiries (id, ref, kind, name, company, email, payload_json, created_at, updated_at) VALUES ('i1', ?, 'rfq', 'Salem', 'Buyer Co', 'buyer@buyer-co.example', ?, ?, ?)").bind(ref, JSON.stringify({ product: "Aluminium profiles", company: "Buyer Co" }), t0, t0).run();
+    await env.DB.prepare("INSERT INTO members (id, email, name, company, plan, plan_until, created_at) VALUES ('m1', 'sales@supplier.example', 'Ahmad', 'Supplier Works', 'basic', '2099-01-01T00:00:00Z', ?)").bind(t0).run();
+    await env.DB.prepare("INSERT INTO relay_threads (id, inquiry_ref, member_id, created_at) VALUES (?, ?, 'm1', ?)").bind(th, ref, t0).run();
+    const tok = await threadToken(env, th, "buyer"), to = INBOX.replace("@", "+" + tok + "@");
+    const REPLY = { from: "Salem <Buyer@Buyer-Co.example>", subject: "Re: Answer to your request " + ref, body: "We accept the price. When can you deliver?\n\nOn Mon, 1 Dec 2026, Made in Qatar Gate wrote:\n> the quote\n> 0501234567",
+      headers: ["Authentication-Results: mx.cloudflare.net; dkim=pass header.d=buyer-co.example; dmarc=pass header.from=buyer-co.example"], id: "<reply-1@buyer-co.example>" };
+    assert.equal((await worker.email(fakeEmail(REPLY, { from: "buyer@buyer-co.example", to }), env, ctxOf())).stored, true);
+    const q = env.DB.rows("SELECT * FROM inbox_queue")[0];
+    assert.equal(q.env_to, to); assert.ok(JSON.parse(q.headers).some(h => h[0] === "to"));
+    const r = (await inboxRun(env)).body;
+    assert.deepEqual([r.processed, r.answered, r.skipped], [1, 0, 1]);
+    assert.deepEqual(env.DB.rows("SELECT reason FROM inbox_queue").map(x => x.reason), ["relayed"]);
+    const toSup = n.mail.find(m => m.to[0] === "sales@supplier.example");
+    assert.ok(toSup, "the supplier is told"); assert.match(toSup.text, /We accept the price\. When can you deliver\?/); assert.doesNotMatch(toSup.text, /0501234567|wrote:/);
+    assert.ok(!JSON.stringify(toSup).includes("buyer-co.example"), "never the buyer's address");
+    assert.ok(!n.mail.some(m => m.to[0] === "buyer@buyer-co.example"), "no automatic answer to the writer");
+    assert.equal(env.DB.rows("SELECT body, via FROM relay_messages")[0].via, "email");
   } finally { n.restore(); }
 });
