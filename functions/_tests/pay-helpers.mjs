@@ -22,7 +22,7 @@ export class D1 {
 }
 export const ORIGIN = "https://madeinqatargate.pages.dev";
 export const OUTLET = "11111111-2222-4333-8444-555555555555";
-export const envOf = (over = {}) => ({ DB: new D1(), AUTH_SECRET: "test-secret-not-real-0123456789", ...over });
+export const envOf = (over = {}) => ({ DB: new D1(), AUTH_SECRET: "test-secret-not-real-0123456789", RELAY_EMAIL: "1", ...over });
 export const payEnv = (over = {}) => envOf({ NGENIUS_API_KEY: "dGVzdC1rZXktbm90LXJlYWwtMDAwMA==", NGENIUS_OUTLET_REF: OUTLET, ...over });
 export function req(path, { method = "GET", body, headers = {}, ip = "203.0.113.7" } = {}) {
   const h = { "CF-Connecting-IP": ip, ...headers };

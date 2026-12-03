@@ -50,4 +50,4 @@ export function mockResend({ status = 200, fail = false } = {}) {
   };
   return { sent, restore() { globalThis.fetch = real; }, code(i = sent.length - 1) { return (/\b(\d{6})\b/.exec(sent[i].body.text) || [])[1]; } };
 }
-export const env0 = (over = {}) => ({ DB: new D1(), AUTH_SECRET: "test-secret-not-real-0123456789", RESEND_API_KEY: "re_test_dummy_key", ...over });
+export const env0 = (over = {}) => ({ DB: new D1(), AUTH_SECRET: "test-secret-not-real-0123456789", RESEND_API_KEY: "re_test_dummy_key", RELAY_EMAIL: "1", ...over });

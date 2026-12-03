@@ -240,3 +240,10 @@ test("fail-soft without schema/relay.sql: the quote e-mail keeps the team's mail
     assert.equal(n.mail.length, before, "no automatic answer either");
   } finally { n.restore(); _resetRelayOn(); }
 });
+
+import { relayMailOn as _relayMailOnQa } from "../_lib/relay.js";
+test("Qatar: the relay Reply-To stays OFF until the owner sets RELAY_EMAIL = 1 (madeinqatar.qa has no Email Routing yet)", () => {
+  assert.equal(_relayMailOnQa({}), false);
+  assert.equal(_relayMailOnQa({ RELAY_EMAIL: "0" }), false);
+  assert.equal(_relayMailOnQa({ RELAY_EMAIL: "1" }), true);
+});

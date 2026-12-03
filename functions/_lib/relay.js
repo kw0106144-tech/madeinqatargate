@@ -95,7 +95,10 @@ export function relayAddress(env, tok) {
   if (!tok || !flagOn(env && env.RELAY_SUBADDRESS)) return box;
   const at = box.lastIndexOf("@"); return box.slice(0, at).split("+")[0] + "+" + tok + box.slice(at);
 }
-export const relayMailOn = env => !flagOff(env && env.RELAY_EMAIL);
+/* Qatar: OFF until the owner sets RELAY_EMAIL = 1. The site's mail domain madeinqatar.qa is not on Cloudflare yet (its Email Routing
+   for reply.madeinqatar.qa cannot exist), so a relay Reply-To would bounce; until then the team's mailbox stays in Reply-To and the
+   page messages (track page, dashboard) carry the relay. */
+export const relayMailOn = env => flagOn(env && env.RELAY_EMAIL);
 
 /* ---------- threads ---------- */
 const threadById = (env, id) => env.DB.prepare("SELECT * FROM relay_threads WHERE id = ?").bind(id).first();
