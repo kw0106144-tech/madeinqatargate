@@ -51,6 +51,7 @@ import { effPlan } from "./auth.js";
 import { dirIndex } from "./lookup.js";
 import { directoryContacts } from "./dir-contacts.js";
 import { tokensIn, relayInbound } from "./relay.js";
+import { mailSigns, suspiciousAlert, ATTACHMENT_SIGNS } from "./mail-guard.js";
 import { NAMES as N } from "./names.js";
 
 /* ---------- this platform ---------- */
@@ -387,7 +388,7 @@ export function messageOf(row) {
     subject: line(row && row.subject, LIM.subject), text: String((row && row.body) || ""),
   };
 }
-const no = why => ({ send: false, reason: why });
+const no = (why, extra) => ({ send: false, reason: why, ...(extra || {}) });
 /* the ORIGINAL writer of a queued message (the rules at the top) → {sender, displayName, relayed} | {why} */
 function originOf(env, m) {
   const H = m.headers;
@@ -420,9 +421,14 @@ export async function decide(env, row, nowMs = Date.now()) {
   const auth = relayed ? { ok: true, why: "", verified: false } : inboxAuth(H, sender, env); if (!auth.ok) return no(auth.why);
   let member = null;
   try { member = await env.DB.prepare("SELECT id, email, name, company, plan, plan_until FROM members WHERE email IN (?, ?) ORDER BY created_at LIMIT 1").bind(sender, to).first(); } catch (e) { member = null; }
-  const att = attachmentReason(m.attachments, { member: !!member }); if (att) return no(att);
+  const att = attachmentReason(m.attachments, { member: !!member });
   const body = stripQuoted(m.text);
-  if (phishingHit(m.subject + "\n" + body)) return no("phishing");
+  /* owner 2026-12-03: the shared rules (functions/_lib/mail-guard.js) — the attachments' bytes as the e-mail Worker judged them, phishing signs */
+  const signs = mailSigns({ ...m, text: body }, { sender, displayName, member: !!member, own: P.own });
+  if (att && !signs.some(s => ATTACHMENT_SIGNS.includes(s))) signs.unshift("dangerous_attachment");
+  if (att || signs.some(s => ATTACHMENT_SIGNS.includes(s))) return no("suspicious_attachment", { sender, signs });
+  if (phishingHit(m.subject + "\n" + body)) return no("phishing", { sender, signs: [...signs, "phishing"] });
+  if (signs.length) return no("phishing_signs", { sender, signs });
   return { send: true, to, sender, displayName, subject: m.subject, body, member, H, verified: auth.verified, relayed };
 }
 
@@ -453,10 +459,21 @@ async function relayRow(env, row, nowMs) {
   const b0 = bulkReason(m.headers, m.subject, { relayed: o.relayed }); if (b0) return done(b0);
   if (!o.relayed) { const auth = inboxAuth(m.headers, o.sender, env); if (!auth.ok) return done(auth.why); }
   const text = relayText(m.text);
-  if (phishingHit(m.subject + "\n" + text)) return done("phishing");
+  /* owner 2026-12-03: a dangerous attachment or phishing signs → not relayed (relay.js passes text only anyway), the team gets the reason */
+  const signs = mailSigns({ ...m, text }, { sender: o.sender, displayName: o.displayName, member: true, own: P.own });
+  if (attachmentReason(m.attachments, { member: true })) signs.push("dangerous_attachment");
+  const hit = phishingHit(m.subject + "\n" + text);
+  if (hit || signs.length) {
+    const why = signs.some(s => ATTACHMENT_SIGNS.includes(s)) ? "suspicious_attachment" : hit ? "phishing" : "phishing_signs";
+    await alertTeam(env, "relay", hit ? [...signs, "phishing"] : signs, o.sender, nowMs);
+    return done(why);
+  }
   const r = await relayInbound(env, { tokens, sender: o.sender, text, subject: m.subject, srcKey: "inbox:" + row.id, inReplyTo: msgId(hGet(m.headers, "message-id")) }, nowMs);
   return done(r.reason);
 }
+
+/* «⚠️ رسالة مشبوهة» to the team (functions/_lib/mail-guard.js): the reason, the place, the time and the sender's domain only; never throws */
+const alertTeam = (env, where, reasons, from, nowMs) => suspiciousAlert(env, { to: teamTo(env), platform: P, where, reasons, from, nowMs });
 
 /* ---------- the run: POST /api/mail/inbox-run[?limit=N] (public and idempotent; also inside followup-run) ---------- */
 const WIPE = "env_from = '', from_addr = '', from_name = '', reply_to = '', subject = '', headers = '', body = '', attachments = ''";
@@ -468,7 +485,10 @@ async function settle(env, id, status, reason, nowMs, extra = {}) {
 /* one row → {status: sent | skipped | failed, reason} */
 export async function processRow(env, row, nowMs = Date.now(), { contacts } = {}) {
   const d = await decide(env, row, nowMs);
-  if (!d.send) { await settle(env, row.id, "skipped", d.reason, nowMs); return { status: "skipped", reason: d.reason }; }
+  if (!d.send) {
+    if (d.signs && d.signs.length) await alertTeam(env, "inbox", d.signs, d.sender, nowMs);
+    await settle(env, row.id, "skipped", d.reason, nowMs); return { status: "skipped", reason: d.reason, ...(d.signs ? { signs: d.signs } : {}) };
+  }
   // one automatic answer per address per 7 days, a platform cap per local day — checked for the reason, then TAKEN in one statement
   const day = localDay(nowMs), t = new Date(nowMs).toISOString(), since = new Date(nowMs - LIM.perSenderDays * DAY).toISOString(), cap = capOf(env);
   const k1 = await keyHash(env, "inbox|" + emailKey(d.to)), k2 = await keyHash(env, "inbox|" + emailKey(d.sender));
@@ -535,7 +555,7 @@ export async function inboxRun(env, nowMs = Date.now(), { limit = 0, contacts } 
 const WHY = { sent: "أُرسل الرد / answered", recent_reply: "رُدّ عليه خلال 7 أيام / answered within 7 days", daily_cap: "حد اليوم / daily cap", own_address: "عنوان للمنصة / our own address", robot_sender: "مرسل آلي / robot sender",
   bulk: "قائمة بريدية / list or bulk", auto_submitted: "رسالة آلية / automatic mail", bounce: "إشعار تعذّر تسليم / bounce", spam_flag: "معلَّمة كمزعجة / flagged as spam", dmarc_fail: "فشل DMARC / DMARC fail", spf_fail: "فشل SPF / SPF fail",
   relay_unverified: "نسخة مُرحَّلة غير موثَّقة / relayed copy not authenticated", relay_no_reply_to: "نسخة مُرحَّلة بلا عنوان العميل / relayed copy without the customer's Reply-To",
-  suspicious_attachment: "مرفق مشبوه / suspicious attachment", phishing: "عبارات احتيال / phishing words", no_sender: "بلا مرسل صالح / no valid sender", stale: "انتظرت طويلاً / waited too long", feature_off: "الرد موقوف / switched off",
+  suspicious_attachment: "مرفق مشبوه / suspicious attachment", phishing: "عبارات احتيال / phishing words", phishing_signs: "علامات احتيال (رابط مضلِّل أو مرسل مقلِّد) / phishing signs (misleading link or lookalike sender)", no_sender: "بلا مرسل صالح / no valid sender", stale: "انتظرت طويلاً / waited too long", feature_off: "الرد موقوف / switched off",
   mail_off: "الإرسال غير مفعّل / mail is off", claimed: "عولجت في تشغيل آخر / taken by another run", interrupted: "انقطع الإرسال / interrupted", error: "خطأ / error",
   /* replies to a buyer ↔ supplier thread (relay.js) */
   relayed: "رد نُقل بين المشتري والمورّد / reply relayed between a buyer and a supplier", relay_duplicate: "رد نُقل من قبل / reply already relayed", relay_contact: "رد فيه بيانات تواصل: لم يُنقل / reply with contact details: not relayed",

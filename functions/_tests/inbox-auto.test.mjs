@@ -132,7 +132,7 @@ test("phishing «Payment Successful» with \"payment-receipt .pdf\" → no answe
     assert.equal(attachmentReason([{ filename: "", mimeType: "text/html", disposition: "attachment" }]), "suspicious_attachment");
     assert.equal(phishingHit("نرجو تحديث عنوان الشركة"), false);
     assert.equal(phishingHit("برجاء تأكيد حسابك وكلمة المرور"), true);
-    assert.equal(n.mail.length, 0);
+    assert.ok(n.mail.length > 0 && n.mail.every(x => /^⚠️ رسالة مشبوهة/.test(x.subject) && /^info@/.test(x.to[0]) && !x.attachments), "the team's alert only (owner 2026-12-03), never an answer");
   } finally { n.restore(); }
 });
 
@@ -403,7 +403,7 @@ test("every other rule holds for a relayed copy (the customer is judged, not the
     assert.equal(await why({ subject: "Payment Successful", body: "Your payment was successful." }), "phishing");
     assert.equal(await why({ atts: [["payment-receipt .pdf", "application/pdf", "attachment"]] }), "suspicious_attachment");
     assert.equal(await why({ at: T0 - 4 * DAY }), "stale");
-    assert.equal(n.mail.length, 0);
+    assert.ok(n.mail.length > 0 && n.mail.every(x => /^⚠️ رسالة مشبوهة/.test(x.subject) && /^info@/.test(x.to[0]) && !x.attachments), "the team's alert only (owner 2026-12-03), never an answer");
     // Feedback-ID is ignored on a relayed copy ONLY
     assert.equal(bulkReason([{ key: "feedback-id", value: "1.x:AmazonSES" }], "hello"), "bulk");
     assert.equal(bulkReason([{ key: "feedback-id", value: "1.x:AmazonSES" }], "hello", { relayed: true }), "");

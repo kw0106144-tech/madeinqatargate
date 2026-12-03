@@ -5,6 +5,7 @@
 // accepted here; the sender's network is rate-limited by a keyed hash (no raw IP is stored). A repeated send with the same client
 // key (`idem`, a random value the page makes once per form) returns the first answer instead of a second request.
 import { ApiError, needDb, line, lines, rid, token32, ipHash, keyHash, rateOk, nextSeq, pad6, uaeYear, noTable } from "./db.js";
+import { spamCheck, SPAM_MSG } from "./link-guard.js";
 import { cleanItems, qtyText } from "./rfq-items.js";
 
 /* yearly prices in QAR (approved by the owner 2026-11-28), no taxes (owner 2026-11-28) (register.part.py shows the same numbers) */
@@ -137,6 +138,9 @@ export function validate(body) {
   }
   if (items.length) f.items = items;
   if (hasCardNumber(FREE_TEXT.map(k => f[k] || "").concat(items.map(it => [it.name, it.qty, it.unit, it.specs, it.delivery].join(" "))))) throw new ApiError(400, "card_data", "يبدو أن أحد الحقول يحتوي رقم بطاقة؛ لا ترسل بيانات البطاقة هنا. / A field looks like a card number; do not send card details here.");
+  /* owner 2026-12-03: links together with spam / phishing wording, risky links, a flood of links → refused (the form says why) */
+  const sp = spamCheck([f.subject, f.message, f.products, f.activity].filter(Boolean).join("\n"));
+  if (sp.spam) throw new ApiError(400, "spam_suspected", SPAM_MSG, { reasons: sp.reasons });
   out.lang = body.lang === "en" ? "en" : "ar";
   out.source = body.source === "maryam" ? "maryam" : "form";
   out.page = line(body.page, 200).replace(/[^\w\-./#?=&%]/g, "");

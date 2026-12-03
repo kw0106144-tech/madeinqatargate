@@ -11,6 +11,8 @@
      dropped quietly; the original is in the mailbox either way.
    - Never logs an address, a subject or a text: only a reason word. */
 import PostalMime from "postal-mime";
+import { attachmentRisk } from "./file-guard.js";
+import { hrefMismatch, htmlLinks, linkRisk } from "./link-guard.js";
 
 export const LIM = Object.freeze({ raw: 10 * 1024 * 1024, body: 20000, subject: 300, name: 120, header: 2000, headers: 60, atts: 40, perDay: 3000 });
 /* the headers the decision reads (functions/_lib/inbox-auto.js), kept in the order of the message (topmost first). EVERY
@@ -29,6 +31,16 @@ const addr = v => { const s = String(v || ""), m = s.match(/<\s*([^<>\s]+@[^<>\s
 export const htmlToText = h => String(h || "").replace(/<(style|script)[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/<br\s*\/?>/gi, "\n").replace(/<\/(p|div|tr|li|h\d)>/gi, "\n").replace(/<[^>]+>/g, "")
   .replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\n{3,}/g, "\n\n").trim();
 async function sha256(s) { return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(s))))].map(b => b.toString(16).padStart(2, "0")).join(""); }
+/* owner 2026-12-03 («فحص لل spam او ال hack»): the row keeps the text only, so what needs the attachments' BYTES (a program behind «.pdf»,
+   a script inside an image, an encrypted archive, a macro document, a PDF with a script: ./file-guard.js) and the HTML's LINKS (a link whose
+   text shows one site and goes to another, a risky link behind «click here»: ./link-guard.js) is judged HERE and handed to the site as the
+   entry «x-mig-guard» of the headers (no real header of that name is kept: KEEP). The site decides (functions/_lib/mail-guard.js). */
+export function guardOf(p) {
+  const out = [];
+  try { const a = attachmentRisk(Array.isArray(p && p.attachments) ? p.attachments.slice(0, LIM.atts) : []); if (a) out.push(a); } catch (e) { /* the site still reads the names */ }
+  try { const h = String((p && p.html) || ""); if (h) { if (hrefMismatch(h)) out.push("href_mismatch"); if (htmlLinks(h).some(l => linkRisk(l.href).length)) out.push("risky_link"); } } catch (e) { /* best effort */ }
+  return out.join(",");
+}
 const noTable = e => /no such table|no such column/i.test(String((e && e.message) || e || ""));
 
 /* → {stored: true, id} | {stored: false, reason}; never throws */
@@ -44,6 +56,8 @@ export async function store(message, env, nowMs = Date.now()) {
     const H = (Array.isArray(p.headers) ? p.headers : []).filter(h => h && KEEP.includes(h.key)).slice(0, LIM.headers).map(h => [h.key, line(h.value, LIM.header)]);
     const rn = line((Array.isArray(p.replyTo) && p.replyTo[0] && p.replyTo[0].name) || "", LIM.name).replace(/[<>"]/g, "");
     if (rn) H.push(["reply-to-name", rn]);
+    const gd = guardOf(p);
+    if (gd) H.push(["x-mig-guard", gd]);
     const mid = line(p.messageId || (H.find(h => h[0] === "message-id") || [])[1] || "", 400).toLowerCase();
     const atts = (Array.isArray(p.attachments) ? p.attachments : []).slice(0, LIM.atts).map(a => [String((a && a.filename) || "").slice(0, 200), line(a && a.mimeType, 100).toLowerCase(), line(a && a.disposition, 20).toLowerCase()]);
     const t = new Date(nowMs).toISOString();

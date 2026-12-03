@@ -124,8 +124,11 @@ test("the two halves together: the Worker's row is answered ONCE by the site, wi
     const r = (await inboxRun(env)).body;
     assert.deepEqual([r.processed, r.answered, r.skipped], [4, 1, 3]);
     assert.deepEqual(env.DB.rows("SELECT reason FROM inbox_queue ORDER BY id").map(x => x.reason), ["sent", "bulk", "suspicious_attachment", "relay_no_reply_to"]);   // our own From with no customer in Reply-To
-    assert.equal(n.mail.length, 1);
-    const s = n.mail[0];
+    /* owner 2026-12-03: the phishing receipt brings the team's «⚠️ رسالة مشبوهة» (reason only); the writer gets no answer */
+    const alerts = n.mail.filter(m => /^⚠️ رسالة مشبوهة/.test(m.subject));
+    assert.equal(alerts.length, 1); assert.ok(/^info@/.test(alerts[0].to[0]) && !alerts[0].attachments);
+    assert.equal(n.mail.length, 2);
+    const s = n.mail.find(m => !alerts.includes(m));
     assert.deepEqual(s.to, ["gulfalu2010@gmail.com"], "the writer: a Reply-To on a free-mail domain is another person's mailbox");
     assert.equal(s.reply_to, MAILBOX);
     assert.ok(s.text.includes(SITE + "/register.html") && s.text.includes(SITE + "/?live=1"));

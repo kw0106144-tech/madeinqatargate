@@ -8,6 +8,7 @@
 //   POST /api/pay/reject {i, k, reason}                       → receipts rejected, invoice stays open, customer e-mailed the reason
 // The review key k = hex HMAC-SHA256(AUTH_SECRET, "activate|" + invoice id): unguessable, sent only in the team e-mail, compared in
 // constant time. A GET never changes anything (mail scanners open links). Every action is written to pay_audit.
+import { checkFile, logRefusal, servedHeaders } from "./file-guard.js";
 import { ApiError, needDb, line, lines, now, rid, ipHash, rateOk, safeEq, TOKEN_RX } from "./db.js";
 import { sendMail, bilingual, mailOn } from "./mail.js";
 import { activate, activationState } from "./pay-activate.js";
@@ -101,6 +102,10 @@ export async function submitProof(env, request, origin, body, wait) {
   if (d.bytes.length > MAX_PROOF) throw new ApiError(413, "too_large", "الملف أكبر من 1.6 ميجابايت. / The file is larger than 1.6 MB.");
   const mime = sniff(d.bytes);
   if (!mime || mime !== declared) throw new ApiError(415, "bad_type", "نوع الملف غير مقبول: صورة (JPG أو PNG أو WEBP) أو PDF فقط. / File type not accepted: an image (JPG, PNG or WEBP) or a PDF only.");
+  /* owner 2026-12-03: the shared byte rules (functions/_lib/file-guard.js) — a script or a program hidden in the image, a PDF with a script,
+     an automatic action or an embedded file, a protected PDF, a double extension or hidden characters in the name → refused */
+  const g = await checkFile(d.bytes, { allow: Object.keys(MIMES), max: MAX_PROOF, name: body && body.name, declared });
+  if (!g.ok) { logRefusal("pay-proof", g); throw new ApiError(g.status, g.code === "too_large" ? "too_large" : "unsafe_file", g.error, { why: g.code }); }
   if (!(await rateOk(env, "proofinv|" + inv.id, 8, 86400))) throw new ApiError(429, "rate_limited", "محاولات رفع كثيرة لهذه الفاتورة، حاول غداً أو تواصل معنا. / Too many uploads for this invoice; try tomorrow or contact us.");
   const ps = await proofsOf(env, inv.id), hash = await bytesHash(d.bytes);
   const pending = ps.filter(p => p.status === "pending");
@@ -172,7 +177,7 @@ export async function proofFile(env, request, url) {
   const p = await env.DB.prepare("SELECT mime, size, data FROM pay_proofs WHERE invoice_id = ? ORDER BY created_at, rowid LIMIT 1 OFFSET ?").bind(inv.id, n - 1).first();
   if (!p || !MIMES[p.mime]) throw new ApiError(404, "not_found", "not found");
   const b = toBytes(p.data);
-  return new Response(b, { status: 200, headers: { "Content-Type": p.mime, "Content-Length": String(b.length), "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
+  return new Response(b, { status: 200, headers: { ...servedHeaders(p.mime), "Content-Type": p.mime, "Content-Length": String(b.length), "Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
     "Content-Disposition": `inline; filename="${inv.no}-receipt-${n}.${MIMES[p.mime]}"`, "X-Robots-Tag": "noindex, nofollow" } });
 }
 
