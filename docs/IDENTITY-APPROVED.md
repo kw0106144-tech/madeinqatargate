@@ -14,11 +14,10 @@ Federation of GCC Industries. Launched in 2020, it is the first platform that he
 worldwide, and brings Qatari products to an advanced market share."
 
 ## 2) رسمية، وليست خاصة (صاحب المنصة 2026-11-28)
-«منصة صنع في قطر منصة رسمية تابعة لاتحاد الصناعات لدول مجلس التعاون الخليجي، المسؤول عن الترويج للمنتجات الوطنية.»
-English: "Made in Qatar Gate is an official platform affiliated with the Federation of GCC Industries, which is responsible for promoting
-national products."
+«منصة صنع في قطر منصة رسمية تابعة لاتحاد الصناعات لدول مجلس التعاون الخليجي.»
+English: "Made in Qatar Gate is an official platform affiliated with the Federation of GCC Industries."
 
-- لا تُوصف المنصة أبداً بأنها «خاصة» أو «مستقلة».
+- صاحب المنصة 2026-12-04: «هي بس تعريف واحد – المنصة رسمية تابعة لاتحاد الصناعات بدول مجلس التعاون الخليجي، بدون كلام كتير». المساعدين بيقولوا الجملة دي بس لما حد يسأل «رسمية ولا خاصة؟»، من غير أي كلام زيادة.
 - لا تُكتب جمل نفي عن طبيعة المنصة («ليست جهة حكومية»، «ليست جهة مشتريات حكومية» …): صاحب المنصة شالها من كل المنصات. المسموح هو
   الوصف الإيجابي لما تفعله المنصة، وأن التقديم على المناقصات يتم عبر البوابات الرسمية. ولا جمل «لا نضمن / لا ترسي» في المركز القانوني ولا عند المساعدين
   (صاحب المنصة 2026-12-04: «شيلهم كلهم من المركز القانوني والشخصيات»).
