@@ -3,6 +3,7 @@
 // وضيف عليها كمان made in كلها». The Desk calls it every few minutes with the header X-Hub-Key; only the SHA-256 of that key lives here
 // (the key itself is on the Desk's server, never in this repository). Nothing is written: the platform's own flow (routing to members,
 // quotes, orders, follow-ups) is untouched. Without D1 it answers 503 db_off like the other APIs.
+import { tenderAction } from "../_lib/tenderhub.js";
 const KEY_SHA256 = "8296e714f96bcc8f10dda07b6dcf8b0bc6df07942266e640667c78b8b22a21eb";
 const H = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: H });
@@ -18,6 +19,12 @@ export async function onRequest(context) {
   if (!key || !safeEq(await sha256(key), KEY_SHA256)) return json(403, { ok: false, error: "key" });
   const action = url.searchParams.get("action") || "";
   if (action === "health") return json(200, { ok: true });
+  /* the Tender Desk (functions/_lib/tenderhub.js): tenders and «طلب مناقصة محددة» requests */
+  if (/^t(meta|list|get|save|hide|revert|reqs)$/.test(action)) {
+    if (!env.DB || typeof env.DB.prepare !== "function") return json(503, { ok: false, error: "db_off" });
+    try { let b = {}; try { b = await request.json(); } catch (e) { b = {}; } return json(200, await tenderAction(action, b || {}, env, url.origin, request.headers.get("X-Hub-User") || "desk")); }
+    catch (e) { if (e && e.status) return json(200, { ok: false, error: e.code || "invalid", field: e.extra && e.extra.field, msg: String(e.message || "").slice(0, 200) }); console.error("tenderhub", action, e && e.message); return json(500, { ok: false, error: "error" }); }
+  }
   if (action !== "list") return json(200, { ok: false, error: "not_supported" });
   if (!env.DB || typeof env.DB.prepare !== "function") return json(503, { ok: false, error: "db_off" });
   try {

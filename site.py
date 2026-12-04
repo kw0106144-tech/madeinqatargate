@@ -10,6 +10,7 @@ for _d in ('data', 'img', 'media'):
 FAC_ICON = "data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 48 48%27%3E%3Crect width=%2748%27 height=%2748%27 rx=%2710%27 fill=%27%23E6F2EB%27/%3E%3Cpath d=%27M8 38V22l9 6v-6l9 6v-6l9 6V12h5v26z%27 fill=%27%23005A2B%27/%3E%3C/svg%3E"  # quote-free: it is injected inside JS string literals and HTML attributes
 pass  # Qatar: logo-site.png is the Made in Qatar Gate logo (kept as is)
 exec(open(B + 'pages.part.py', encoding='utf-8').read())
+exec(open(B + 'treq.part.py', encoding='utf-8').read())  # tender-request.html: «طلب مناقصة محددة» (the operator's Tender Desk)
 exec(open(B + 'projects.part.py', encoding='utf-8').read())
 exec(open(B + 'leads2.part.py', encoding='utf-8').read())
 exec(open(B + 'register.part.py', encoding='utf-8').read())
@@ -163,7 +164,7 @@ def header(active):
             items += ('<div class="dd"><a href="%s"%s>%s</a><div class="menu' + (' wide' if len(sub) > 9 else '') + '">%s</div></div>') % (href, cls, name, ''.join('<a href="%s">%s</a>' % (h, n) for n, h in sub))
         else:
             items += '<a href="%s"%s>%s</a>' % (href, cls, name)
-    util = ('<div class="util"><div class="wrap"><div class="g"><a href="contact.html">✉ info@madeinqatar.qa</a><a href="contact.html" dir="ltr">+974 4402 3000</a><a href="suppliers.html">🏭 الموردون</a><a href="outlets.html">🏬 منافذ البيع</a><a href="contact.html#rfq-form">📝 إرسال طلب عرض</a></div>'
+    util = ('<div class="util"><div class="wrap"><div class="g"><a href="contact.html">✉ info@madeinqatar.qa</a><a href="contact.html" dir="ltr">+974 4402 3000</a><a href="suppliers.html">🏭 الموردون</a><a href="outlets.html">🏬 منافذ البيع</a><a href="contact.html#rfq-form">📝 إرسال طلب عرض</a><a href="tender-request.html">📌 طلب مناقصة محددة</a></div>'
             '<div class="g"><span id="hijri"></span><span id="greg" class="num"></span><span id="clk" class="num"></span><button type="button" id="fsUp" aria-label="تكبير الخط">A+</button><button type="button" id="fsDn" aria-label="تصغير الخط">A−</button><button type="button" id="thm" aria-label="الوضع الليلي">◐</button><button type="button" id="lng" class="lng"><span class="l-en" lang="en" dir="ltr">' + FLAG_US + 'English</span><span class="l-ar" hidden translate="no">' + FLAG_QA + 'العربية</span></button></div></div></div>')
     return (util + '<header class="site-hdr"><div class="wrap"><a class="brand" href="home.html" aria-label="منصة صنع في قطر"><img src="img/logo-site.png" alt="منصة صنع في قطر"></a>'
             '<button class="menu-btn2" id="menuBtn2" type="button" aria-label="القائمة" aria-expanded="false">☰</button>'
