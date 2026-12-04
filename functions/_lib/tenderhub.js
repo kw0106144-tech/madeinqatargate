@@ -20,8 +20,13 @@ async function tenders(env, origin) {
   if (CACHE && Date.now() - CACHE.at < 300e3) return CACHE.rows;
   const req = new Request(new URL("/data/oldtend.js", origin).toString());
   const r = env.ASSETS && typeof env.ASSETS.fetch === "function" ? await env.ASSETS.fetch(req) : await fetch(req);
-  const t = await r.text(), i = t.indexOf("window.MIGTEND="), j = t.lastIndexOf("]");
-  const rows = i >= 0 && j > i ? JSON.parse(t.slice(i + 15, j + 1)) : [];
+  const t = await r.text(), i = t.indexOf("window.MIGTEND=");
+  let rows = [];
+  if (i >= 0) {   /* the array literal: brackets counted outside strings (more statements may follow it) */
+    let d = 0, q = false, k = i + 15;
+    for (; k < t.length; k++) { const c = t[k]; if (q) { if (c === "\\") k++; else if (c === '"') q = false; continue; } if (c === '"') q = true; else if (c === "[") d++; else if (c === "]" && --d === 0) break; }
+    rows = JSON.parse(t.slice(i + 15, k + 1));
+  }
   CACHE = { at: Date.now(), rows };
   return rows;
 }
