@@ -140,7 +140,7 @@
   function inYear() { var d = new Date(Date.now() + 365 * 864e5); return d.toISOString().slice(0, 10); }
   function form(kind, m) {
     var h = '<form class="ad-form" data-form="' + kind + '"' + (m && m.id ? ' data-id="' + esc(m.id) + '"' : "") + " novalidate><h3>";
-    if (kind === "add") h += T("إضافة عضو جديد", "Add a new member") + "</h3>" + '<p class="ad-m">' + T("بعد الإضافة يدخل العضو بالبريد الذي تكتبه هنا (رمز يصله على البريد)، دون كلمة سر.", "After this, the member signs in with the e-mail written here (a code reaches that e-mail), without a password.") + "</p>";
+    if (kind === "add") h += T("إضافة عضو جديد", "Add a new member") + "</h3>" + '<p class="ad-m">' + T("يدخل العضو بالبريد الذي تكتبه هنا (رمز يصله على البريد، دون كلمة سر) بعد أن تكون له باقة فقط: لا حساب من غير دفع.", "The member signs in with the e-mail written here (a code reaches that e-mail, no password) only once he has a plan: no account without payment.") + "</p>";
     else if (kind === "edit") h += T("تعديل بيانات ", "Edit ") + esc(m.company || m.email) + "</h3>";
     else h += T("تفعيل / تمديد الباقة يدوياً — ", "Set / extend the plan by hand — ") + esc(m.company || m.email) + "</h3>" + '<p class="ad-m">' + T("يُسجّل «تفعيل يدوي من الإدارة» في سجل العمليات وسجل الدفع. استخدمه بعد تأكدك من الدفع أو لقرار من الإدارة.", "It is recorded as «manual activation by the admin» in the audit log and the payment log. Use it once the payment is confirmed or on a management decision.") + "</p>";
     h += '<div class="ad-fg">';
@@ -153,7 +153,8 @@
         + field("products", "المنتجات / النشاط (تُطابق بها طلبات المشترين)", "Products / activity (matched with buyer requests)", m && m.products, "area")
         + field("note", "ملاحظة داخلية (لا تُنشر)", "Internal note (never public)", m && m.note, "text", ' maxlength="500"');
     }
-    if (kind !== "edit") h += field("plan", "الباقة", "Plan", "", "select", opts(["visitor", "profile", "basic", "premium", "partner", "strategic"], m ? m.plan_saved : "visitor", plan)) + field("until", "تنتهي في", "Ends on", m && m.plan_until && m.plan_until > new Date().toISOString() ? day(m.plan_until) : inYear(), "date", ' dir="ltr"');
+    if (kind !== "edit") h += field("plan", "الباقة", "Plan", "", "select", opts(["visitor", "profile", "basic", "premium", "partner", "strategic"], m ? m.plan_saved : "visitor", plan)) + field("until", "تنتهي في", "Ends on", m && m.plan_until && m.plan_until > new Date().toISOString() ? day(m.plan_until) : inYear(), "date", ' dir="ltr"')
+      + field("reason", "سبب التفعيل اليدوي أو رقم الإيصال / الفاتورة (مطلوب مع أي باقة)", "Reason for the manual activation, or the receipt / invoice number (required with any plan)", "", "text", ' maxlength="200"');
     return h + '</div><p class="ad-er" role="alert" hidden></p><div class="ad-bar"><button class="btn btn-green" type="submit">' + T("حفظ", "Save") + '</button><button class="btn btn-line" type="button" data-cancel>' + T("إلغاء", "Cancel") + "</button></div></form>";
   }
   function showForm(kind, id, pre) { var host = D.getElementById("admForm"); if (!host) return; host.innerHTML = form(kind, id ? memberById(id) : pre || null); try { host.querySelector("input,select").focus(); } catch (x) {} host.scrollIntoView({ block: "start" }); }
@@ -164,7 +165,8 @@
     if (kind === "plan" || kind === "add") { if (b.plan === "visitor") delete b.until; }
     if (kind === "add" && !b.plan) delete b.plan;
     var path = kind === "add" ? "/members" : kind === "edit" ? "/members/" + encodeURIComponent(id) : "/members/" + encodeURIComponent(id) + "/plan";
-    if (kind === "plan") b = { plan: b.plan, until: b.until };
+    if (kind === "plan") b = { plan: b.plan, until: b.until, reason: b.reason };
+    if ((kind === "plan" || kind === "add") && b.plan && b.plan !== "visitor" && String(b.reason || "").length < 3) { er.hidden = false; er.textContent = T("اكتب سبب التفعيل اليدوي أو رقم الإيصال / الفاتورة.", "Write the reason for the manual activation, or the receipt / invoice number."); return; }
     S.busy = true; f.querySelector("button[type=submit]").disabled = true;
     api(path, b).then(function () { S.busy = false; load(); }, function (e) { S.busy = false; f.querySelector("button[type=submit]").disabled = false; er.hidden = false; er.textContent = pick(e); });
   }

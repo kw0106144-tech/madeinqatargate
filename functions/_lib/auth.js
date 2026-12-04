@@ -17,8 +17,9 @@
    in a day lock it until the next day. Requests: 5 codes / address / hour, 10 / day, 20 / network / hour, 300 / hour in all;
    verify: 30 attempts / network / 10 minutes. Rate-limit keys are keyed hashes (no address, no IP is stored in auth_rl; a network
    is an IPv4 address or an IPv6 /64). Compares of hashes and signatures are constant-time. Nothing here logs an address or a code.
-   Accounts: the member row of a mailbox is created at its first verified sign-in (plan "visitor"), never at /request — so /request
-   tells nobody whether an address is registered.
+   Accounts (owner 2026-12-04: «مفيش حساب من غير دفع»): only a paid member (activatePlan below, after a paid invoice or the owner's audited
+   manual activation) or a staff mailbox gets a session; everyone else gets 403 not_registered at /verify, after a correct code (see mayEnter).
+   /request sends the code to any address and answers the same, so it tells nobody whether an address is a member.
    Token: v2.<b64url(member id)>.<session id (32 hex)>.<exp (unix s)>.<HMAC(AUTH_SECRET, v2|id|sid|exp)>, 30 days; the session table
    holds only SHA-256 of the session id, so a database copy opens no session; logout revokes it.
 
@@ -169,7 +170,7 @@ export async function authMember(req, env, token) {
   if (!s || s.member_id !== t.memberId || s.revoked_at || s.expires_at < now()) return null;
   const m = await byId(env, t.memberId);
   if (!m) return null;
-  if (!(await mayEnter(env, m.email))) return null; // a session from before the «registered companies only» rule ends here
+  if (!(await mayEnter(env, m.email))) return null; // a session of somebody who is no longer allowed (unpaid, paused) ends here
   const hourAgo = iso(Date.now() - 3600000);
   if (!s.last_seen_at || s.last_seen_at < hourAgo) await env.DB.prepare("UPDATE auth_sessions SET last_seen_at = ? WHERE sid_hash = ?").bind(now(), sh).run();
   m._sid_hash = sh;
@@ -240,9 +241,6 @@ export async function handleAuth(req, env) {
   }
 }
 
-/* Who may sign in (owner, 2026-11-26: «دخلني منغير مايقولي اشترك»): only a company that registered on the platform — a registration
-   request (inquiries kind 'signup') from this e-mail, or a member whose plan the payment activated. Anyone else gets a clear
-   «سجّل شركتك أولاً» and no code (a registered company is not a secret: the directory lists them). */
 /* the owner's / team's mailboxes that open /admin (functions/_lib/admin.js): the Pages variable ADMIN_EMAILS (comma separated), else the
    platform's own inbox TEAM_EMAIL (default below). They sign in with the same e-mail code; nobody else is an admin. */
 export const ADMIN_DEFAULT = "info@madeinqatar.qa";
@@ -255,24 +253,31 @@ export const isAdminEmail = (env, email) => adminEmails(env).includes(String(ema
 export async function isPaused(env, memberId) {
   try { return !!(await env.DB.prepare("SELECT paused FROM member_admin WHERE member_id = ?").bind(memberId).first("paused")); } catch (e) { return false; }
 }
-async function mayEnter(env, email) {
-  if (isAdminEmail(env, email)) return true;
+/* Who may sign in (owner 2026-12-04: «مفيش حساب من غير دفع»). The directory's companies (imported profiles and products) are DATA, not
+   clients: an account opens only after payment, with exactly the rights of the paid plan. Allowed:
+     - the owner's / team's mailboxes (adminEmails above);
+     - a member whose plan a paid invoice activated (functions/_lib/pay-activate.js), or the owner by hand from /admin (audited) — also
+       once the plan has ended (plan_until past), so he can sign in and renew (his dashboard says «انتهى»; effPlan() gives him nothing);
+   and nobody else: a registration request alone (inquiries kind 'signup', invoice not paid) opens nothing, and a row the owner added
+   without a plan opens nothing. A paused member never. /request answers the same for every address (the code is sent to any address,
+   so it tells nobody who is a member); the refusal comes only at /verify, after a correct code, so only the mailbox's owner learns it. */
+/* → "ok" | "paused" | "none" */
+export async function entryOf(env, email) {
+  if (isAdminEmail(env, email)) return "ok";
   try {
-    const p = await env.DB.prepare("SELECT a.paused, a.added_by FROM member_admin a JOIN members m ON m.id = a.member_id WHERE m.email = ?").bind(email).first();
-    if (p && p.paused) return false;
-    if (p && p.added_by) return true;   // added by the owner from /admin
+    const p = await env.DB.prepare("SELECT a.paused FROM member_admin a JOIN members m ON m.id = a.member_id WHERE m.email = ?").bind(email).first();
+    if (p && p.paused) return "paused";
   } catch (e) { /* no member_admin table yet */ }
   try {
     const m = await env.DB.prepare("SELECT plan FROM members WHERE email = ?").bind(email).first();
-    if (m && m.plan && m.plan !== "visitor") return true;
+    if (m && m.plan && m.plan !== "visitor") return "ok";   // paid (in force or ended: he renews); the owner's manual plan included
   } catch (e) { /* no members table yet */ }
-  try {
-    const q = await env.DB.prepare("SELECT 1 AS ok FROM inquiries WHERE email = ? AND kind = 'signup' LIMIT 1").bind(email).first();
-    if (q) return true;
-  } catch (e) { /* no inquiries table yet */ }
-  return false;
+  return "none";
 }
-const NOT_REG = () => err(403, "not_registered", "هذا البريد غير مسجّل في المنصة. سجّل شركتك أولاً من صفحة التسجيل، وبعدها ادخل بنفس البريد. / This e-mail is not registered on the platform. Register your company first on the registration page, then sign in with the same e-mail.", { register_url: "/register.html" });
+export const mayEnter = async (env, email) => (await entryOf(env, email)) === "ok";
+export const NOT_MEMBER_MSG = "هذا البريد ليس عضواً في المنصة بعد. سجّل شركتك واختر باقتك وادفع الرسوم، ويُفتح حسابك بعد تأكيد الدفع (إن كنت دفعت بالفعل فسيُفتح فور تأكيد الفريق لوصول المبلغ، ويصلك بريد بذلك). / This e-mail is not a member yet: register your company, choose a package and pay; your account opens after payment (if you have already paid, it opens as soon as the team confirms the amount, and you receive an e-mail).";
+const NOT_REG = () => err(403, "not_registered", NOT_MEMBER_MSG, { register_url: "/register.html" });
+const PAUSED = () => err(403, "paused", "هذا الحساب موقوف مؤقتاً من إدارة المنصة. تواصل مع فريق المنصة. / This account is paused by the platform's management. Please contact the platform team.");
 
 async function requestCode(req, env) {
   const b = await readJson(req); const be = bodyErr(b); if (be) return be;
@@ -287,7 +292,7 @@ async function requestCode(req, env) {
     || !(await rateOk(env, await rlKey(env, "emd", key), CODES_PER_EMAIL_DAY, 86400))) return err(429, "rate_limited", "محاولات كثيرة، حاول لاحقاً / too many codes, try again later");
   // one budget of code e-mails per hour for the whole site (protects the Resend quota and the sender's reputation)
   if (!(await rateOk(env, "global", Math.max(10, parseInt(env.AUTH_CODES_PER_HOUR, 10) || CODES_GLOBAL_HOUR), 3600))) return err(429, "rate_limited", "طلبات كثيرة الآن، حاول بعد دقائق / too many sign-in requests right now, try again in a few minutes");
-  if (!(await mayEnter(env, email))) return NOT_REG();
+  /* no membership check here (owner 2026-12-04): the same answer for every address; /verify refuses a non-member after a correct code */
   const code = sixDigits(), t = Date.now();
   await env.DB.prepare("UPDATE auth_codes SET used_at = ? WHERE email = ? AND used_at = ''").bind(iso(t), email).run(); // only the newest code works
   const ins = await env.DB.prepare("INSERT INTO auth_codes (email, code_hash, ip_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)").bind(email, await codeHash(env, email, code), ih, iso(t), iso(t + CODE_MIN * 60000)).run();
@@ -323,8 +328,9 @@ async function verify(req, env) {
   }
   const used = await env.DB.prepare("UPDATE auth_codes SET used_at = ? WHERE id = ? AND used_at = ''").bind(t, row.id).run();
   if (!used.meta || used.meta.changes !== 1) return err(401, "invalid_code", "الرمز غير صحيح أو انتهت صلاحيته / invalid or expired code");
-  // one account per mailbox: the row is created now (first sign-in) or reused (an earlier sign-in, or a plan the payment module activated)
-  if (!(await mayEnter(env, row.email))) return NOT_REG();
+  // only a paying member (or staff) gets a session: «مفيش حساب من غير دفع»; the row is reused (a plan the payment module activated)
+  const may = await entryOf(env, row.email);
+  if (may !== "ok") return may === "paused" ? PAUSED() : NOT_REG();
   const m = await ensureMember(env, row.email, t);
   await env.DB.prepare("UPDATE members SET last_login = ? WHERE id = ?").bind(t, m.id).run();
   return json(await issueSession(env, await byId(env, m.id)));

@@ -92,7 +92,8 @@
     var c = String((e && e.code) || ""), s = e && e.status;
     if (c === "offline") return OFFMSG();
     if (c === "mail_off" || c === "auth_off" || c === "db_off" || s === 503) return T("الدخول بالبريد الإلكتروني يُفتح قريباً جداً. شكراً لصبرك، حاول مرة أخرى بعد قليل.", "E-mail sign-in opens very soon. Thank you for your patience — please try again a little later.");
-    if (c === "not_registered") return T("هذا البريد غير مسجّل في المنصة. سجّل شركتك أولاً من صفحة «التسجيل»، وبعدها ادخل بنفس البريد.", "This e-mail is not registered on the platform. Register your company first on the «Registration» page, then sign in with the same e-mail.");
+    if (c === "not_registered") return T("هذا البريد ليس عضواً في المنصة بعد. سجّل شركتك واختر باقتك وادفع الرسوم، ويُفتح حسابك بعد تأكيد الدفع. إن كنت دفعت بالفعل فسيُفتح فور تأكيد الفريق لوصول المبلغ.", "This e-mail is not a member yet: register your company, choose a package and pay; your account opens after payment. If you have already paid, it opens as soon as the team confirms the amount.");
+    if (c === "paused") return T("هذا الحساب موقوف مؤقتاً من إدارة المنصة. تواصل مع فريق المنصة.", "This account is paused by the platform's management. Please contact the platform team.");
     if (c === "invalid_email") return T("اكتب بريداً إلكترونياً صحيحاً.", "Enter a valid e-mail address.");
     if (c === "locked") return T("محاولات خاطئة كثيرة لهذا البريد اليوم. حاول مرة أخرى غداً.", "Too many wrong codes for this address today. Please try again tomorrow.");
     if (c === "too_many_attempts") return T("محاولات كثيرة لهذا الرمز. اطلب رمزاً جديداً.", "Too many attempts for this code. Please ask for a new one.");
@@ -163,6 +164,7 @@
     function say(text, ok) { var e = el("er"), s = el("st"); if (e) e.textContent = ok ? "" : String(text || ""); if (s) s.textContent = ok ? String(text || "") : ""; }
     function shown(e) { if (e && e.scrollIntoView) try { e.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch (x) {} }
     function bad(text, inp) { say(text); if (inp) { inp.setAttribute("aria-invalid", "true"); try { inp.focus(); } catch (e) {} } shown(el("er")); }
+    function regLink() { var e = el("er"); if (!e) return; var a = document.createElement("a"); a.href = "register.html"; a.style.display = "block"; a.style.marginTop = "6px"; a.style.textDecoration = "underline"; a.textContent = T("سجّل شركتك واختر باقتك ←", "Register your company and choose a package →"); e.appendChild(a); }
     function busy(f, on, label) {
       var b = f.querySelector(".mig-go"); if (!b) return;
       if (on) { if (!b.hasAttribute("data-l")) b.setAttribute("data-l", b.textContent); b.textContent = label; } else if (b.hasAttribute("data-l")) { b.textContent = b.getAttribute("data-l"); b.removeAttribute("data-l"); }
@@ -238,7 +240,11 @@
           pend(null); clearInterval(cdT); session(j); if (gone) return;
           step = "done"; busy(f, true, T("تم الدخول ✓", "Signed in ✓"));
           if (o.onDone) o.onDone(j.member, j);
-        }, function (x) { if (gone) return; busy(f, false); bad(codeErr(x), inp); try { inp.select(); } catch (e2) {} });
+        }, function (x) {
+          if (gone) return; busy(f, false); bad(codeErr(x), inp); try { inp.select(); } catch (e2) {}
+          /* not a paying member (owner 2026-12-04 «مفيش حساب من غير دفع»): the way to the registration, and no pending code to come back to */
+          if (x && x.code === "not_registered") { pend(null); regLink(); }
+        });
       });
       if (focus !== false) focusLater(inp);
     }

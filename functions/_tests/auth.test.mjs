@@ -1,7 +1,7 @@
 // node --test functions/_tests/auth*.test.mjs — e-mail code sign-in, sessions, /api/me, activatePlan. Resend is mocked: no real e-mail.
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { handleAuth, handleMe, activatePlan, authMember, memberOut, emailKey, ipNet, safeEq } from "../_lib/auth.js";
+import { handleAuth, handleMe, activatePlan, authMember, memberOut, emailKey, ipNet, safeEq, ADMIN_DEFAULT } from "../_lib/auth.js";
 import { onRequest as authRoute } from "../api/auth/[[path]].js";
 import { onRequest as meRoute } from "../api/me/[[path]].js";
 import { call, req, env0, mockResend, D1 } from "./auth-helpers.mjs";
@@ -54,9 +54,11 @@ test("request → e-mail with a 6-digit code from Qatar sender; verify → token
   // the code is never stored in clear
   const row = await env.DB.prepare("SELECT * FROM auth_codes").first();
   assert.ok(!JSON.stringify(row).includes(rs.code()));
-  // no account exists before the code is verified (no enumeration through /request)
-  assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM members").first("n"), 0);
-  const v = await A(env, "/verify", { method: "POST", body: { email: "owner@factory.qa", code: rs.code() } });
+  // /request creates no account (no enumeration through /request)
+  const before = await env.DB.prepare("SELECT COUNT(*) AS n FROM members").first("n"), code1 = rs.code();
+  await A(env, "/request", { method: "POST", body: { email: "nobody.new@factory.example" } });
+  assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM members").first("n"), before);
+  const v = await A(env, "/verify", { method: "POST", body: { email: "owner@factory.qa", code: code1 } });
   assert.equal(v.status, 200);
   assert.match(v.data.token, /^v2\.[A-Za-z0-9_-]+\.[a-f0-9]{32}\.\d+\.[A-Za-z0-9_-]+$/);
   assert.equal(v.data.member.email, "owner@factory.qa");
@@ -205,11 +207,11 @@ test("POST /api/me updates the member's own name, company and phone", async () =
 test("activatePlan: creates the member when needed, the next sign-in finds the plan; validation; expiry → visitor", async () => {
   const env = env0();
   const until = new Date(Date.now() + 365 * 86400000).toISOString();
-  const a = await activatePlan(env, "Payer@Factory.QA", "premium", until);
-  assert.equal(a.ok, true); assert.equal(a.created, true); assert.equal(a.member.plan, "premium"); assert.equal(a.member.email, "payer@factory.qa");
-  const s = await signIn(env, "payer@factory.qa");
+  const a = await activatePlan(env, "Buyer.Paid@Factory.QA", "premium", until);
+  assert.equal(a.ok, true); assert.equal(a.created, true); assert.equal(a.member.plan, "premium"); assert.equal(a.member.email, "buyer.paid@factory.qa");
+  const s = await signIn(env, "buyer.paid@factory.qa");
   assert.equal(s.member.plan, "premium"); assert.equal(s.member.role, "member"); assert.equal(s.member.id, a.member.id);
-  const b = await activatePlan(env, "payer@factory.qa", "strategic", until);
+  const b = await activatePlan(env, "buyer.paid@factory.qa", "strategic", until);
   assert.equal(b.created, false); assert.equal(b.member.plan, "strategic");
   assert.equal((await ME(env, { token: s.token })).data.member.plan, "strategic");
   assert.deepEqual(await activatePlan({}, "a@b.qa", "basic", until), { ok: false, code: "db_off" });
@@ -217,9 +219,9 @@ test("activatePlan: creates the member when needed, the next sign-in finds the p
   assert.equal((await activatePlan(env, "a@b.qa", "gold", until)).code, "invalid_plan");
   assert.equal((await activatePlan(env, "a@b.qa", "basic", "2020-01-01")).code, "invalid_until");
   assert.equal((await activatePlan(env, "a@b.qa", "basic", "soon")).code, "invalid_until");
-  assert.equal((await activatePlan(env, "payer@factory.qa", "visitor")).member.plan, "visitor");
+  assert.equal((await activatePlan(env, "buyer.paid@factory.qa", "visitor")).member.plan, "visitor");
   // a plan whose period ended reads as visitor
-  await env.DB.prepare("UPDATE members SET plan = 'basic', plan_until = ? WHERE email = 'payer@factory.qa'").bind(new Date(Date.now() - 1000).toISOString()).run();
+  await env.DB.prepare("UPDATE members SET plan = 'basic', plan_until = ? WHERE email = 'buyer.paid@factory.qa'").bind(new Date(Date.now() - 1000).toISOString()).run();
   assert.equal((await ME(env, { token: s.token })).data.member.plan, "visitor");
 });
 
@@ -265,10 +267,57 @@ test("no address, code or token in the logs", async () => {
   } finally { Object.assign(console, o); }
 });
 
-test("sign-in only for a registered company: an unknown address gets not_registered and no e-mail", async () => {
-  const env = env0(), mail = mockResend();
-  try {
-    const r = await call(handleAuth, env, "/api/auth/request", { method: "POST", body: { email: "stranger@nowhere.qa" } });
-    assert.equal(r.status, 403); assert.equal(r.data.code, "not_registered"); assert.equal(mail.sent.length, 0);
-  } finally { mail.restore(); }
+/* owner 2026-12-04 «مفيش حساب من غير دفع»: the directory's companies are data, not clients; an account opens only after payment */
+const codeFor = () => rs.code();
+async function tryVerify(env, email) {
+  const r1 = await A(env, "/request", { method: "POST", body: { email, lang: "ar" } });
+  assert.equal(r1.status, 200); assert.deepEqual(r1.data, { ok: true }); // the same answer for every address: no membership oracle
+  return A(env, "/verify", { method: "POST", body: { email, code: codeFor() } });
+}
+test("no account without payment: an address that only sent a registration request cannot verify; the refusal comes after a correct code", async () => {
+  const env = env0();
+  await env.DB.prepare("INSERT INTO inquiries (email, kind) VALUES (?, 'signup')").bind("unpaid@factory.ae").run();
+  const r = await tryVerify(env, "unpaid@factory.ae");
+  assert.equal(r.status, 403); assert.equal(r.data.code, "not_registered"); assert.equal(r.data.register_url, "/register.html");
+  assert.match(r.data.error, /ادفع/); assert.match(r.data.error, /after payment/);
+  assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE email = 'unpaid@factory.ae'").first("n"), 0); // no row, no session
+  assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM auth_sessions").first("n"), 0);
+  // a stranger: the same /request answer, the same refusal at /verify
+  const r2 = await tryVerify(env, "stranger@nowhere.ae");
+  assert.equal(r2.status, 403); assert.equal(r2.data.code, "not_registered");
+  // a wrong code still says only «wrong code» (membership is never revealed before a correct code)
+  await A(env, "/request", { method: "POST", body: { email: "unpaid@factory.ae" } });
+  const w = await A(env, "/verify", { method: "POST", body: { email: "unpaid@factory.ae", code: codeFor() === "000000" ? "111111" : "000000" } });
+  assert.equal(w.status, 401); assert.equal(w.data.code, "invalid_code");
+});
+test("a paid member signs in with his plan; an expired paid member still signs in (to renew) with no plan rights", async () => {
+  const env = env0();
+  const until = new Date(Date.now() + 200 * 86400000).toISOString();
+  assert.equal((await activatePlan(env, "paid@factory.ae", "premium", until)).ok, true);
+  const a = await tryVerify(env, "paid@factory.ae");
+  assert.equal(a.status, 200); assert.equal(a.data.member.plan, "premium"); assert.equal(a.data.member.role, "member");
+  await env.DB.prepare("UPDATE members SET plan_until = ? WHERE email = 'paid@factory.ae'").bind(new Date(Date.now() - 86400000).toISOString()).run();
+  const b = await tryVerify(env, "paid@factory.ae");
+  assert.equal(b.status, 200); assert.equal(b.data.member.plan, "visitor"); assert.equal(b.data.member.plan_saved, "premium"); assert.ok(b.data.member.plan_until);
+  assert.equal((await ME(env, { token: b.data.token })).status, 200);
+});
+test("staff (the admin mailboxes) sign in without a plan; an owner-added row without a plan does not; a paid session of somebody who loses the right ends", async () => {
+  const env = env0({ ADMIN_EMAILS: "boss@platform.ae, team@platform.ae" });
+  const s = await tryVerify(env, "team@platform.ae");
+  assert.equal(s.status, 200);
+  const d = await tryVerify(env0(), ADMIN_DEFAULT); // the default team mailbox
+  assert.equal(d.status, 200);
+  // a row the owner added from /admin with plan «visitor» (no payment): no sign-in
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS member_admin (member_id TEXT PRIMARY KEY, paused INTEGER NOT NULL DEFAULT 0, added_by TEXT NOT NULL DEFAULT '')").run();
+  await env.DB.prepare("INSERT INTO members (id, email, created_at) VALUES ('uadd', 'added@factory.ae', '2026-01-01')").run();
+  await env.DB.prepare("INSERT INTO member_admin (member_id, added_by) VALUES ('uadd', 'boss@platform.ae')").run();
+  const n = await tryVerify(env, "added@factory.ae");
+  assert.equal(n.status, 403); assert.equal(n.data.code, "not_registered");
+  // the same row with a plan the owner set (audited in admin.js): signs in
+  await activatePlan(env, "added@factory.ae", "basic", new Date(Date.now() + 86400000).toISOString());
+  const y = await tryVerify(env, "added@factory.ae");
+  assert.equal(y.status, 200); assert.equal(y.data.member.plan, "basic");
+  // the plan ended by the owner («visitor»): the open session ends at the next request
+  await activatePlan(env, "added@factory.ae", "visitor");
+  assert.equal((await ME(env, { token: y.data.token })).status, 401);
 });

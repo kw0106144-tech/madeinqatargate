@@ -64,6 +64,8 @@ PAGES['register'] = ('التسجيل والباقات – صنع في قطر', '
 @keyframes slideIn { from { opacity: .2; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
 .chosen { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; background: var(--green-soft); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: .9rem; }
 .chosen a { font-weight: 700; }
+.claimbox { display: flex; flex-direction: column; gap: 4px; background: var(--surface); border: 2px solid var(--gold); border-radius: 12px; padding: 10px 14px; font-size: .9rem; line-height: 1.7; }
+.claimbox b { font-size: 1rem; } .claimbox small { color: var(--muted); } .claimbox[hidden] { display: none; }
 .pick { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
 .pick label { cursor: pointer; position: relative; }
 .pick input { position: absolute; opacity: 0; pointer-events: none; }
@@ -114,7 +116,7 @@ PAGES['register'] = ('التسجيل والباقات – صنع في قطر', '
       <div class="pbar3"><b id="pb3"></b></div>
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h2 id="stTitle">استمارة التسجيل · Registration Form</h2><span class="chip chip-gray num" id="today"></span></div>
 
-      <div class="stp" data-s="0"></div><div class="chosen" id="chosen"></div>
+      <div class="stp" data-s="0"></div><div class="claimbox" id="claimBox" translate="no" hidden></div><div class="chosen" id="chosen"></div>
 
       <div class="stp" data-s="1"><div class="fgrid2">
         <label class="f2">اسم الشركة · Company Name *<input id="r-name" required></label>
@@ -226,6 +228,23 @@ function valid(n) {
 var IDEM = (function () { var a = new Uint8Array(18), s = "", i; try { (window.crypto || window.msCrypto).getRandomValues(a); } catch (e) { for (i = 0; i < 18; i++) a[i] = Math.floor(Math.random() * 256); } for (i = 0; i < a.length; i++) s += "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".charAt(a[i] % 64); return "r" + s; })();
 var FIELD_STEP = { company: 1, manager: 1, tel: 1, pob: 1, municipality: 1, address: 1, licence_no: 1, industrial_licence: 1, trn: 1, website: 1, email: 1, activity: 2, products: 2, categories: 2, officer_name: 4, officer_mobile: 4, officer_email: 4, terms: 4 };
 function fv(id) { return String($("#" + id).value || "").trim(); }
+/* «هل هذه منشأتك؟» on a company page → register.html?claim=<the profile's path>&n=<its name> (owner 2026-12-04 «مفيش حساب من غير دفع»):
+   the form says which company is being registered and sends the reference with the request; the team verifies the claim after the
+   payment, and the account opens only after payment. Shown as text only (never markup). */
+var CLAIM = (function () {
+  var q = {}, a = String(location.search || "").replace(/^\?/, "").split("&"), i, kv;
+  for (i = 0; i < a.length; i++) { kv = a[i].split("="); try { q[decodeURIComponent(kv[0])] = decodeURIComponent(String(kv[1] || "").replace(/\+/g, " ")); } catch (e) {} }
+  var ref = String(q.claim || ""), nm = String(q.n || "").replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "").slice(0, 160);
+  return /^\/[A-Za-z0-9][A-Za-z0-9\-._~\/#%]{0,198}$/.test(ref) ? { ref: ref, name: nm } : null;
+})();
+if (CLAIM) {
+  var cb = $("#claimBox"), b1 = document.createElement("b"), s1 = document.createElement("span"), s2 = document.createElement("small");
+  b1.textContent = T("أنت تسجّل شركة: ", "You are registering: ") + (CLAIM.name || CLAIM.ref);
+  s1.textContent = T("حسابك يُفتح بعد الدفع فقط، بصلاحيات الباقة التي تختارها. لا يوجد دخول قبل تأكيد الدفع.", "Your account opens only after payment, with the rights of the package you choose. There is no sign-in before the payment is confirmed.");
+  s2.textContent = T("يتحقق فريق المنصة من أن الملف يخص شركتك قبل ربطه بحسابك.", "The platform team checks that the profile belongs to your company before linking it to your account.");
+  cb.appendChild(b1); cb.appendChild(s1); cb.appendChild(s2); cb.hidden = false;
+  if (CLAIM.name && !fv("r-name")) $("#r-name").value = CLAIM.name;
+}
 function payload() {
   var docs = [];
   [["d-cr", "cr"], ["d-lic", "lic"], ["d-vat", "vat"], ["d-icv", "icv"], ["d-q", "quality"], ["d-logo", "logo"], ["d-prof", "prof"], ["o-stamp", "stamp"]].forEach(function (d) { var el = $("#" + d[0]); if (el && el.files && el.files.length) docs.push(d[1]); });
@@ -233,7 +252,7 @@ function payload() {
     company: fv("r-name"), manager: fv("r-mgr"), tel: fv("r-tel"), pob: fv("r-pob"), municipality: fv("r-emi"), address: fv("r-addr"), licence_no: fv("r-cr"), industrial_licence: fv("r-lic"),
     trn: fv("r-vat"), website: fv("r-web"), email: fv("r-mail"), activity: fv("r-act"), products: String($("#r-prod").value || ""),
     categories: $$('input[name="cat"]:checked').map(function (c) { return c.value; }), officer_name: fv("o-name"), officer_mobile: fv("o-mob"), officer_email: fv("o-mail"),
-    terms: !!$("#o-terms").checked, signed: !!signed, docs: docs } };
+    terms: !!$("#o-terms").checked, signed: !!signed, docs: docs, claim: CLAIM ? CLAIM.ref : "", claim_name: CLAIM ? CLAIM.name : "" } };
 }
 function emit(detail) { try { window.dispatchEvent(new CustomEvent("mig:inquiry", { detail: detail })); } catch (e) { /* very old browsers */ } }
 function half(s) { var p = String(s || "").split(" / "); return p.length > 1 ? (EN ? p.slice(1).join(" / ") : p[0]) : String(s || ""); }
@@ -258,6 +277,7 @@ function finish(r) {
   $("#doneStep").innerHTML = '<div class="done-box"><span class="ic">✓</span><h2>' + T("تم استلام طلب تسجيل ", "We received the registration of ") + name + '</h2><p class="muted">' + T("رقم الطلب", "Request number") + ': <b class="num"><bdi dir="ltr">' + esc(r.ref) + '</bdi></b></p></div>'
     + (inv.no ? '<dl class="sumbox"><dt>' + T("رقم الفاتورة", "Invoice number") + '</dt><dd class="num"><bdi dir="ltr">' + esc(inv.no) + '</bdi></dd><dt>' + T("الباقة", "Plan") + '</dt><dd>' + esc(pname) + '</dd><dt>' + T("مدة التسجيل", "Registration period") + '</dt><dd>' + T("سنة واحدة", "One year") + '</dd><dt>' + T("رسوم التسجيل", "Registration fee") + '</dt><dd>' + aed(inv.net) + '</dd>' + (+inv.vat ? '<dt>' + T("ضريبة القيمة المضافة", "VAT") + '</dt><dd>' + aed(inv.vat) + '</dd>' : '') + '<dt><b>' + T("الإجمالي", "Total") + '</b></dt><dd style="font-size:1.15rem;color:var(--green)">' + aed(inv.total) + '</dd></dl>'
       + '<div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0;text-align:center"><a class="btn btn-gold" id="payNow" href="' + esc(inv.pay_url) + '" style="font-size:1.15rem;padding:14px 34px;min-height:52px">🧾 ' + T("عرض الفاتورة", "View the invoice") + ' · ' + aed(inv.total) + '</a><span class="note2">' + T("يرسل لك فريق المنصة تعليمات الدفع على بريدك مع رقم الفاتورة، ويتفعّل حسابك بعد تأكيد الدفع.", "The platform team e-mails you the payment instructions with the invoice number; your account is activated once the payment is confirmed.") + '</span></div>' : '')
+    + '<p class="muted" style="text-align:center;font-size:.9rem">' + T("حسابك يُفتح بعد الدفع فقط: بعد تأكيد الفريق لوصول المبلغ يصلك بريد التفعيل، وتدخل بعدها برمز يصل على بريدك.", "Your account opens only after payment: once the team confirms the amount you receive the activation e-mail, then you sign in with a code sent to your e-mail.") + '</p>'
     + '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn btn-line" href="home.html">' + T("الرئيسية", "Home") + '</a></div>';
   go(6);
 }

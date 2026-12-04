@@ -17,9 +17,10 @@ export class D1 {
   constructor() {
     this.db = new DatabaseSync(":memory:");
     this.db.exec(SCHEMA); this.db.exec(SCHEMA); // applied twice: the file must be idempotent
-    // sign-in is only for registered companies (functions/_lib/auth.js mayEnter): the test addresses have a registration request
+    // sign-in is only for paid members (functions/_lib/auth.js mayEnter, owner 2026-12-04 «مفيش حساب من غير دفع»): the test addresses
+    // are members whose paid plan has ENDED (they may sign in, to renew; effPlan() gives them "visitor", so they have no plan rights)
     this.db.exec("CREATE TABLE IF NOT EXISTS inquiries (email TEXT, kind TEXT)");
-    for (const e of REGISTERED) this.db.prepare("INSERT INTO inquiries (email, kind) VALUES (?, 'signup')").run(e);
+    REGISTERED.forEach((e, i) => this.db.prepare("INSERT INTO members (id, email, plan, plan_until, created_at) VALUES (?, ?, 'basic', '2020-01-01T00:00:00.000Z', '2019-01-01T00:00:00.000Z')").run("t" + String(i).padStart(4, "0"), e));
   }
   prepare(sql) { return new Stmt(this.db, sql); }
   async batch(stmts) { this.db.exec("BEGIN"); try { const out = stmts.map(s => s._runSync()); this.db.exec("COMMIT"); return out.map(() => ({ success: true })); } catch (e) { this.db.exec("ROLLBACK"); throw e; } }

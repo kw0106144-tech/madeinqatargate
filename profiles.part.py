@@ -125,7 +125,7 @@ def build_profiles(OUT):
             city_ar = o[2] if code else 'قطر (البلدية غير محددة)'; city_en = (_ptr(city_ar) or '') if code else 'Qatar (municipality not stated)'
             sec_ar = o[1] or ''; sec_en = _ptr(sec_ar) or ''
             logo = ('<i role="img" aria-label="%s" style="background-image:url(img/old/lg%d.jpg);background-position:%s"></i>' % (_pe(name_ar), o[5], _ppos(o[6]))) if isinstance(o[5], int) and o[5] >= 0 else ''
-            label_ar, label_en = '✓ عضو مسجّل في منصة صنع في قطر', '✓ Registered member of Made in Qatar Gate'
+            label_ar, label_en = 'منشأة في الدليل', 'Listed in the directory'   # imported from the old site: DATA, not a paying member (owner 2026-12-04)
             hashu = 'company.html#%d' % k
         em_ar, em_en = _PEM.get(code, ('', ''))
         thin = len(desc_ar.split()) < 10 and len(prods) < 2
@@ -189,11 +189,14 @@ def build_profiles(OUT):
                             T('الموقع', 'Website'), _pe(web), _pe(re.sub(r'^https?://(www\.)?', '', web).rstrip('/')), T('الموقع الإلكتروني الرسمي للشركة. للتواصل والطلبات استخدم المنصة.', "The company's official website. For contact and requests, use the platform."))) if web else
                         '<p class="muted" style="font-size:.88rem">%s</p>' % T('للتواصل مع المنشأة وإرسال الطلبات استخدم المنصة.', 'To contact the company and send requests, use the platform.'))
             side += ('<div class="card2"><span class="vbadge"%s>%s</span><div class="cpa"><a class="btn btn-green" href="contact.html#rfq-form" data-rfq="%s">📝 %s</a></div></div>'
-                     % ('' if kind == 'm' else ' style="background:var(--sunken);color:var(--muted)"', T(label_ar, label_en), _pe(name_ar), T('اطلب عرض سعر عبر المنصة', 'Request a quote through the platform')))
-            side += '<div class="card2"><h2>%s</h2><p class="muted" style="font-size:.88rem">%s</p><a class="btn btn-gold" style="width:100%%;justify-content:center;margin-top:8px" href="%s">%s</a></div>' % (
+                     % (' style="background:var(--sunken);color:var(--muted)"', T(label_ar, label_en), _pe(name_ar), T('اطلب عرض سعر عبر المنصة', 'Request a quote through the platform')))
+            # «هل هذه منشأتك؟» (owner 2026-12-04 «مفيش حساب من غير دفع»): every directory company — imported or public-source — is claimed
+            # at registration: the profile's path and name go with the request; the account opens after payment; the team verifies the claim
+            claim_href = 'register.html?claim=%s&n=%s#form' % (_up.quote('/' + key, safe=''), _up.quote(nm[:160], safe=''))
+            side += '<div class="card2"><h2>%s</h2><p class="muted" style="font-size:.88rem">%s</p><a class="btn btn-gold" style="width:100%%;justify-content:center;margin-top:8px" href="%s" rel="nofollow">%s</a></div>' % (
                 T('هل هذه منشأتك؟', 'Is this your company?'),
-                T('ادخل إلى لوحة المصنع لتحديث البيانات وإضافة المنتجات والشهادات والصور.', 'Sign in to the factory dashboard to update the data and add products, certificates and photos.') if kind == 'm' else T('سجّل في المنصة لتحديث البيانات وإضافة المنتجات والشهادات والصور.', 'Register on the platform to update the data and add products, certificates and photos.'),
-                'dashboard.html' if kind == 'm' else 'register.html', T('دخول المصانع', 'Factory login') if kind == 'm' else T('سجّل منشأتك', 'Register your company'))
+                T('سجّل شركتك واختر باقتك وادفع الرسوم؛ يُفتح حسابك بعد الدفع، ويتحقق فريق المنصة من ملكيتك للملف، ثم تحدّث بياناتك وتضيف منتجاتك وشهاداتك وصورك حسب باقتك.', 'Register your company, choose a package and pay; your account opens after payment and the platform team verifies that the profile is yours, then you update your data and add products, certificates and photos as your package allows.'),
+                _pe(claim_href), T('سجّل منشأتك', 'Register your company'))
             # hubs: the municipality, the sector, the directory
             hubs = '<div class="plinks">'
             if em: hubs += '<a href="region.html#%s">📍 %s</a>' % (code, _pe(T('مصانع ' + em_ar, 'Factories in ' + em_en)))

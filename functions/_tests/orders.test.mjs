@@ -172,7 +172,10 @@ test("/admin: refused without a session and for a non-admin; the owner adds, edi
     assert.equal((await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "basic@alu-member.ae", company: "x" } }), env))).status, 409);
     assert.equal((await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, headers: { Origin: "https://evil.example" }, body: { email: "new@factory.ae", company: "x" } }), env))).status, 403);
     const until = new Date(Date.now() + 200 * 864e5).toISOString().slice(0, 10);
-    const add = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", phone: "+974 4 222 3333", sector: "البلاستيك", region: "RAY", products: "أنابيب PVC", profile_url: "/company.html#12", plan: "premium", until } }), env));
+    /* a plan by hand needs its reason (the receipt / invoice number or the management's decision) */
+    const nr = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", plan: "premium", until } }), env));
+    assert.equal(nr.status, 400); assert.equal(nr.j.code, "reason_required");
+    const add = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", phone: "+974 4 222 3333", sector: "البلاستيك", region: "RAY", products: "أنابيب PVC", profile_url: "/company.html#12", plan: "premium", until, reason: "إيصال تحويل TR-778" } }), env));
     assert.equal(add.status, 201); assert.equal(add.j.member.plan, "premium"); assert.equal(add.j.member.region, "RAY"); assert.equal(add.j.member.added_by, "info@madeinqatar.qa");
     const tn = await signIn(env, n, "new@factory.ae"); assert.ok(tn, "the added member signs in with the code");
     const id = add.j.member.id;
@@ -181,15 +184,21 @@ test("/admin: refused without a session and for a non-admin; the owner adds, edi
     const ed = await J(await handleAdmin(rq(`/api/me/admin/members/${id}`, { method: "POST", token: ti, body: { company: "مصنع جديد للبلاستيك", region: "WAK" } }), env));
     assert.equal(ed.j.member.company, "مصنع جديد للبلاستيك");
     assert.equal((await J(await handleAdmin(rq(`/api/me/admin/members/${id}/plan`, { method: "POST", token: ti, body: { plan: "strategic", until: "2020-01-01" } }), env))).status, 400);
-    const pl = await J(await handleAdmin(rq(`/api/me/admin/members/${id}/plan`, { method: "POST", token: ti, body: { plan: "strategic", until } }), env));
+    assert.equal((await J(await handleAdmin(rq(`/api/me/admin/members/${id}/plan`, { method: "POST", token: ti, body: { plan: "strategic", until } }), env))).j.code, "reason_required");
+    const pl = await J(await handleAdmin(rq(`/api/me/admin/members/${id}/plan`, { method: "POST", token: ti, body: { plan: "strategic", until, reason: "قرار الإدارة: ترقية" } }), env));
     assert.equal(pl.j.member.plan, "strategic");
-    assert.ok(env.DB.rows("SELECT * FROM pay_audit WHERE action = 'manual_activate'").length >= 2);
+    const pa = env.DB.rows("SELECT * FROM pay_audit WHERE action = 'manual_activate'");
+    assert.ok(pa.length >= 2); assert.ok(pa.some(r => /TR-778/.test(r.detail))); assert.ok(pa.some(r => /ترقية/.test(r.detail)));
     const pz = await J(await handleAdmin(rq(`/api/me/admin/members/${id}/pause`, { method: "POST", token: ti, body: { paused: true } }), env));
     assert.equal(pz.j.member.state, "paused");
     /* his open session ends at once, and no new code */
     const { handleMe } = await import("../_lib/auth.js");
     assert.equal((await handleMe(rq("/api/me", { token: tn }), env)).status, 401);
-    assert.equal((await handleAuth(rq("/api/auth/request", { method: "POST", body: { email: "new@factory.ae", lang: "ar" } }), env)).status, 403);
+    /* /request answers the same for every address (no oracle); /verify refuses the paused member after a correct code */
+    assert.equal((await handleAuth(rq("/api/auth/request", { method: "POST", body: { email: "new@factory.ae", lang: "ar" } }), env)).status, 200);
+    const pc = (/\b(\d{6})\b/.exec(n.mail[n.mail.length - 1].text) || [])[1];
+    const pv = await handleAuth(rq("/api/auth/verify", { method: "POST", body: { email: "new@factory.ae", code: pc } }), env);
+    assert.equal(pv.status, 403); assert.equal((await pv.json()).code, "paused");
     await handleAdmin(rq(`/api/me/admin/members/${id}/pause`, { method: "POST", token: ti, body: { paused: false } }), env);
     const au = (await J(await handleAdmin(rq("/api/me/admin/audit", { token: ti }), env))).j;
     assert.deepEqual(au.rows.map(r => r.action).reverse(), ["member_add", "member_edit", "member_plan", "member_pause", "member_resume"]);

@@ -26,6 +26,7 @@ export const CATEGORIES = ["steel", "wood", "plastic", "food", "paper", "chem", 
 const FREE_TEXT = ["products", "activity", "message", "address", "subject", "product", "quantity", "city", "sector", "deadline"];
 const DOCS = ["cr", "lic", "vat", "icv", "quality", "logo", "prof", "stamp"];
 export const LIM = { perNet10min: 6, perNetDay: 40, perEmailDay: 10 };
+export const CLAIM_RX = /^\/[A-Za-z0-9][A-Za-z0-9\-._~\/#%]{0,198}$/;
 
 /* fee, VAT and total of a plan, in dirhams (1/100 QAR) (integers only) */
 export function quote(plan) {
@@ -134,6 +135,11 @@ export function validate(body) {
     f.terms = true;
     f.signed = src.signed === true;
     f.docs = Array.isArray(src.docs) ? [...new Set(src.docs.map(String).filter(d => DOCS.includes(d)))] : [];
+    /* «هل هذه منشأتك؟» (owner 2026-12-04): the directory profile this registration claims, a path of the site (/company-<slug>,
+       /company.html#…). Kept with the request and, after payment, on the member as a claim the team verifies (pay-activate.js); a
+       malformed value is dropped, never an error (the registration itself does not depend on it) */
+    const claim = line(src.claim, 200);
+    if (CLAIM_RX.test(claim)) { f.claim = claim; f.claim_name = line(src.claim_name, 160); }
     out.plan = plan;
   }
   if (items.length) f.items = items;

@@ -1,4 +1,4 @@
-# Company profile page: company.html#<index in MIGOLDFAC> (members registered on the platform) and company.html#x-<slug> (the
+# Company profile page: company.html#<index in MIGOLDFAC> (companies imported from the old site's directory: DATA, not members) and company.html#x-<slug> (the
 # public-source directory companies of data/factories.js MIGFAC, with their official contacts: owner decision 2026-11-28)
 PAGES['company'] = ('ملف المصنع – صنع في قطر', 'factories', COMMON_CSS + '''
 .cph .lgx { width: 112px; height: 112px; border-radius: 22px; background: #fff; box-shadow: 0 14px 30px -14px rgba(0,0,0,.6); display: grid; place-items: center; overflow: hidden; flex: none; border: 3px solid #fff; }
@@ -49,6 +49,18 @@ function esc(t) { return String(t || "").replace(/[&<>"]/g, function (c) { retur
    with the pages they come from. Never a person's name, mobile or e-mail. */
 var XS = /^#x-/.test(location.hash || "") ? decodeURIComponent(location.hash.slice(3)) : "", XF = null;
 if (XS) (window.MIGFAC || []).forEach(function (f) { if (f && f.slug === XS) XF = f; });
+/* «هل هذه منشأتك؟» (owner 2026-12-04 «مفيش حساب من غير دفع»): the company claims its profile AT REGISTRATION — register.html with the
+   profile's path and name; the account opens after payment and the team verifies the claim */
+function CLAIMURL(k, v, nm) {
+  var p = window.MIGFACURL && MIGFACURL[k] && MIGFACURL[k][String(v)];
+  var ref = "/" + (p || (k === "x" ? "company.html#x-" + v : "company.html#" + v));
+  return "register.html?claim=" + encodeURIComponent(ref) + "&n=" + encodeURIComponent(String(nm || "").slice(0, 160)) + "#form";
+}
+var ENP = window.MIGLANG === "en";
+function TP(a, e) { return ENP ? e : a; }
+function CLAIMBOX(k, v, nm) {
+  return '<div class="card2"><h2>' + TP("هل هذه منشأتك؟", "Is this your company?") + '</h2><p class="muted" style="font-size:.88rem">' + TP("سجّل شركتك واختر باقتك وادفع الرسوم؛ يُفتح حسابك بعد الدفع، ويتحقق فريق المنصة من ملكيتك للملف، ثم تحدّث بياناتك وتضيف منتجاتك وشهاداتك وصورك حسب باقتك.", "Register your company, choose a package and pay; your account opens after payment and the platform team verifies that the profile is yours, then you update your data and add products, certificates and photos as your package allows.") + '</p><a class="btn btn-gold" style="width:100%;justify-content:center;margin-top:8px" href="' + CLAIMURL(k, v, nm).replace(/"/g, "&quot;") + '">' + TP("سجّل منشأتك", "Register your company") + "</a></div>";
+}
 function XPROF(f) {
   var EN = window.MIGLANG === "en";
   function T(a, e) { return EN ? e : a; }
@@ -95,7 +107,7 @@ function XPROF(f) {
     + (simHtml ? '<div class="card2"><h2>' + T("منشآت في نفس القطاع", "Companies in the same sector") + "</h2>" + simHtml + "</div>" : "")
     + '</div><aside style="display:flex;flex-direction:column;gap:14px">' + ocHtml
     + '<div class="card2"><span class="vbadge" style="background:var(--sunken);color:var(--muted)">' + T("بيانات من مصادر عامة – غير مسجّل في المنصة", "Public-source data – not registered on the platform") + '</span><div class="cpa"><a class="btn btn-green" href="contact.html#rfq-form" id="cpRfq">📝 ' + T("اطلب عرض سعر عبر المنصة", "Request a quote through the platform") + '</a><button class="btn btn-line" type="button" id="cpShare">🔗 ' + T("نسخ رابط الملف", "Copy the profile link") + "</button></div></div>"
-    + '<div class="card2"><h2>' + T("هل هذه منشأتك؟", "Is this your company?") + '</h2><p class="muted" style="font-size:.88rem">' + T("سجّل في المنصة لتحديث البيانات وإضافة المنتجات والشهادات والصور.", "Register on the platform to update the data and add products, certificates and photos.") + '</p><a class="btn btn-gold" style="width:100%;justify-content:center;margin-top:8px" href="register.html">' + T("سجّل منشأتك", "Register your company") + "</a></div>"
+    + CLAIMBOX("x", f.slug, f.name_ar)
     + "</aside></div>";
   $("#cpRfq").addEventListener("click", function () { try { sessionStorage.setItem("mig-rfq-to", f.name_ar); } catch (x) {} });
   $("#cpShare").addEventListener("click", function () { var u = location.href; try { navigator.clipboard.writeText(u); } catch (x) {} this.textContent = T("✓ تم نسخ الرابط", "✓ Link copied"); });
@@ -126,7 +138,7 @@ else {
   $("#cpT").textContent = o[0];
   $("#cpBg").style.backgroundImage = "url(img/" + cover(o[1]) + ".jpg)";
   $("#cpLg").innerHTML = o[5] >= 0 ? '<i role="img" aria-label="شعار ' + esc(o[0]) + '" style="' + lgStyle(o) + '"></i>' : '<b>' + esc(o[0].replace(/^(مصنع|شركة|الشركة|مؤسسة)\s+/, "").charAt(0)) + '</b>';
-  $("#cpC").innerHTML = '<span>🏷️ ' + esc(o[1]) + '</span><span>' + (o[3] === "مصنع" ? "🏭 مصنع" : "🏢 " + esc(o[3])) + '</span><span>📍 ' + esc(em || city) + '</span><span>✓ عضو في منصة صنع في قطر</span>';
+  $("#cpC").innerHTML = '<span>🏷️ ' + esc(o[1]) + '</span><span>' + (o[3] === "مصنع" ? "🏭 مصنع" : "🏢 " + esc(o[3])) + '</span><span>📍 ' + esc(em || city) + '</span><span>' + TP("منشأة في الدليل", "Listed in the directory") + '</span>';
   /* product photos: match the member's product names with the platform's product listings */
   var PIMG = {}; (window.MIGOLDP || []).forEach(function (p) { if (p[3] >= 0 && !PIMG[p[0]]) PIMG[p[0]] = p; });
   var own = (window.MIGOLDP || []).map(function (p, i) { return [p, i]; }).filter(function (a) { return window.MIGP2F && MIGP2F[a[1]] && MIGP2F[a[1]] === o[7] && a[0][3] >= 0; });
@@ -136,13 +148,13 @@ else {
   var sim = F.map(function (x, i) { return [x, i]; }).filter(function (a) { return a[1] !== id && a[0][1] === o[1]; }).sort(function (a, b) { return (b[0][5] >= 0) - (a[0][5] >= 0); }).slice(0, 8);
   var sHtml = sim.length ? '<div class="sim">' + sim.map(function (a) { var x = a[0]; return '<a href="company.html#' + a[1] + '"><span class="l" style="' + lgStyle(x) + '">' + (x[5] >= 0 ? "" : esc(x[0].charAt(0))) + '</span><span style="min-width:0"><b>' + esc(x[0]) + '</b><small>' + esc(EMN[x[10]] || x[2]) + '</small></span></a>'; }).join("") + '</div>' : '';
   $("#cpD").innerHTML = '<div class="cpg"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">'
-    + '<div class="card2"><h2>عن المنشأة</h2><p class="desc">' + esc(o[8] || "منشأة مسجّلة في منصة صنع في قطر.") + '</p></div>'
+    + '<div class="card2"><h2>عن المنشأة</h2><p class="desc">' + esc(o[8] || TP("منشأة في دليل منصة صنع في قطر.", "A company listed in the Made in Qatar Gate directory.")) + '</p></div>'
     + '<div class="card2"><h2>المنتجات والخدمات</h2>' + pHtml + '</div>'
     + (sHtml ? '<div class="card2"><h2>منشآت في نفس القطاع</h2>' + sHtml + '</div>' : '')
     + '</div><aside style="display:flex;flex-direction:column;gap:14px">'
-    + '<div class="card2"><span class="vbadge">✓ عضو مسجّل</span><dl class="cpf" style="margin-top:12px"><dt>القطاع</dt><dd>' + esc(o[1]) + '</dd><dt>النوع</dt><dd>' + esc(o[3]) + '</dd><dt>الموقع</dt><dd>' + esc(city) + '</dd>' + (em ? '<dt>البلدية</dt><dd>' + em + '</dd>' : '') + '<dt>المنتجات</dt><dd>' + (o[9] || []).length + '</dd></dl>'
+    + '<div class="card2"><span class="vbadge" style="background:var(--sunken);color:var(--muted)">' + TP("منشأة في الدليل", "Listed in the directory") + '</span><dl class="cpf" style="margin-top:12px"><dt>القطاع</dt><dd>' + esc(o[1]) + '</dd><dt>النوع</dt><dd>' + esc(o[3]) + '</dd><dt>الموقع</dt><dd>' + esc(city) + '</dd>' + (em ? '<dt>البلدية</dt><dd>' + em + '</dd>' : '') + '<dt>المنتجات</dt><dd>' + (o[9] || []).length + '</dd></dl>'
     + '<div class="cpa"><a class="btn btn-green" href="contact.html#rfq-form" id="cpRfq">📝 اطلب عرض سعر من المنشأة</a>' + (o[7] && !(window.MIGOWN && MIGOWN(o[7])) ? '<a class="btn btn-line" href="' + esc(o[7]) + '" target="_blank" rel="noopener">الصفحة على موقع المنصة ↗</a>' : '') + '<button class="btn btn-line" type="button" id="cpShare">🔗 نسخ رابط الملف</button></div></div>'
-    + '<div class="card2"><h2>هل هذه منشأتك؟</h2><p class="muted" style="font-size:.88rem">ادخل إلى لوحة المصنع لتحديث البيانات وإضافة المنتجات والشهادات والصور.</p><a class="btn btn-gold" style="width:100%;justify-content:center;margin-top:8px" href="dashboard.html">دخول المصانع</a></div>'
+    + CLAIMBOX("m", id, o[0])
     + '</aside></div>';
   $("#cpRfq").addEventListener("click", function () { try { sessionStorage.setItem("mig-rfq-to", o[0]); } catch (x) {} });
   $("#cpShare").addEventListener("click", function () { var u = location.href; try { navigator.clipboard.writeText(u); } catch (x) {} this.textContent = "✓ تم نسخ الرابط"; });

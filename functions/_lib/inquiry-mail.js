@@ -8,7 +8,9 @@ import { validate, fromMinor, PLANS } from "./inquiries.js";
 import { itemsBlock } from "./rfq-items.js";
 import { bankLines } from "./bank.js";
 import { trackLink } from "./orders.js";
+import { SITE } from "./mail-center.js";
 const pname = (inv, l) => (PLANS[inv.plan] || {})[l] || "";
+export const CLAIM_SITE = SITE;
 
 const FOOT_AR = "منصة صنع في قطر · info@madeinqatar.qa", FOOT_EN = "Made in Qatar Gate · info@madeinqatar.qa";
 const money = m => fromMinor(Math.round(m)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " QAR";
@@ -42,6 +44,8 @@ export function teamMessage(env, v, answer) {
   const k = KIND[v.kind] || KIND.contact, inv = answer.invoice;
   const lines = [`${k[0]} / ${k[1]}: ${answer.ref}`, `الاسم / Name: ${v.name || "-"}`, `الشركة / Company: ${v.company || "-"}`, `البريد / E-mail: ${v.email || "-"}`, `الهاتف / Phone: ${v.phone || "-"}`, `البلدية / Municipality: ${v.municipality || "-"}`];
   if (inv) lines.push(`الباقة / Plan: ${pname(inv, "ar")} / ${pname(inv, "en")}`, `الفاتورة / Invoice: ${inv.no} — ${money(inv.total * 100)}`);
+  if (v.fields && v.fields.claim) lines.push(`مطالبة بملف في الدليل / Claims directory profile: ${CLAIM_SITE}${v.fields.claim}${v.fields.claim_name ? " — " + v.fields.claim_name : ""}`,
+    "تحقّقوا من أن الشركة صاحبة هذا الملف قبل ربطه بحسابها؛ الحساب يُفتح بعد الدفع فقط. / Check that the company owns this profile before linking it to the account; the account opens only after payment.");
   if (v.subject) lines.push(`الموضوع / Subject: ${v.subject}`);
   const items = itemsBlock(v.fields && v.fields.items, "ar"); if (items) lines.push("", items);
   if (v.message) lines.push("", v.message);

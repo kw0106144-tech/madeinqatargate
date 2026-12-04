@@ -9,10 +9,11 @@
      orders?stage=&q= · orders.csv (functions/_lib/orders.js pipeline) · members?q= · members.csv · directory (which companies close to the
      open requests have an official address, functions/_lib/dir-contacts.js) · invoices (with the pay-admin review link) · audit
    Write (POST, same origin):
-     members {email, company, name?, phone?, sector?, region?, products?, profile_url?, plan?, until?, note?} → add a member (he then signs in
-       with the e-mail code to that address)
+     members {email, company, name?, phone?, sector?, region?, products?, profile_url?, plan?, until?, reason?, note?} → add a member (he
+       signs in with the e-mail code to that address only once he has a plan: «مفيش حساب من غير دفع»)
      members/<id> {name?, company?, phone?, sector?, region?, products?, profile_url?, note?}               → edit his data
-     members/<id>/plan {plan, until}                                                                        → set / extend his plan by hand
+     members/<id>/plan {plan, until, reason}                                                                → set / extend his plan by hand
+       (reason = the receipt / invoice number or the management's decision: required for any plan but «visitor»)
        (auth.js activatePlan, the same entry point the paid invoice uses; pay_audit «تفعيل يدوي من الإدارة»)
      members/<id>/pause {paused: true|false}                                                                → pause (no sign-in, no requests) / resume
      content {coll, key, op, data} → a draft site edit · content/<id>/publish · content/<id>/revert (functions/_lib/content.js)
@@ -200,11 +201,18 @@ async function putAdminRow(env, id, f, addedBy) {
   const keys = ["sector", "region", "products", "profile_url", "note"].filter(k => k in f);
   if (keys.length) await env.DB.prepare(`UPDATE member_admin SET ${keys.map(k => k + " = ?").join(", ")}, updated_at = ? WHERE member_id = ?`).bind(...keys.map(k => f[k]), now(), id).run();
 }
-async function manualPlan(env, actor, m, plan, until, ih) {
+/* a plan set by hand needs its reason: the receipt / invoice number or the management's decision (owner 2026-12-04 «مفيش حساب من غير
+   دفع»: a plan by hand is the exception, so the audit says why); ending a plan («visitor») needs none */
+export function reasonOf(b, plan) {
+  const r = line(b && b.reason, 200);
+  if (plan !== "visitor" && r.length < 3) throw err(400, "reason_required", "اكتب سبب التفعيل اليدوي أو رقم الإيصال / الفاتورة / write the reason for the manual activation, or the receipt / invoice number", { field: "reason" });
+  return r;
+}
+async function manualPlan(env, actor, m, plan, until, ih, reason = "") {
   if (!PLANS.includes(plan)) throw err(400, "invalid_plan", "الباقة غير صحيحة / invalid plan", { field: "plan" });
   const r = await activatePlan(env, m.email, plan, plan === "visitor" ? "" : until);
   if (!r.ok) throw err(400, r.code || "invalid_plan", "تعذّر تفعيل الباقة / the plan could not be set", { field: "plan" });
-  try { await env.DB.prepare("INSERT INTO pay_audit (invoice_id, action, actor, detail, ip_hash, created_at) VALUES ('', 'manual_activate', 'owner', ?, ?, ?)").bind(line(`تفعيل يدوي من الإدارة / Manual activation by the admin: ${m.email} ${plan} → ${until || "-"} (${actor})`, 300), ih || "", now()).run(); } catch (e) { /* the admin audit has it too */ }
+  try { await env.DB.prepare("INSERT INTO pay_audit (invoice_id, action, actor, detail, ip_hash, created_at) VALUES ('', 'manual_activate', 'owner', ?, ?, ?)").bind(line(`تفعيل يدوي من الإدارة / Manual activation by the admin: ${m.email} ${plan} → ${until || "-"} (${actor})${reason ? " — " + reason : ""}`, 500), ih || "", now()).run(); } catch (e) { /* the admin audit has it too */ }
   return r.member;
 }
 export async function addMember(env, actor, b, ih) {
@@ -215,13 +223,14 @@ export async function addMember(env, actor, b, ih) {
   if (await env.DB.prepare("SELECT 1 AS x FROM members WHERE email = ?").bind(email).first("x")) throw err(409, "exists", "هذا البريد له حساب بالفعل — عدّله من القائمة / this e-mail already has an account: edit it from the list", { field: "email" });
   const plan = line(b.plan, 20) || "visitor", until = plan === "visitor" ? "" : untilOf(b);
   if (!PLANS.includes(plan)) throw err(400, "invalid_plan", "الباقة غير صحيحة / invalid plan", { field: "plan" });
+  const reason = reasonOf(b, plan);
   const id = hexId(), t = now();
   await env.DB.prepare("INSERT INTO members (id, email, name, company, phone, created_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(email) DO NOTHING").bind(id, email, f.name || "", f.company, f.phone || "", t).run();
   const row = await env.DB.prepare("SELECT id FROM members WHERE email = ?").bind(email).first();
   await putAdminRow(env, row.id, f, actor);
-  if (plan !== "visitor") await manualPlan(env, actor, { email }, plan, until, ih);
+  if (plan !== "visitor") await manualPlan(env, actor, { email }, plan, until, ih, reason);
   const after = memberOut(await byId(env, row.id));
-  await audit(env, actor, "member_add", email, null, after, ih);
+  await audit(env, actor, "member_add", email, null, reason ? { ...after, reason } : after, ih);
   return { ok: true, member: after };
 }
 export async function editMember(env, actor, id, b, ih) {
@@ -236,10 +245,10 @@ export async function editMember(env, actor, id, b, ih) {
 }
 export async function setPlan(env, actor, id, b, ih) {
   const before = await byId(env, id); if (!before) throw err(404, "not_found", "العضو غير موجود / member not found");
-  const plan = line(b.plan, 20), until = plan === "visitor" ? "" : untilOf(b);
-  await manualPlan(env, actor, before, plan, until, ih);
+  const plan = line(b.plan, 20), until = plan === "visitor" ? "" : untilOf(b), reason = reasonOf(b, plan);
+  await manualPlan(env, actor, before, plan, until, ih, reason);
   const after = memberOut(await byId(env, id));
-  await audit(env, actor, "member_plan", before.email, { plan: before.plan, plan_until: before.plan_until }, { plan: after.plan_saved, plan_until: after.plan_until, how: "تفعيل يدوي من الإدارة / manual activation by the admin" }, ih);
+  await audit(env, actor, "member_plan", before.email, { plan: before.plan, plan_until: before.plan_until }, { plan: after.plan_saved, plan_until: after.plan_until, how: "تفعيل يدوي من الإدارة / manual activation by the admin", reason }, ih);
   return { ok: true, member: after };
 }
 export async function pause(env, actor, id, b, ih) {
