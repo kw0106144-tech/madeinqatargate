@@ -2,6 +2,8 @@
 data/real.js (news, awards, events, tenders and RFQs), data/projects.js, data/videos.js and the English dictionary data/i18n-en.js.
 With market.json it also updates the last closes of REAL.market (the exchange's stocks and indices), and new-market.json adds a new
 row (a stock or an index of the exchange, with its first close read from its own page: PLAYBOOK «Market prices»).
+With new-offers.json it adds / re-checks the retail offers of data/offers.js, and on EVERY run it removes the offers that have ended
+(section «offers» below; PLAYBOOK «العروض / Offers»).
 Every input item must be real and verified (see tools/daily_media/PLAYBOOK.md); this script only validates, de-duplicates
 and writes. Usage (repo root): python3 -I tools/daily_media/merge.py . <dir with new-*.json and / or market.json>"""
 import json, re, sys, os, datetime, urllib.request
@@ -392,6 +394,160 @@ for a in read('new-awards.json'):
     if mk != 'local': tr(a['country_ar'], a['country_en'])
     for k in ('awards', 'local' if mk == 'local' else 'gulf' if mk == 'gulf' else 'intl'):
         added[k] = added.get(k, 0) + 1
+
+# ---- retail offers (data/offers.js MIGOFFERS; owner 2026-11-29: «العروض» are part of the daily update). PLAYBOOK «العروض / Offers».
+#   new-offers.json = [{id, product_ar, product_en, brand, made_in_qatar, category_ar, category_en, size_unit, price_aed, old_price_aed,
+#     store_en, cities_ar, region_codes (cities_ar ["المتجر الإلكتروني"] + region_codes [] = an online-store price), branch_example, valid_from, valid_to, source_url, source_checked, note}], each read TODAY on
+#     the retailer's OWN page (prices in QAR: the keys keep the template's names price_aed / old_price_aed) (its offers page, its leaflet on its own site, or the product's page in its own online store).
+#   Rules:
+#   - the store is one of OFFER_STORES and source_url is https on THAT retailer's own domain (never a leaflet aggregator, a deals site,
+#     a marketplace or social media): a new retailer is added to OFFER_STORES with the domain of its own official site, in a commit;
+#   - the price is a positive number read on the page (never typed from memory, never converted); old_price_aed is the «was» price the
+#     page shows (greater than the price) or null; discount_pct is COMPUTED here, never an input;
+#   - dates: valid_to = the last day of the offer as the retailer publishes it (YYYY-MM-DD; today or later), or null ONLY when the page
+#     publishes no end date (a standing online price); valid_from (optional) not after today and not after valid_to; source_checked =
+#     the day the page was opened: today (yesterday is accepted around midnight);
+#   - no e-mail, phone number or person's name in any text; made_in_qatar is true only when the page / label states the origin;
+#   - the same offer again (same id, or same store + product + size) is a RE-CHECK: price, dates, source and source_checked are
+#     updated (never a second row); the same offer twice in one input is refused;
+#   - PRUNING, on every run, with or without new-offers.json: an offer whose valid_to is before today is removed, and an offer with no
+#     end date is removed when its source_checked is more than OFFER_FRESH_DAYS days old (a price nobody re-checked is not «current»).
+#     ended-offers.json = [ids] removes an offer the store ended before its date (its page was opened today and the offer is gone).
+#     The pages apply the same two rules in the browser by today's date (site.py MIGOFFOK), so an ended offer never shows even when a
+#     day's update is missed. The picture of a removed offer (img/offers/<id>.jpg) is removed with it.
+#   The stores themselves stay listed on the outlets page (window.MIGOUTLETS, written here): a store whose offers all ended says so.
+OFFER_FRESH_DAYS = 7          # the same number as site.py MIGOFFOK (functions/_tests/offers.test.mjs holds the two together)
+OFFER_STORES = {              # store_en: (store_ar, the retailer's own domains, its own site) — each site opened and read 2026-12-05
+    # Qatar's own online store of Danube Home (/qa/en/…): the product page shows the price, the «was» price and the offer period
+    'Danube Home Qatar': ('دانوب هوم قطر', ('danubehome.com',), 'https://www.danubehome.com/qa/en'),
+}
+OFFER_ONLINE = 'المتجر الإلكتروني'   # cities_ar = [OFFER_ONLINE] with region_codes [] = an online-store price whose branches were not read
+OFFER_PRICE, OFFER_OLD, OFFER_MADE = 'price_aed', 'old_price_aed', 'made_in_qatar'
+OFFER_ID = re.compile(r'^[a-z0-9][a-z0-9-]{2,80}$')
+OFF_PATH = REPO + '/data/offers.js'
+def on_domain(url, domains):
+    h = host_of(url); return bool(h) and any(h == d or h.endswith('.' + d) for d in domains)
+def days_ago(d):
+    return (datetime.date.fromisoformat(TODAY) - datetime.date.fromisoformat(d)).days
+def offer_current(o):
+    """the pages' own rule (site.py MIGOFFOK): not ended, and a price without an end date was re-checked in the last OFFER_FRESH_DAYS days"""
+    vt, chk = clean(o.get('valid_to') or ''), clean(o.get('source_checked') or '')
+    if vt: return bool(DAY.match(vt)) and vt >= TODAY
+    return bool(DAY.match(chk)) and days_ago(chk) <= OFFER_FRESH_DAYS
+def offer_key(o):
+    return dk(o.get('store_en'), o.get('product_ar'), o.get('size_unit'))
+def offer_check(o):
+    """→ the reason to refuse an input offer, or None"""
+    if not isinstance(o, dict): return 'not an object'
+    if not OFFER_ID.match(clean(o.get('id')) if isinstance(o.get('id'), str) else ''): return 'id (lower-case letters, digits and "-": store-product-size)'
+    pa, pe = clean(o.get('product_ar')), clean(o.get('product_en'))
+    if not (pa and AR.search(pa) and pe and not AR.search(pe)): return 'product_ar / product_en'
+    st = OFFER_STORES.get(clean(o.get('store_en')))
+    if not st: return 'store_en %r is not in OFFER_STORES (add the retailer with the domain of its own official site first)' % (o.get('store_en'),)
+    if not HTTPS.match(clean(o.get('source_url'))): return 'source_url is not https'
+    if not on_domain(o['source_url'], st[1]): return "source_url is not on the retailer's own domain (%s): an aggregator or another site is never a source" % ', '.join(st[1])
+    p, old = o.get(OFFER_PRICE), o.get(OFFER_OLD)
+    if money(p) is None: return '%s is not a positive number' % OFFER_PRICE
+    if old is not None and (money(old) is None or old <= p): return '%s must be the «was» price shown on the page (greater than the price) or null' % OFFER_OLD
+    if 'discount_pct' in o and o['discount_pct'] is not None and (money(old) is None or o['discount_pct'] != round((1 - p / old) * 100)): return 'discount_pct is computed from the two prices: leave it out'
+    if not (clean(o.get('category_ar')) and AR.search(clean(o.get('category_ar'))) and clean(o.get('category_en')) and not AR.search(clean(o.get('category_en')))): return 'category_ar / category_en'
+    cities, regs = o.get('cities_ar'), o.get('region_codes')
+    if not (isinstance(cities, list) and cities and all(isinstance(c, str) and AR.search(c) for c in cities)): return 'cities_ar (a list of Arabic city names)'
+    online = cities == [OFFER_ONLINE] and regs == []
+    if not online and not (isinstance(regs, list) and regs and all(r in REGS for r in regs)): return 'region_codes (a list out of %s; [] only with cities_ar ["%s"])' % (' '.join(REGS), OFFER_ONLINE)
+    if not isinstance(o.get(OFFER_MADE), bool): return '%s must be true or false (true only when the page or the label states the origin)' % OFFER_MADE
+    vf, vt, chk = clean(o.get('valid_from') or ''), clean(o.get('valid_to') or ''), clean(o.get('source_checked') or '')
+    if not DAY.match(chk): return 'source_checked (the day the page was opened) not YYYY-MM-DD'
+    if chk > TODAY: return 'source_checked %s is in the future (today %s)' % (chk, TODAY)
+    if days_ago(chk) > 1: return 'source_checked %s is not today (%s): open the page again today' % (chk, TODAY)
+    if vt and not DAY.match(vt): return 'valid_to not YYYY-MM-DD (or null when the page publishes no end date)'
+    if vf and not DAY.match(vf): return 'valid_from not YYYY-MM-DD (or null)'
+    if vt and vt < TODAY: return 'valid_to %s is before today (%s): the offer has ended' % (vt, TODAY)
+    if vf and vf > TODAY: return 'valid_from %s is after today (%s): the offer has not started' % (vf, TODAY)
+    if vf and vt and vt < vf: return 'valid_to before valid_from'
+    for k in ('lat', 'lon'):
+        if o.get(k) is not None and not (isinstance(o[k], (int, float)) and not isinstance(o[k], bool)): return '%s is not a number' % k
+    return bad_text(pa, pe, o.get('brand'), o.get('size_unit'), o.get('branch_example'), o.get('note'), o.get('category_ar'), *cities)
+
+if os.path.exists(OFF_PATH):
+    off_src = open(OFF_PATH, encoding='utf-8').read()
+    off_lines = off_src.split('\n')
+    OI = [i for i, l in enumerate(off_lines) if l.startswith('window.MIGOFFERS=')][0]
+    OFFERS = json.loads(off_lines[OI][len('window.MIGOFFERS='):].rstrip().rstrip(';'))
+    OUI = [i for i, l in enumerate(off_lines) if l.startswith('window.MIGOUTLETS=')]
+    OUTLETS = json.loads(off_lines[OUI[0]][len('window.MIGOUTLETS='):].rstrip().rstrip(';')) if OUI else []
+    by_id = dict((o.get('id'), o) for o in OFFERS)
+    by_key = dict((offer_key(o), o) for o in OFFERS)
+    seen_in = set()
+    added.update({'offers': 0, 'offers_refreshed': 0, 'offers_pruned': 0})
+    for o in read('new-offers.json'):
+        why = offer_check(o)
+        oid = clean(o.get('id')) if isinstance(o, dict) and isinstance(o.get('id'), str) else ''
+        if not why and (oid in seen_in or offer_key(o) in seen_in): why = 'the same offer twice in new-offers.json'
+        if why: drop.append(('offer', (oid or '?')[:60], why)); continue
+        seen_in.update([oid, offer_key(o)])
+        st = OFFER_STORES[clean(o['store_en'])]
+        p, old = o[OFFER_PRICE], o.get(OFFER_OLD)
+        img = 'img/offers/%s.jpg' % oid
+        row = {'id': oid, 'product_ar': clean(o['product_ar']), 'product_en': clean(o['product_en']), 'brand': clean(o.get('brand')), OFFER_MADE: o[OFFER_MADE],
+               'category_ar': clean(o['category_ar']), 'category_en': clean(o['category_en']), 'size_unit': clean(o.get('size_unit')), OFFER_PRICE: p, OFFER_OLD: old,
+               'discount_pct': round((1 - p / old) * 100) if old else None, 'store_ar': st[0], 'store_en': clean(o['store_en']),
+               'cities_ar': [clean(c) for c in o['cities_ar']], 'region_codes': list(o['region_codes']), 'branch_example': clean(o.get('branch_example')),
+               'lat': o.get('lat'), 'lon': o.get('lon'), 'approx': True, 'valid_from': clean(o.get('valid_from') or '') or None, 'valid_to': clean(o.get('valid_to') or '') or None,
+               'source_url': clean(o['source_url']), 'source_checked': clean(o['source_checked']), 'note': clean(o.get('note'))}
+        have = by_id.get(oid) or by_key.get(offer_key(row))
+        if have:   # a re-check of an offer the data has: the same row, its facts as read today (its id and picture stay)
+            keep = dict((k, have[k]) for k in ('id', 'image_file', 'img') if k in have)
+            if row['lat'] is None: row['lat'], row['lon'] = have.get('lat'), have.get('lon')
+            have.clear(); have.update(row); have.update(keep)
+            added['offers_refreshed'] = added.get('offers_refreshed', 0) + 1
+        else:
+            row['image_file'] = row['img'] = img if os.path.exists(os.path.join(REPO, img)) else ''
+            OFFERS.append(row); by_id[oid] = row; by_key[offer_key(row)] = row
+            added['offers'] = added.get('offers', 0) + 1
+        tr(st[0], row['store_en']); tr(row['category_ar'], o['category_en']); tr(row['branch_example'], o.get('branch_example_en')); tr(row['size_unit'], o.get('size_unit_en'))
+        for a, b in zip(o['cities_ar'], o.get('cities_en') or []): tr(a, b)
+    # the stores stay on the outlets page whatever happens to their offers
+    out_by = dict((x.get('store_en'), x) for x in OUTLETS)
+    for o in OFFERS:
+        x = out_by.get(o.get('store_en'))
+        if not x:
+            x = {'store_ar': o.get('store_ar'), 'store_en': o.get('store_en'), 'cities_ar': [], 'region_codes': [], 'site': ''}
+            OUTLETS.append(x); out_by[o.get('store_en')] = x
+        for c in o.get('cities_ar') or []:
+            if c not in x['cities_ar']: x['cities_ar'].append(c)
+        for c in o.get('region_codes') or []:
+            if c not in x['region_codes']: x['region_codes'].append(c)
+    for x in OUTLETS:
+        st = OFFER_STORES.get(x.get('store_en'))
+        x['site'] = st[2] if st else ''          # the retailer's own site only (never the page of an aggregator)
+    # ended at the store before its date: ended-offers.json = [ids] (the page was opened today and the offer is no longer there)
+    ended = set()
+    for x in read('ended-offers.json'):
+        x = clean(x) if isinstance(x, str) else ''
+        if x in by_id and x not in seen_in: ended.add(x)
+        else: drop.append(('offer-ended', (x or '?')[:60], 'not removed: ' + ('re-checked in the same run' if x in seen_in else 'no such id in data/offers.js')))
+    # pruning by date
+    kept = [o for o in OFFERS if offer_current(o) and o.get('id') not in ended]
+    gone = [o for o in OFFERS if not (offer_current(o) and o.get('id') not in ended)]
+    if gone:
+        added['offers_pruned'] = len(gone)
+        used = set(o.get('img') or o.get('image_file') for o in kept)
+        for o in gone:
+            drop.append(('offer-ended', (o.get('id') or '')[:60], 'ended at the store (ended-offers.json)' if o.get('id') in ended and offer_current(o) else 'valid_to %s' % o['valid_to'] if o.get('valid_to') else 'no end date, last checked %s' % o.get('source_checked')))
+            f = o.get('img') or o.get('image_file') or ''
+            if re.match(r'^img/offers/[A-Za-z0-9._-]+$', f) and f not in used and os.path.exists(os.path.join(REPO, f)): os.remove(os.path.join(REPO, f))
+    new_lines = list(off_lines)
+    new_lines[OI] = 'window.MIGOFFERS=' + json.dumps(kept, ensure_ascii=False, separators=(',', ':')) + ';'
+    outl = 'window.MIGOUTLETS=' + json.dumps(OUTLETS, ensure_ascii=False, separators=(',', ':')) + ';'
+    if OUI: new_lines[OUI[0]] = outl
+    else: new_lines.insert(OI + 1, outl)
+    new_src = '\n'.join(new_lines)
+    if new_src != off_src and (gone or added.get('offers') or added.get('offers_refreshed') or not OUI):
+        open(OFF_PATH, 'w', encoding='utf-8').write(new_src)
+elif read('new-offers.json'):
+    for o in read('new-offers.json'): drop.append(('offer', str(o.get('id') if isinstance(o, dict) else '?')[:60], 'this repository has no data/offers.js'))
+
 
 # ---- market closes (REAL.market): market.json = [{symbol, close, change_pct, as_of_date, source_url}], read from each row's
 # source page on the day of the update (PLAYBOOK «Market prices»). market.json only updates rows that exist (a new row comes from

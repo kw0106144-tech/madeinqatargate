@@ -137,8 +137,8 @@ function shape(section, r, full) {
   const o = { id: r.id || "", open_url: r.url };
   if (section === "factories") Object.assign(o, { name: r.name, sector: r.sector, products: r.products, place: r.place, kind: r.kind });
   else if (section === "tenders") Object.assign(o, full
-    ? { title: r.title, buyer: r.buyer, place: r.place || r.country, sector: r.sector, deadline: r.deadline || "", status: STATUS_AR[r.status] || "" }
-    : { title: r.title, place: r.place || r.country, sector: r.sector, deadline: r.deadline || "", status: STATUS_AR[r.status] || "", members_only: true });
+    ? { title: r.title, buyer: r.buyer, place: r.place || r.country, sector: r.sector, deadline: r.deadline || "", status: STATUS_AR[r.status] || "", kind: r.kind || "" }
+    : { title: r.title, place: r.place || r.country, sector: r.sector, deadline: r.deadline || "", status: STATUS_AR[r.status] || "", kind: r.kind || "", members_only: true });
   else if (section === "rfqs") Object.assign(o, full
     ? { title: r.title, about: r.about, place: r.place, quantity: r.qty, deadline: r.deadline || "", status: STATUS_AR[r.status] || "" }
     : { title: r.title, place: r.municipality || "", sector: r.sector || "", deadline: r.deadline || "", status: STATUS_AR[r.status] || "", members_only: true });

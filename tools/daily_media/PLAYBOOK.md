@@ -1,7 +1,7 @@
 # «التحديث اليومي» — the daily content update of madeinqatar.qa
 
 Every day a scheduled Claude session adds the NEW real items of the last days to the site, then pushes to `main`
-(`deploy-site` publishes it). Seven kinds of content (procurement every day for the local, Gulf and international markets: section «Procurement»), plus the daily market closes (section «Market prices» below):
+(`deploy-site` publishes it). Seven kinds of content and the retail offers (section «العروض / Offers») (procurement every day for the local, Gulf and international markets: section «Procurement»), plus the daily market closes (section «Market prices» below):
 
 | Kind | File the merge script writes | Shown on |
 |---|---|---|
@@ -170,6 +170,27 @@ RFQs, awards, projects, news) is computed from the data at build time (`site.py`
 words that is not computed (or an approved figure on the check's allow-list; none for Qatar today) and the same words with two different numbers
 on two pages.
 
+## Project contacts (owner's review 2026-12-05: «الأرقام الرسمية لكل مشروع وشركة»)
+`data/projects.js` PROJECTS_REAL column 17 = the official contacts of the project's owner / contractor / consultant, MEMBERS ONLY
+(`tools/opps_split.mjs` LOCK.pr: the public file carries `[]`; the project page shows them to a member whose plan opens the projects):
+`[{"role": "owner", "name_ar", "name_en", "tel", "tel_label_ar", "email", "website", "sources": [the entity's own contact page], "checked": "YYYY-MM-DD"}]`.
+Only what the entity's OWN website prints on its contact page: a switchboard / landline (+974 4…), a toll-free (800…) or an official
+3-digit service number (Ashghal 188), a generic mailbox on the site's own domain (info@, customerservice@ …). Never a mobile, a WhatsApp
+number, a person's name or address. `deploy/check.py` check_project_contacts refuses anything else. A new project row gets `[]` when its
+contacts were not verified. 2026-12-05: Ashghal (https://www.ashghal.gov.qa/en/Pages/ContactUs.aspx: Contact Center 188,
+customerservice@ashghal.gov.qa) on r003–r013; QatarEnergy (contact pages 404), Kahramaa (km.qa answers a WAF page; its home page shows
+only the WhatsApp service number 30303991, a mobile-type number: not allowed) and Taameer (no connection) not verified.
+
+### Semi-government issuers (owner's review 2026-12-05) — what each official page gave
+`kind: "semi-gov"` (shown «جهة شبه حكومية» / "Semi-government entity"; the member report has its own section). Only the entity's own
+tenders / suppliers page or Monaqasat, open items with a closing date and the source URL. 2026-12-05: QAFCO https://www.qafco.qa (suppliers
+page, PDF notices: 2 added); QAPCO (image tables, only a design service open); QatarEnergy (SAP Ariba, sign-in); Kahramaa, Mwani, Ooredoo,
+Nakilat, Woqod, Qatar Rail (lists filled by a script, unread); Qatar Steel (page empty); Qatar Foundation / QSTP (qf.org.qa/tenders → Oracle
+sourcing, needs JavaScript); Supreme Committee (sc.qa/en/tenders: empty shell); Ministry of Transport (says its tenders are on Monaqasat);
+Monaqasat / tender.www.gov.qa, Qatar Airways, Hamad Port, HMC, QCB, PSA, MEHE, MoJ, MoL, MCS (no connection); QDB, GCO, MoF (403); MoPH, MoI,
+Kahramaa (a short WAF page); Awqaf (script shell); no public tenders page: Hassad, Manateq, QIA, QFC, QFZ, IPA Qatar, QNA, QMC, Aspire Zone,
+MoCI, MoFA, Visit Qatar, QLC, Silatech, Qatar Chamber (an e-tender submission form only).
+
 ## Market prices (every day): `REAL.market` → home ticker and `/bourse/`
 Owner decision 2026-11-28: the prices on the site are REAL closes, refreshed every day; the browser never moves a price and never
 shows a typed fallback (no `REAL.market` closes → the ticker is hidden; `/bourse/` lists the names without a price). Exchange:
@@ -208,6 +229,62 @@ step 6 once qe.com.qa opens.
    never remove one (a delisted company: tell the owner).
 7. Commit `data/real.js` with the rest of the daily update («Daily update: … N market closes (as of YYYY-MM-DD)»); the checks of
    step 6 above apply. After the deploy, look at the home ticker and `/bourse/` (and `?lang=en`): the date shown is the new one.
+
+## العروض / Offers (every day — the owner's review of 2026-12-05: «آخر عروض التجزئة: احذف المنتهي وأضف الحالي الموثّق»)
+The retail offers of the stores (`data/offers.js` → `/offers.html`, `/offer.html#id`, `/outlets.html`, home «آخر العروض») go stale within
+days: a leaflet runs one or two weeks, and an online price changes without notice. Every daily update therefore (1) re-checks every
+offer the data still holds, (2) adds the stores' new offers, and (3) lets the script remove what has ended. **Never invent or
+estimate a price, a «was» price, a discount or a date; never keep an offer you could not open today.** Prices are in QAR (the keys keep
+the template's names `price_aed` / `old_price_aed`).
+
+**Sources — the retailers' OWN pages only.** A leaflet aggregator, a deals site, a marketplace or social media may lead you to an
+offer, but the price, the dates and `source_url` come from the retailer's own page, opened today. The stores the data cites (each is an
+entry of `OFFER_STORES` in `merge.py`, with its own domain):
+
+| Store (`store_en`) | The retailer's own site | Where its offers are |
+|---|---|---|
+| Danube Home Qatar (دانوب هوم قطر) — furniture, outdoor, home appliances, bath | `danubehome.com` (`/qa/en/…` only) | the product pages of its Qatar online store (`/qa/en/p/<url_key>`): the JSON-LD price, and in the page data the product's `selectedPrice` (the offer price) with its `offerPeriod` (`startDate` / `endDate`, UTC: write them as Qatar dates) and `defaultPrice` (the «was» price). The home page `/qa/en` lists the discounted products (`defaultPrice` above `selectedPrice`) |
+
+Sites that did not serve their offers to a reader on 2026-12-05: LuLu (403), Home Centre (403), Virgin Megastore (403), Jumbo, Sharaf DG,
+Ansar Gallery, Family Food Centre, Blueberry, Emax, Al Anees, Life Pharmacy (no connection); Al Meera, Carrefour Qatar, Monoprix, Megamart and
+Safari answer with a script shell whose prices are not in the page; IKEA Qatar's product pages have no price in the page. Try them again another day; a retailer is
+added by adding its entry to `OFFER_STORES` — `store_en: (store_ar, (its own domain,), its site)` — after opening its official site, in the
+same commit. When a store's branches could not be read, an online-store price is placed as `cities_ar` `["المتجر الإلكتروني"]` (+ `cities_en`
+`["Online store"]`) with `region_codes` `[]` — never a guessed municipality.
+
+**What to collect** — offers on every kind of product (food and groceries, detergents, electronics, home appliances, furniture and home,
+tools / DIY / building materials, garden and outdoor, fashion, pharmacy, beauty and baby), the Qatar-made ones first (`made_in_qatar`
+true only when the page or the label states the origin), up to 15 new offers a day; fewer is fine, **zero is fine**. For each offer, read on
+the page itself: the product as the store names it (`product_en`) and its faithful Arabic name (`product_ar`), the brand, the size / pack
+(`size_unit`); the price now (`price_aed`) and, only when the page shows it, the price before (`old_price_aed`; the script computes the
+discount); `valid_from` / `valid_to` exactly as the page publishes them (YYYY-MM-DD), `valid_to` `null` ONLY when the page publishes no end
+date (such an offer stays only while it is re-checked: 7 days, `OFFER_FRESH_DAYS`); where it is valid (`cities_ar` + `cities_en`,
+`region_codes` DOH RAY WAK KHO SHA USL DAA SHH, `branch_example`); `source_url` (https, the retailer's own page of THIS offer) and
+`source_checked` (today); the product's picture, saved by you as `img/offers/<id>.jpg` (from the retailer's own page, about 400 px).
+
+**Re-check (every day, before adding)**: list the offers of `data/offers.js` (`id`, `store_en`, `source_url`, `valid_to`, `source_checked`).
+Open each `source_url`. Still offered → put it in `new-offers.json` again with today's `source_checked` (same `id`): the script updates the
+row instead of adding one. Page gone or the product back at its normal price → write its `id` in `ended-offers.json` (a JSON array of ids)
+and the script removes it in this run; a page that does not open → leave it out (it ends by its `valid_to`, or 7 days after its last check).
+
+**`new-offers.json`** — one object per offer: `id` (lower-case slug `store-product-size`), `product_ar`, `product_en`, `brand`,
+`made_in_qatar` (true|false), `category_ar` + `category_en` (the categories of the data: «أثاث», «أثاث خارجي وحدائق», «أجهزة منزلية»,
+«مواد بناء وتشطيب», «إلكترونيات», «منظفات», «ألبان وأجبان» …), `size_unit` (+ `size_unit_en`), `price_aed`, `old_price_aed` (or null),
+`store_en` (exactly as in `OFFER_STORES`), `cities_ar` (+ `cities_en`), `region_codes`, `branch_example` (+ `branch_example_en`), `lat` /
+`lon` (optional), `valid_from` (or null), `valid_to` (or null), `source_url`, `source_checked`, `note` (what the page says: the offer period,
+«origin not stated» …).
+
+**What the script does** (`python3 -I tools/daily_media/merge.py . <scratch dir>`, with or without `new-offers.json`): refuses, with its
+reason, a missing field; a store that is not in `OFFER_STORES`; a `source_url` that is not https or not on that retailer's own domain; a price
+that is not a positive number; a «was» price not above the price; a typed `discount_pct`; a `valid_to` before today, a `valid_from` after
+today or after `valid_to`; a `source_checked` that is not today (yesterday is accepted) or in the future; an e-mail, a phone number or a
+person's name in a text; the same offer twice in the input. The same `id`, or the same store + product + size, is a re-check of the row
+(`offers_refreshed`). **On every run** it removes every offer whose `valid_to` is before today, every offer without an end date whose
+`source_checked` is more than 7 days old, and the ids of `ended-offers.json`, each with its picture (`DROP offer-ended <id> <why>`); keeps
+the stores in `MIGOUTLETS`; and prints `offers` (new), `offers_refreshed`, `offers_pruned` in its summary line. The pages never show an
+ended offer even when a day is missed: `MIGOFFOK` (site.py) applies the same date rules in the browser.
+
+After the deploy: open `/offers.html` and `/outlets.html` (and `?lang=en`): the new offers are there with their dates, and no ended offer.
 
 ## The factory directory (data/factories.js MIGFAC) — sources that worked (2026-11-28, 325 researched rows)
 Not part of the daily update; recorded here so a later research run can reuse them. Every row keeps its source URL and the label

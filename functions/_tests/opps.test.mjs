@@ -192,3 +192,14 @@ test("/api/opps?k=web: a member's plan gets the link, the issuing site and the s
     assert.equal(j.d.web.wken, undefined, "Africa is not in the Basic plan");
   } finally { n.restore(); }
 });
+
+test("split: a project's official contacts (column 17) are members only: the teaser carries [], the patch puts them back", () => {
+  const C = [{ role: "owner", name_ar: "هيئة الأشغال العامة (أشغال)", name_en: "Public Works Authority (Ashghal)", tel: "188", email: "customerservice@ashghal.gov.qa",
+    website: "https://www.ashghal.gov.qa", sources: ["https://www.ashghal.gov.qa/en/Pages/ContactUs.aspx"], checked: "2026-12-05" }];
+  const P = [["r900", "مشروع", "الدوحة", "الدوحة", "صحي", 3, 100, "أشغال", "لم يُعلن", "لم يُعلن", "", "", 0, [], [["2026-12-01", "نص"]], "https://www.ashghal.gov.qa/x", "img/x.jpg", C]];
+  const [pp, pd] = split("pr", JSON.parse(JSON.stringify(P)));
+  assert.ok(LOCK.pr.includes(17));
+  assert.deepEqual(pp[0][17], []); assert.equal(pp[0][7], ""); assert.equal(pp[0][16], "img/x.jpg");
+  assert.deepEqual(pd.r900[17], C);
+  assert.doesNotMatch(JSON.stringify(pp), /ashghal\.gov\.qa\/en|customerservice|"188"/);
+});

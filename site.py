@@ -274,8 +274,12 @@ MARYAM_JS = ('<script>window.MIGVER_CH="?v=%s";</script>' % _CH_V if _CH_V else 
 #  MIGOPPID(i) = the URL-safe, unique id of the local tender REAL.tenders[i] for opportunity.html#<id> (lower case; letters, digits,
 #                "_" and "-"; a repeated reference gets "-2", "-3" …); MIGOPPKEY(s) turns any hash (old "#ETabc/12", percent-encoded)
 #                into the same form, so old links keep working;
-#  MIGOFFOK(o) = a retail offer (data/offers.js) is still valid today: no end date (the store's standing online price) or valid_to
-#                not before today's Qatar date. Ended offers are never listed as current.
+#  MIGOFFOK(o) = a retail offer (data/offers.js) is current today, by today's Qatar date and nothing else: it has started (valid_from,
+#                when given, is not after today) and either its end date valid_to is today or later (an offer is valid through its last
+#                day), or — when the store publishes no end date (its standing online price) — its price was re-checked at the store
+#                in the last MIGOFFDAYS days (source_checked). An ended offer, or a price nobody re-checked, is never listed as
+#                current, even when a day's update is missed; tools/daily_media/merge.py removes them from the data by the same rule
+#                (OFFER_FRESH_DAYS = MIGOFFDAYS: functions/_tests/offers.test.mjs).
 #  MIGOWN(u)   = true for a link to the OLD site's pages on this domain (madeinqatar.qa/factories/…, /products/…, /tenders/…, old
 #                news posts): those pages do not exist here (deploy/old_urls.py sends them on with a 301), so pages never show them
 #                as a source or as «the page on the platform's site».
@@ -283,18 +287,20 @@ EARLY_JS = ('<script>window.MIGTODAY=function(){return new Date(Date.now()+108e5
             'window.MIGOPEN=function(d){d=String(d==null?"":d).slice(0,10);return /^\\d{4}-\\d\\d-\\d\\d$/.test(d)&&d>MIGTODAY()};'
             'window.MIGLEFT=function(d){d=String(d==null?"":d).slice(0,10);if(!/^\\d{4}-\\d\\d-\\d\\d$/.test(d))return null;return Math.round((Date.parse(d+"T00:00:00Z")-Date.parse(MIGTODAY()+"T00:00:00Z"))/864e5)};'
             'window.MIGOWN=function(u){return /^https?:\\/\\/(www\\.)?madeinqatar\\.qa\\//i.test(String(u||""))};'
-            'window.MIGOFFOK=function(o){return !!o&&(!o.valid_to||String(o.valid_to)>=MIGTODAY())};'
+            'window.MIGOFFDAYS=7;window.MIGOFFOK=function(o){if(!o)return false;var t=MIGTODAY(),D=/^\\d{4}-\\d\\d-\\d\\d$/,f=String(o.valid_from||""),e=String(o.valid_to||""),c=String(o.source_checked||"");if(D.test(f)&&f>t)return false;if(e)return D.test(e)&&e>=t;return D.test(c)&&(Date.parse(t+"T00:00:00Z")-Date.parse(c+"T00:00:00Z"))/864e5<=MIGOFFDAYS};'
             'window.MIGOPPKEY=function(s){s=String(s==null?"":s);try{s=decodeURIComponent(s)}catch(e){}return s.toLowerCase().replace(/[^a-z0-9_-]+/g,"-").replace(/^-+|-+$/g,"")};'
             'window.MIGOPPID=function(i){var R=window.REAL&&REAL.tenders||[];if(!MIGOPPID.m||MIGOPPID.n!==R.length){var seen={};MIGOPPID.n=R.length;MIGOPPID.m=R.map(function(t,k){var b=t.ref?MIGOPPKEY("et"+t.ref):"";if(!b||b==="et")b="md"+(k+1);var id=b,n=2;while(seen[id])id=b+"-"+n++;seen[id]=1;return id})}return MIGOPPID.m[i]||"md"+(i+1)};</script>')
 def page(title, active, css, body, js, main=False, key=''):
-    head = '<title>%s</title>\n%s%s\n<style>%s%s%s</style>\n' % (title, seo_head(key, title) if main else '', FONTS, BASE_CSS, SHARED_CSS, css)
+    # the <title> goes into the <head> of the page (review 2026-12-05: it sat after </head>, so functions/_middleware.js enHead, which reads
+    # the head only, never gave the English pages (?lang=en) their English <title>)
+    head = ('<title>%s</title>\n' % title if main else '') + '%s%s\n<style>%s%s%s</style>\n' % (seo_head(key, title) if main else '', FONTS, BASE_CSS, SHARED_CSS, css)
     # the owner's published site edits (functions/_lib/content.js): the applier first, then the live edits, then every data file
     html = I18N_TAG + EARLY_JS + head + '<script src="data/mig-overlay.js"></script><script src="/api/overlay"></script><script src="data/plan.js"></script><script src="data/guard.js" defer></script><script src="data/mig-api.js"></script><script src="data/opps.js"></script><script src="data/mig-inquiry.js"></script><script src="data/regions.js"></script><script src="data/real.js"></script><script src="data/factories.js"></script><script src="fac-paths.js"></script>' + '<div dir="rtl" lang="ar">' + header(active) + body.replace('<!--STRAT-->', STRAT).replace('<!--PARTNER-->', PARTNER) + FOOTER + '</div>' + SHARED_JS + SBN_JS + js + ('' if key == 'admin' else MARYAM_JS) + '<script src="data/seo.js"></script>'
     html = html.replace('{{LOGO_OGC}}', FAC_ICON)
     html = html.replace('@media (prefers-color-scheme: dark)', '@media not all').replace('matchMedia("(prefers-color-scheme: dark)").matches', '(document.documentElement.getAttribute("data-theme") === "dark")')
     if main:
         return html
-    return ('<!doctype html>\n<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' + seo_head(key, title) +
+    return ('<!doctype html>\n<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>%s</title>\n' % title + seo_head(key, title) +
             '<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body>'
             + html + '</body></html>')
 

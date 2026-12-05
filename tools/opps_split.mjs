@@ -31,7 +31,7 @@ export const LOCK = {
   rt: ["entity_ar", "entity_en", "procurement_type", "estimated_value_aed", "estimated_value_sar", "estimated_value", "currency", "source_name", "source_url", "detail_url", "via"],
   ri: ["entity_ar", "entity_en", "procurement_type", "estimated_value", "estimated_value_aed", "currency", "source_name", "source_url", "detail_url", "via"],
   aw: ["winner_ar", "winner_en", "awarding_entity_ar", "awarding_entity_en", "value_aed_million", "value_sar_million", "value_million", "currency", "source_url"],
-  pr: [6, 7, 8, 9, 12, 13, 15],                          // data/projects.js PROJECTS_REAL: value, owner, contractor, consultant, progress, packages, source (14: texts of the updates)
+  pr: [6, 7, 8, 9, 12, 13, 15, 17],                      // data/projects.js PROJECTS_REAL: value, owner, contractor, consultant, progress, packages, source, official contacts (14: texts of the updates)
   nw: ["summary_ar", "summary_en", "source_name", "url", "image_source_url"],
 };
 /* … and any field a later daily update adds whose name says it is a buyer, a winner, a value, a link or a contact */

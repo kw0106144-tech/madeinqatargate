@@ -16,6 +16,7 @@ OL_CSS = COMMON_CSS + '''
 .ol-it:hover { border-color: var(--green); transform: translateY(-2px); }
 .ol-it h3 { margin: 0; font-size: 1rem; line-height: 1.7; }
 .ol-it .m { display: flex; flex-wrap: wrap; gap: 6px 14px; color: var(--muted); font-size: .84rem; grid-column: 1; }
+.ol-it .m .kd { border-radius: 99px; padding: 0 9px; font-size: .76rem; font-weight: 800; background: #F1F5F9; color: #475569; } .ol-it .m .kd-semi-gov { background: #FBEFF3; color: #8A1538; } .ol-it .m .kd-pvt { background: #FFF4E0; color: #A15C00; }
 .ol-it .s { grid-row: 1 / span 2; grid-column: 2; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; justify-content: center; }
 .st2 { border-radius: 99px; padding: 2px 10px; font-size: .78rem; font-weight: 800; white-space: nowrap; }
 .st2.ok { background: #E7F6EE; color: #8A1538; } .st2.soon { background: #FFF4E0; color: #A15C00; } .st2.end { background: #F1F5F9; color: #64748B; }
@@ -90,7 +91,7 @@ function add(o) {
      generic title such as «توريد أدوية»: within one list only the reference tells them apart) */
   if ((k1 && SEEN[k1]) || (SEEN[k2] && SEEN[k2] !== o.k)) return;
   if (k1) SEEN[k1] = 1; if (!SEEN[k2]) SEEN[k2] = o.k;
-  o.txt = [o.ref, o.ti, o.te, o.to, o.sec, o.sece, o.pl, o.ple, o.ent, o.ente, MKN[o.mk]].join(" ").toLowerCase();
+  o.txt = [o.ref, o.ti, o.te, o.to, o.sec, o.sece, o.pl, o.ple, o.ent, o.ente, MKN[o.mk], o.kd ? KD[o.kd] : ""].join(" ").toLowerCase();
   D.push(o);
 }
 function real(t, i, intl) {
@@ -100,8 +101,11 @@ function real(t, i, intl) {
   return { k: intl ? "ri" : "rt", x: t, ref: t.ref || "", ti: t.title_ar || t.title_en || "", te: String(t.title_en || (t.title_original && !AR.test(t.title_original) ? t.title_original : "")).replace(/\s*\(Arabic original:[\s\S]*$/, ""), to: t.title_original || "",
     ent: t.entity_ar || "", ente: t.entity_en || "", sec: t.sector_ar || "", sece: t.sector_en || "", rg: loc ? t.region_code || "" : "", mk: mk, pl: pl, ple: ple,
     pub: ISO.test(t.publish_date || "") ? t.publish_date : "", close: ISO.test(t.closing_date || "") ? t.closing_date : "",
-    oid: intl ? "in" + (i + 1) : window.MIGOPPID ? MIGOPPID(i) : t.ref ? ("et" + t.ref).toLowerCase() : "" };
+    oid: intl ? "in" + (i + 1) : window.MIGOPPID ? MIGOPPID(i) : t.ref ? ("et" + t.ref).toLowerCase() : "", kd: KD[t.kind] ? t.kind : "" };
 }
+/* who issues the notice (tools/daily_media/merge.py «kind»: gov = a government body, semi-gov = a state-owned / government-linked company,
+   pvt = a private buyer); the imported lists of the old site carry no issuer type */
+var KD = { gov: "جهة حكومية", "semi-gov": "جهة شبه حكومية", pvt: "قطاع خاص" };
 function catOf(t) { return t && t.category === "rfq" ? "r" : "t"; }
 var RT = (window.REAL && REAL.tenders) || [], RIN = (window.REAL && REAL.tenders_intl) || [];
 RT.forEach(function (t, i) { if (t && catOf(t) === KIND) add(real(t, i, false)); });
@@ -168,7 +172,7 @@ function chips() {
   $("#olRg").innerHTML = '<button type="button" data-rg=""' + (RG ? "" : ' class="on"') + '>الكل<small>' + fmt(all) + '</small></button>' + codes.map(function (c) { return '<button type="button" data-rg="' + c + '"' + (RG === c ? ' class="on"' : "") + '>' + rname(c) + '<small>' + fmt(cnt[c] || 0) + '</small></button>'; }).join("") + '<button type="button" data-rg="-"' + (RG === "-" ? ' class="on"' : "") + '>على مستوى الدولة<small>' + fmt(cnt["-"] || 0) + '</small></button>';
 }
 function card(o, i) {
-  var m = (o.ent ? '<span>🏛️ ' + bi(o.ent, o.ente) + '</span>' : '') + '<span>📍 ' + bi(o.pl, o.ple) + '</span>' + (o.mk !== "local" ? '<span>🌍 ' + mkName(o.mk) + '</span>' : '') + (o.sec ? '<span>🏷️ ' + bi(o.sec, o.sece) + '</span>' : '') + (o.pub ? '<span>📅 ' + o.pub + '</span>' : '') + (FULL && o.ref ? '<span># <bdi dir="ltr">' + esc(o.ref) + '</bdi></span>' : '');
+  var m = (o.ent ? '<span>🏛️ ' + bi(o.ent, o.ente) + '</span>' : '') + (o.kd ? '<span class="kd kd-' + o.kd + '">' + KD[o.kd] + '</span>' : '') + '<span>📍 ' + bi(o.pl, o.ple) + '</span>' + (o.mk !== "local" ? '<span>🌍 ' + mkName(o.mk) + '</span>' : '') + (o.sec ? '<span>🏷️ ' + bi(o.sec, o.sece) + '</span>' : '') + (o.pub ? '<span>📅 ' + o.pub + '</span>' : '') + (FULL && o.ref ? '<span># <bdi dir="ltr">' + esc(o.ref) + '</bdi></span>' : '');
   return '<button type="button" class="ol-it" data-i="' + i + '"><h3>' + bi(o.ti, o.te) + '</h3><span class="m">' + m + '</span><span class="s"><span class="st2 ' + stc(o.st) + '">' + esc(o.st) + '</span>' + (o.close ? '<small class="muted">⏳ ' + o.close + '</small>' : '') + LKB + '</span></button>';
 }
 function render() {
@@ -203,7 +207,7 @@ function detail(o) {
     var link = /^https:\/\//.test(x.detail_url || "") ? x.detail_url : /^https:\/\//.test(x.source_url || "") ? x.source_url : "";
     if (link && window.MIGOWN && MIGOWN(link)) link = "";
     body = head + '<dl>' + dlRow(KIND === "t" ? "رقم المنافسة" : "رقم الطلب", o.ref ? '<bdi dir="ltr" class="num">' + esc(o.ref) + '</bdi>' : "") + dlRow("نوع الطرح", x.procurement_type ? '<span translate="no">' + esc(x.procurement_type) + '</span>' : "") +
-      dlRow("الجهة", o.ent ? bi(o.ent, o.ente) : "") + dlRow("السوق", mkName(o.mk)) + dlRow(o.mk === "local" ? "البلدية" : "البلد", bi(o.pl, o.ple)) + dlRow("النشاط", o.sec ? bi(o.sec, o.sece) : "") +
+      dlRow("الجهة", o.ent ? bi(o.ent, o.ente) : "") + dlRow("نوع الجهة", o.kd ? KD[o.kd] : "") + dlRow("السوق", mkName(o.mk)) + dlRow(o.mk === "local" ? "البلدية" : "البلد", bi(o.pl, o.ple)) + dlRow("النشاط", o.sec ? bi(o.sec, o.sece) : "") +
       dlRow("تاريخ النشر", o.pub) + dlRow("آخر موعد", o.close || "—") + dlRow("القيمة التقديرية", v ? '<bdi dir="ltr">' + fmt(v) + (cur ? " " + esc(cur) : "") + '</bdi>' : "") +
       dlRow("المصدر", x.source_name ? '<span translate="no">' + esc(x.source_name) + '</span>' : "") + '</dl>' + (o.to && o.to !== o.ti && o.to !== o.te ? '<p class="muted" translate="no" dir="auto" style="margin:0;font-size:.86rem">' + esc(o.to) + '</p>' : '') + act +
       (link ? '<a class="btn btn-line btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener" style="align-self:flex-start">' + (KIND === "t" ? "إعلان المناقصة الرسمي ↗" : "إعلان الطلب الرسمي ↗") + '</a>' : '') +

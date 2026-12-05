@@ -1,6 +1,8 @@
 /* «التقرير اليومي للأعضاء» — the 10:00 (Qatar) e-mail to every REGISTERED member whose plan is in force (owner decision 2026-11-28):
-   the NEW opportunities that match his products / sector / municipality — tenders (in the markets his plan includes), RFQs, projects,
-   procurement news, contract awards — the matching industry news, and his own activity on the platform (buyer requests routed to him in
+   the NEW opportunities that match his products / sector / municipality — government tenders and semi-government tenders (state-owned
+   companies, each in its own section; in the markets his plan includes), RFQs, projects, procurement news, contract awards — the matching
+   industry news, the upcoming events and exhibitions, the new videos, the current retail offers (owner's review 2026-12-05: «the new items
+   of all six sections that match them»), and his own activity on the platform (buyer requests routed to him in
    the last day, requests still waiting for his answer). Members-only details go only to a plan that includes them (functions/_lib/opps.js:
    the Basic plan or above; an international tender only in a market of his plan); the «company data only» plan gets the teaser of each
    opportunity (title, municipality, deadline) with the upgrade link. Nothing to report → no e-mail. A one-click stop link («daily») in each.
@@ -20,10 +22,12 @@ import { registeredMembers, closingDate } from "./rfq-route.js";
 import { SITE, qaDay, qaHour, isStopped, stopParts } from "./mail-center.js";
 import { firstName, JASSIM_PLANS } from "./jassim.js";
 
-export const MDAILY = Object.freeze({ hourQa: 10, batch: 25, maxBatch: 60, perSection: { tenders: 5, rfqs: 3, projects: 3, procurement: 3, awards: 3, news: 3 }, maxKeywords: 8 });
-export const SECTIONS = { tenders: ["مناقصات جديدة تطابق نشاطك", "New tenders that match your activity"], rfqs: ["طلبات عروض أسعار", "Requests for quotation"],
+export const MDAILY = Object.freeze({ hourQa: 10, batch: 25, maxBatch: 60, perSection: { tenders: 5, semigov: 3, rfqs: 3, projects: 3, procurement: 3, awards: 3, news: 3, events: 3, videos: 3, offers: 3 }, maxKeywords: 8, videoDays: 14 });
+export const SECTIONS = { tenders: ["مناقصات حكومية جديدة تطابق نشاطك", "New government tenders that match your activity"],
+  semigov: ["مناقصات شبه حكومية (الشركات المملوكة للدولة)", "Semi-government tenders (state-owned companies)"], rfqs: ["طلبات عروض أسعار", "Requests for quotation"],
   projects: ["مشاريع تحتاج منتجاتك", "Projects that need your products"], procurement: ["أخبار المشتريات", "Procurement news"], awards: ["ترسيات العقود", "Contract awards"],
-  news: ["أخبار القطاع والمشتريات", "Industry and procurement news"] };
+  news: ["أخبار القطاع والمشتريات", "Industry and procurement news"], events: ["فعاليات ومعارض قادمة", "Upcoming events and exhibitions"],
+  videos: ["فيديوهات صناعية جديدة", "New industry videos"], offers: ["عروض المتاجر الحالية", "Current retail offers"] };
 /* the plan's markets (data/plan.js) as the search's market codes (functions/_lib/lookup.js MARKETS) */
 const MK = { local: "qa", gulf: "gcc", africa: "africa", asia: "asia", europe: "europe" };
 const EM = { DOH: "الدوحة", RAY: "الريان", WAK: "الوكرة", KHO: "الخور والذخيرة", SHA: "الشمال", USL: "أم صلال", DAA: "الضعاين", SHH: "الشحانية" };
@@ -48,6 +52,44 @@ export async function awards(env, origin) {
   return list;
 }
 
+/* the events, videos and retail offers of the site's own data files (/data/real.js REAL.events, /data/videos.js MIGVIDS, /data/offers.js
+   MIGOFFERS), read through ASSETS like the awards; a file that does not load gives an empty list */
+let SD = null, SD_AT = 0;
+export function setSiteData(d) { SD = d; SD_AT = d ? Date.now() + 1e12 : 0; }
+const jsVar = (t, v) => { const i = t.indexOf("window." + v + "="); if (i < 0) return null; const a = i + v.length + 8, j = t.indexOf("\n", a); try { return JSON.parse(t.slice(a, j < 0 ? undefined : j).trim().replace(/;$/, "")); } catch (e) { return null; } };
+export async function siteData(env, origin) {
+  if (SD && Date.now() - SD_AT < 30 * 60e3) return SD;
+  const get = async f => { try { const r = env && env.ASSETS ? await env.ASSETS.fetch(new Request(origin + f)) : null; return r && r.ok ? await r.text() : ""; } catch (e) { return ""; } };
+  const real = jsVar(await get("/data/real.js"), "REAL") || {}, vids = jsVar(await get("/data/videos.js"), "MIGVIDS"), offs = jsVar(await get("/data/offers.js"), "MIGOFFERS");
+  SD = { events: Array.isArray(real.events) ? real.events : [], videos: Array.isArray(vids) ? vids : [], offers: Array.isArray(offs) ? offs : [] }; SD_AT = Date.now();
+  return SD;
+}
+/* the pages' own rule for a current offer (site.py MIGOFFOK, functions/_tests/offers.test.mjs): started, and valid through valid_to, or —
+   without an end date — re-checked in the last 7 days */
+const ISO = /^\d{4}-\d\d-\d\d$/;
+export function offerCurrent(o, day) {
+  if (!o) return false;
+  const f = String(o.valid_from || ""), e = String(o.valid_to || ""), c = String(o.source_checked || "");
+  if (ISO.test(f) && f > day) return false;
+  if (e) return ISO.test(e) && e >= day;
+  return ISO.test(c) && (Date.parse(day + "T00:00:00Z") - Date.parse(c + "T00:00:00Z")) / 864e5 <= 7;
+}
+/* the site's events (not ended: the end date, or the start date, today or later), videos (published in the last MDAILY.videoDays days)
+   and current offers, as report items; matched to the member's words like every other section */
+export function siteItems(sd, day) {
+  const back = new Date(Date.parse(day + "T00:00:00Z") - MDAILY.videoDays * 864e5).toISOString().slice(0, 10);
+  const events = (sd.events || []).filter(e => e && ISO.test(String(e.start_date || "")) && String(e.end_date || e.start_date) >= day)
+    .map(e => ({ id: "ev:" + (e.id || e.name_ar), title: e.name_ar || e.name_en || "", place: e.city || EM[e.region_code] || "", sector: e.sector_ar || "", about: e.about_ar || "", date: e.start_date, open_url: "/event.html#" + encodeURIComponent(e.id || "") }))
+    .filter(e => e.title && e.id !== "ev:");
+  const videos = (sd.videos || []).filter(v => v && v.id && ISO.test(String(v.date || "")) && v.date >= back && v.date <= day)
+    .map(v => ({ id: "vid:" + v.id, title: v.title_ar || v.title_original || "", about: v.category_ar || "", channel: v.channel || "", date: v.date, open_url: "/videos.html" }))
+    .filter(v => v.title);
+  const offers = (sd.offers || []).filter(o => o && o.id && offerCurrent(o, day))
+    .map(o => ({ id: "off:" + o.id, title: (o.product_ar || "") + (o.price_aed ? " — " + o.price_aed + " ر.ق" + (o.old_price_aed ? " بدلاً من " + o.old_price_aed : "") : ""), brand: o.brand || "", about: o.category_ar || "", store: o.store_ar || "", place: o.store_ar || "", ...(o.valid_to ? { date: "حتى " + o.valid_to } : {}), open_url: "/offer.html#" + encodeURIComponent(o.id) }))
+    .filter(o => o.title);
+  return { events, videos, offers };
+}
+
 /* the member's new matches, section by section ({section: [{s, it, g, k, d}]}) */
 export async function memberPicks(env, origin, m, nowMs, seen) {
   const lv = PLAN_LV[m.plan] || 0, full = lv >= PLAN_LV[NEED], words = m.words.slice(0, MDAILY.maxKeywords), q = words.join(" "), picked = {};
@@ -58,7 +100,9 @@ export async function memberPicks(env, origin, m, nowMs, seen) {
   const mks = full ? (PLAN_MARKETS[m.plan] || []).map(x => MK[x]).filter(Boolean) : ["qa"];
   let tenders = [];
   for (const mk of [...new Set(mks)]) tenders = tenders.concat((await lookup(env, origin, { section: "tenders", query: q, market: mk, limit: 10 }, { full, nowMs })).results || []);
-  take("tenders", tenders, MDAILY.perSection.tenders);
+  /* government tenders and semi-government tenders (state-owned / government-linked companies: tools/daily_media/merge.py «kind») apart */
+  take("tenders", tenders.filter(t => t.kind !== "semi-gov"), MDAILY.perSection.tenders);
+  take("semigov", tenders.filter(t => t.kind === "semi-gov"), MDAILY.perSection.semigov);
   take("rfqs", (await lookup(env, origin, { section: "rfqs", query: q, municipality: place, limit: 10 }, { full, nowMs })).results || [], MDAILY.perSection.rfqs);
   take("projects", (await lookup(env, origin, { section: "projects", query: q, municipality: place, limit: 10 }, { full, nowMs })).results || [], MDAILY.perSection.projects);
   /* news: a plan without the details gets the procurement news as locked teasers; a plan with them gets every matching news with its text */
@@ -69,6 +113,11 @@ export async function memberPicks(env, origin, m, nowMs, seen) {
   const aws = await awards(env, origin), det = full ? ((await oppsData()) || { d: {} }).d.aw || {} : {};
   take("awards", aws.map(a => ({ id: a.key, title: a.title, place: a.place, date: a.date, ...(full && det[a.key] ? { winner: det[a.key].winner_ar || "", entity: det[a.key].awarding_entity_ar || "" } : { members_only: !full }), open_url: "/winners.html" })),
     MDAILY.perSection.awards);
+  /* the upcoming events and exhibitions, the new videos and the current retail offers (public items: the same for every plan) */
+  const si = siteItems(await siteData(env, origin), qaDay(nowMs));
+  take("events", si.events, MDAILY.perSection.events);
+  take("videos", si.videos, MDAILY.perSection.videos);
+  take("offers", si.offers, MDAILY.perSection.offers);
   return picked;
 }
 

@@ -4,7 +4,8 @@ import os, re, sys
 
 out = sys.argv[1]
 LIMIT_FILES, LIMIT_BYTES = 20000, 25 * 1024 * 1024
-SECRET = re.compile(rb'(sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|cfut_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)')
+# (a key starts a token: «desk-grey-…» in a shop's product address is not one)
+SECRET = re.compile(rb'((?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{24,}|AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|cfut_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)')
 errors, n = [], 0
 for d, _, fs in os.walk(out):
     for f in fs:
@@ -126,6 +127,44 @@ def check_contacts(out, errors):
                 errors.append("contacts: %s official_email %r is not on the company's own website domain (%s)" % (nm, e, site or 'none'))
     print('check: official contacts: %d values, all landline / generic company mailbox' % n if not [x for x in errors if x.startswith('contacts:')] else 'check: official contacts: REFUSED')
 check_contacts(out, errors)
+# ---- official contacts of the project owners / contractors (owner review 2026-12-05): data/projects.js PROJECTS_REAL column 17 =
+# [{role, name_ar, name_en, tel, email, website, sources, checked}], members only (tools/opps_split.mjs LOCK.pr: the public file carries []).
+# tel: a Qatar landline / switchboard, a toll-free number or an official 3-digit service number (Ashghal 188), never a mobile; email: a
+# generic mailbox on the entity's own website domain; sources: the entity's own https pages. The public projects.js must hold none of it.
+def _proj_rows(path):
+    if not os.path.exists(path): return []
+    for l in open(path, encoding='utf-8'):
+        if l.startswith('MIG.PROJECTS_REAL = '): return _json.loads(l[len('MIG.PROJECTS_REAL = '):].strip().rstrip(';'))
+    return []
+def check_project_contacts(out, errors):
+    src = _proj_rows(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'projects.js'))
+    n = 0
+    for r in src:
+        for c in (r[17] if len(r) > 17 and isinstance(r[17], list) else []):
+            nm = '%s %s' % (r[0], c.get('name_en') or c.get('name_ar'))
+            site = re.sub(r'^www\d*\.', '', re.sub(r'^[a-z]+://', '', (c.get('website') or '').lower())).split('/')[0]
+            srcs = [u for u in (c.get('sources') or []) if str(u).startswith('https://')]
+            if not site or not srcs or not all(re.sub(r'^https://(www\d*\.)?', '', u).split('/')[0].lower().endswith(site) for u in srcs):
+                errors.append("contacts: project %s: every contact needs the entity's website and https pages on that site (sources)" % nm)
+            if c.get('role') not in ('owner', 'contractor', 'consultant') or not c.get('name_ar') or not c.get('name_en'):
+                errors.append('contacts: project %s: role (owner/contractor/consultant) and both names are required' % nm)
+            t, e = c.get('tel') or '', (c.get('email') or '').lower()
+            if t:
+                n += 1
+                if not re.match(r'^(9744\d{7}|800\d{4,8}|1\d\d)$', re.sub(r'\D', '', t)):
+                    errors.append('contacts: project %s tel %r is not a Qatar landline, toll-free or official short number (mobiles never)' % (nm, t))
+            if e:
+                n += 1
+                m = re.match(r'^([a-z0-9._-]+)@([a-z0-9.-]+\.[a-z]{2,})$', e)
+                if not m or m.group(1) not in _GEN:
+                    errors.append('contacts: project %s email %r is not a generic mailbox' % (nm, e))
+                elif not (m.group(2) == site or m.group(2).endswith('.' + site) or site.endswith('.' + m.group(2))):
+                    errors.append("contacts: project %s email %r is not on the entity's own website domain (%s)" % (nm, e, site))
+    for r in _proj_rows(os.path.join(out, 'data', 'projects.js')):
+        if len(r) > 17 and r[17]:
+            errors.append('contacts: project %s: the public data/projects.js carries the members-only contacts' % r[0])
+    print('check: project contacts: %d values, all official, members only' % n if not [x for x in errors if x.startswith('contacts: project')] else 'check: project contacts: REFUSED')
+check_project_contacts(out, errors)
 # ---- privacy (owner 2026-11-28): no phone number or e-mail address of any person in a public file. The imported data of the old site
 # (members, products, tenders, RFQs, news: tools/gen_old_qa.py), the dictionary and every company page are read as published; the only
 # addresses allowed are the platform's own (docs/IDENTITY-APPROVED.md) and the official company contacts of data/factories.js MIGFAC that
@@ -188,6 +227,9 @@ def check_seo(out, errors):
         if not f.endswith('.html'): continue
         h = open(os.path.join(out, f), encoding='utf-8', errors='replace').read()
         built[f[:-5]] = h
+        ti, he = h.find('<title>'), h.find('</head>')
+        if ti < 0 or he < 0 or ti > he:   # the English head (functions/_middleware.js enHead) reads the <head> only
+            errors.append('seo: %s: the <title> is not inside <head>' % f)
         for blk in ld_rx.findall(h):
             try:
                 j = _json.loads(blk)

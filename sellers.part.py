@@ -55,14 +55,18 @@ PAGES['outlets'] = ('منافذ البيع – صنع في قطر', 'market', SE
   <div class="ostore" id="ost"></div>
 </main>
 ''', r'''
-var O = window.MIGOFFERS || [], G = {};
-O.forEach(function (o) { var k = o.store_ar || o.store_en; if (!G[k]) G[k] = { n: k, en: o.store_en, c: [], items: [], site: "" }; var g = G[k]; if (!window.MIGOFFOK || MIGOFFOK(o)) g.items.push(o);  /* only the offers still valid */ (o.cities_ar || []).forEach(function (c) { if (g.c.indexOf(c) < 0) g.c.push(c); }); if (!g.site && o.source_url) { try { g.site = new URL(o.source_url).origin; } catch (x) {} } });
+var O = window.MIGOFFERS || [], G = {}, OUT = window.MIGOUTLETS || null;
+/* the stores (data/offers.js MIGOUTLETS, kept by tools/daily_media/merge.py): a store stays listed when its offers have all ended and
+   been removed from the data; its link is the retailer's OWN site, never the page an offer was read on */
+(OUT || []).forEach(function (s) { var k = s.store_ar || s.store_en; if (k && !G[k]) G[k] = { n: k, en: s.store_en, c: (s.cities_ar || []).slice(), items: [], site: s.site || "" }; });
+O.forEach(function (o) { var k = o.store_ar || o.store_en; if (!G[k]) G[k] = { n: k, en: o.store_en, c: [], items: [], site: "" }; var g = G[k]; if (!window.MIGOFFOK || MIGOFFOK(o)) g.items.push(o);  /* only the offers still valid */ (o.cities_ar || []).forEach(function (c) { if (g.c.indexOf(c) < 0) g.c.push(c); }); if (!OUT && !g.site && o.source_url) { try { g.site = new URL(o.source_url).origin; } catch (x) {} } });
 function esc(t) { return String(t || "").replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 var S = Object.keys(G).map(function (k) { return G[k]; }).sort(function (a, b) { return b.items.length - a.items.length; });
 $("#ost").innerHTML = S.map(function (g) { var made = g.items.filter(function (o) { return o.made_in_qatar; }).length, best = Math.max.apply(null, g.items.map(function (o) { return o.discount_pct || 0; }));
   return '<div class="os"><div class="hd"><h3>🏬 ' + esc(g.n) + '</h3><small>' + esc(g.en || "") + (g.c.length ? ' · 📍 ' + esc(g.c.join("، ")) : '') + '</small></div>'
     + '<div class="pr">' + g.items.slice(0, 8).map(function (o) { return '<a href="offer.html#' + esc(o.id) + '" title="' + esc(o.product_ar) + '" style="background-image:url(' + esc(o.img || o.image_file) + ')"></a>'; }).join("") + '</div>'
-    + '<div class="stat"><span><b>' + g.items.length + '</b> عرضاً</span><span><b>' + made + '</b> منتج قطري</span>' + (best > 0 ? '<span>خصم حتى <b>' + best + '%</b></span>' : '') + '</div>'
+    /* an outlet whose recorded offers have all ended says so: no «0 عرضاً · 0 منتج قطري» */
+    + (g.items.length ? '<div class="stat"><span><b>' + g.items.length + '</b> عرضاً</span>' + (made ? '<span><b>' + made + '</b> منتج قطري</span>' : '') + (best > 0 ? '<span>خصم حتى <b>' + best + '%</b></span>' : '') + '</div>' : '<div class="stat"><span>لا توجد عروض سارية مرصودة حالياً</span></div>')
     + '<div class="ft" style="margin-top:12px"><a class="btn btn-green" href="offers.html">عروض المنفذ ←</a>' + (g.site ? '<a class="btn btn-line" href="' + esc(g.site) + '" target="_blank" rel="noopener">موقع المنفذ ↗</a>' : '') + '</div></div>'; }).join("") || '<div class="card2 emp" style="grid-column:1/-1;text-align:center;padding:28px 18px;display:flex;flex-direction:column;gap:10px;align-items:center"><b style="font-size:1.05rem">🏬 لا توجد منافذ بيع مسجّلة في المنصة بعد</b><p class="muted" style="margin:0;max-width:600px;line-height:1.8">منافذ البيع والجمعيات التعاونية تظهر هنا مع عروضها على المنتجات الوطنية فور تسجيلها في المنصة.</p><span style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><a class="btn btn-green" href="register.html">سجّل منفذ البيع ليظهر هنا ←</a><a class="btn btn-line" href="market.html">تصفّح السوق</a></span></div>';
 ''')
 HEROS['outlets'] = ('m2.jpg', '<a href="market.html">السوق</a> › منافذ البيع', 'منافذ البيع', 'الهايبر ماركت والجمعيات التعاونية التي تبيع المنتج القطري، وعروضها الحالية على منتجات المصانع الوطنية.', '<a class="btn btn-gold" href="register.html">سجّل منفذ البيع ←</a>')
