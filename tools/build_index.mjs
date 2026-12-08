@@ -14,7 +14,7 @@ const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const out = process.argv[2] || path.join(ROOT, "functions/_gen/maryam-index.js");
 const box = { window: {}, MIG: {} };
 box.window = box; vm.createContext(box);
-for (const f of ["oldfac", "factories", "oldprod", "oldtend", "oldrfq", "real", "projects", "zones"]) {
+for (const f of ["oldfac", "factories", "gccbranches", "oldprod", "oldtend", "oldrfq", "real", "projects", "zones"]) {
   const p = path.join(ROOT, "data", f + ".js");
   try { vm.runInContext(fs.readFileSync(p, "utf8"), box, { filename: p }); } catch (e) { console.error("index: could not load " + f + ".js: " + e.message); process.exit(1); }
 }
@@ -26,6 +26,8 @@ const R = box.REAL || {}, M = box.MIG || {};
 const idx = { built: today, factories: [], products: [], tenders: [], rfqs: [], projects: [], news: [], zones: [] };
 
 (box.MIGFAC || []).forEach((f, i) => idx.factories.push({ id: "x" + i, name: s(f.name_ar), en: s(f.name_en), sector: s(f.sector_ar), place: s(f.city), products: (f.main_products_ar || []).join("، "), kind: "public_source", url: f.slug ? "/company.html#x-" + encodeURIComponent(f.slug) : "/factories.html" }));
+/* «فروع المصانع الخليجية» (data/gccbranches.js): the Qatar arm of a factory in another GCC country, public sources, not registered */
+(box.MIGGCC || []).forEach((f, i) => idx.factories.push({ id: "g" + i, name: s(f.name_ar), en: s(f.name_en), sector: s(f.sector_ar), place: s(f.city_ar), products: (f.products_ar || []).join("، "), about: s("الذراع القطرية (" + s(f.role) + ") لـ " + s(f.parent_ar) + "، والمصنع في " + s(f.factory_ar) + ". " + s(f.desc_ar)).slice(0, 300), kind: "public_source", url: "/gcc-branches.html#g-" + encodeURIComponent(f.slug) }));
 (box.MIGOLDFAC || []).forEach((f, i) => idx.factories.push({ id: String(i), name: s(f[0]), sector: s(f[1]), place: s(f[2]), products: (f[9] || []).join("، "), about: s(f[8]).slice(0, 300), kind: "member", url: "/company.html#" + i }));
 /* a product's maker: data/oldprod.js MIGP2F[i] = the old URL of its company (data/oldfac.js field 7) → that company's profile, so a
    request naming the product reaches its maker first (functions/_lib/rfq-followup.js) */

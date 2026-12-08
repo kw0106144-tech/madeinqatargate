@@ -98,12 +98,18 @@ check_counts(out, [(f, open(os.path.join(out, f), encoding='utf-8', errors='repl
 # official_tel (a switchboard / landline / toll-free number, never a mobile) and official_email (a generic company mailbox on the
 # company's own website domain, never a person's address), each with the pages it comes from (sources). Anything else is refused.
 _GEN = set("info sales contact contactus contact-us enquiry enquiries inquiry inquiries office export exports marketing procurement purchasing business bd trade orders order customerservice customer.service customercare cs support hello mail admin reception general qatar doha connect".split())
+def _gcc_rows(out):
+    """data/gccbranches.js MIGGCC («فروع المصانع الخليجية», gccbranches.part.py): the same official-contact rule as MIGFAC"""
+    p = os.path.join(out, 'data', 'gccbranches.js')
+    if not os.path.exists(p): return []
+    s = open(p, encoding='utf-8').read()
+    return _json.loads(s[s.index('window.MIGGCC=') + len('window.MIGGCC='):s.rindex(';')])
 def check_contacts(out, errors):
     p = os.path.join(out, 'data', 'factories.js')
     if not os.path.exists(p):
         return
     s = open(p, encoding='utf-8').read()
-    rows = _json.loads(s[s.index('window.MIGFAC=') + len('window.MIGFAC='):s.rindex(';')])
+    rows = _json.loads(s[s.index('window.MIGFAC=') + len('window.MIGFAC='):s.rindex(';')]) + _gcc_rows(out)
     n = 0
     for f in rows:
         if not f:
@@ -200,8 +206,11 @@ def check_privacy(out, errors):
         for f in _json.loads(s[s.index('window.MIGFAC=') + len('window.MIGFAC='):s.rindex(';')]):
             if f and f.get('official_email'): allow_mail.add(f['official_email'].lower())
             if f and f.get('official_tel'): allow_tel.add(re.sub(r'\D', '', f['official_tel'])[-8:])
-    files = [os.path.join('data', f) for f in ('oldfac.js', 'oldprod.js', 'oldtend.js', 'oldrfq.js', 'oldsup.js', 'real.js', 'i18n-en.js', 'legacy-urls.json')]
-    files += [f for f in sorted(os.listdir(out)) if f.startswith('company') and f.endswith('.html')] + ['news.html', 'tenders.html', 'rfqs.html', 'market.html', 'suppliers.html', 'factories.html', 'events.html']
+    for f in _gcc_rows(out):
+        if f and f.get('official_email'): allow_mail.add(f['official_email'].lower())
+        if f and f.get('official_tel'): allow_tel.add(re.sub(r'\D', '', f['official_tel'])[-8:])
+    files = [os.path.join('data', f) for f in ('oldfac.js', 'oldprod.js', 'oldtend.js', 'oldrfq.js', 'oldsup.js', 'real.js', 'i18n-en.js', 'legacy-urls.json', 'gccbranches.js')]
+    files += [f for f in sorted(os.listdir(out)) if f.startswith('company') and f.endswith('.html')] + ['news.html', 'tenders.html', 'rfqs.html', 'market.html', 'suppliers.html', 'factories.html', 'events.html', 'gcc-branches.html']
     n = 0
     for rel in files:
         fp = os.path.join(out, rel)
