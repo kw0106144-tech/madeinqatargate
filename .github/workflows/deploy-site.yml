@@ -42,7 +42,7 @@ jobs:
       - name: Tests (Functions)
         run: node --test functions/_tests/*.test.mjs
       - name: Check the schema files (additive and idempotent only)
-        run: python3 deploy/check_schema.py schema
+        run: python3 deploy/check_schema.py schema && python3 deploy/check_schema.py schema-taxonomy
       - name: Build and check
         # _stage/ = pages_build_output_dir of wrangler.toml (git-ignored)
         run: bash deploy/build.sh _stage
@@ -60,7 +60,16 @@ jobs:
           MARYAM_CONNECT_CODE: ${{ secrets.MARYAM_CONNECT_CODE }}
           ANAM_CONNECT: ${{ vars.ANAM_CONNECT || '1' }}  # on since the personas exist (owner 2026-11-28: «اعمل انت»); a repository variable ANAM_CONNECT=0 turns it off
           NGENIUS_ENV: ${{ vars.NGENIUS_ENV || 'live' }}  # owner 2026-11-26: the keys are live; a repository variable NGENIUS_ENV=sandbox switches back
+          D1_BACKUP_DIR: ${{ runner.temp }}/d1-backup  # owner 2026-12-12: a full export before every schema step; the deploy stops if it fails
         run: bash deploy/ci-deploy.sh
+      - name: Keep the database backup (private artifact, 14 days)
+        if: always() && github.ref == 'refs/heads/main' && inputs.dry_run != true
+        uses: actions/upload-artifact@v4
+        with:
+          name: d1-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/d1-backup
+          retention-days: 14
+          if-no-files-found: warn
       - name: Smoke test
         if: github.ref == 'refs/heads/main' && inputs.dry_run != true
         run: |
@@ -83,3 +92,32 @@ jobs:
             test "$ok" = 1
             echo "- \`$p\`: ${body% *}" >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Live check of the unified taxonomy (khaled 2026-12-12 23:39)
+        if: github.ref == 'refs/heads/main' && inputs.dry_run != true
+        run: |
+          set -euo pipefail
+          B="https://$PAGES_PROJECT.pages.dev"
+          for p in /master-taxonomy.html /home.html; do
+            code=$(curl -sL -H "Accept-Language: ar,en;q=0.8" -o /tmp/page.html -w '%{http_code}' "$B$p")
+            echo "$p -> $code"; test "$code" = 200
+            grep -q 'master-taxonomy.html' /tmp/page.html && echo "  the menu links the taxonomy"
+          done
+          ok=0
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            curl -s -H "Accept-Language: ar,en;q=0.8" "$B/api/taxonomy/stats" -o /tmp/stats.json -w ' %{http_code}\n' || true
+            if python3 -c 'import json,sys; j=json.load(open("/tmp/stats.json")); sys.exit(0 if j.get("env")=="live" and j.get("levels") else 1)' 2>/dev/null; then ok=1; break; fi
+            sleep 10
+          done
+          test "$ok" = 1
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, urllib.request
+          B = "https://" + __import__("os").environ["PAGES_PROJECT"] + ".pages.dev/api/taxonomy/"
+          g = lambda p: json.load(urllib.request.urlopen(urllib.request.Request(B + p, headers={"Accept-Language": "ar,en;q=0.8", "User-Agent": "Mozilla/5.0 (deploy check)"}), timeout=30))
+          s = g("stats"); lv = {}
+          for r in s["levels"]: lv[r["level"]] = lv.get(r["level"], 0) + (r["n"] if r["status"] != "deprecated" else 0)
+          print("- live taxonomy: env", s["env"], "version", (s.get("version") or {}).get("version"), "levels", lv)
+          t = g("tree"); print("- /api/taxonomy/tree keys:", ", ".join(sorted(t.keys()))[:200])
+          n = g("node?id=S120"); print("- S120:", json.dumps(n.get("node") or n, ensure_ascii=False)[:200])
+          r = g("rules")["review"]; print("- the 167 names:", r.get("total"), r.get("counts"), "decisions", r.get("decisions"))
+          assert s["env"] == "live" and lv.get(1) == 120 and r.get("total") == 167 and r.get("decisions") == 167
+          PY
