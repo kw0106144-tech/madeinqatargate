@@ -119,5 +119,5 @@ jobs:
           t = g("tree"); print("- /api/taxonomy/tree keys:", ", ".join(sorted(t.keys()))[:200])
           n = g("node?id=S120"); print("- S120:", json.dumps(n.get("node") or n, ensure_ascii=False)[:200])
           r = g("rules")["review"]; print("- the 167 names:", r.get("total"), r.get("counts"), "decisions", r.get("decisions"))
-          assert s["env"] == "live" and lv.get(1) == 120 and r.get("total") == 167 and r.get("decisions") == 167
+          assert s["env"] == "live" and lv.get(1) == 120 and r.get("total") == 167 and r.get("decisions") == 167 and (r.get("counts") or {}).get("PENDING_RULE") == 15
           PY
