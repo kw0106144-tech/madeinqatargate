@@ -105,7 +105,7 @@ html.tt-lock, html.tt-lock body { overflow: hidden; }
 }
 ''', '''
 <main class="wrap tx" id="top" translate="no"><div class="tx-top"><h1>التصنيف الموحد لمنصات Made in</h1><p>المرجع الواحد للقطاعات والأنشطة والمنتجات والخدمات، وربط تصنيفات المنصات الست القديمة به.</p></div>
-<div class="tx-warn" id="txVer">التصنيف الموحد، النسخة 0.3.</div>
+<div class="tx-warn" id="txVer" hidden></div>
 <div id="txBox" aria-live="polite"><p class="tx-m">…</p></div></main>
 <script src="data/master-taxonomy.js" defer></script>
 ''', '')
