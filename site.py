@@ -36,6 +36,7 @@ exec(open(B + 'company.part.py', encoding='utf-8').read())
 exec(open(B + 'sellers.part.py', encoding='utf-8').read())
 exec(open(B + 'gccbranches.part.py', encoding='utf-8').read())  # gcc-branches.html: «فروع المصانع الخليجية» (data/gccbranches.js) + its band on factories.html
 exec(open(B + 'assistants.part.py', encoding='utf-8').read())  # maryam.html, jassim.html: the assistants' public information pages
+exec(open(B + 'master-taxonomy.part.py', encoding='utf-8').read())  # master-taxonomy.html: the unified Made in taxonomy, live since khaled's approval of 2026-12-12 23:39 Cairo
 exec(open(B + 'seo.part.py', encoding='utf-8').read())
 exec(open(B + 'profiles.part.py', encoding='utf-8').read())  # company-<slug>.html: one static page per directory company (build_profiles below)
 
@@ -146,7 +147,7 @@ main#top { scroll-margin-top: 400px; }
 NAV = [
  ('home', 'الرئيسية', 'home.html', [('الصفحة الرئيسية', 'home.html'), ('من نحن', 'about.html'), ('@@ASSISTANT_AR@@: مساعدة المنصة', 'maryam.html'), ('@@ADVISOR_AR@@: مستشار الشركاء', 'jassim.html'), ('الرؤية والرسالة', 'about.html#vision'), ('الباقات والتسجيل', 'register.html#plans'), ('المنصات الدولية', 'intl.html'), ('البورصة الصناعية', 'bourse.html'), ('المركز القانوني', 'legal.html'), ('المراجع الرسمية ومواقع تهمك', 'useful-links.html')]),
  ('market', 'المنتجات', 'market.html', []),
- ('rfq', 'طلبات الأسعار', 'dashboard.html#rfq', [('سوق طلبات الأسعار (RFQs)', 'rfqs.html'), ('المناقصات الحكومية', 'tenders.html'), ('الشركات الفائزة', 'winners.html'), ('الجهات الحكومية', 'agencies.html'), ('كل الفرص المفتوحة', 'opportunity.html'), ('دليل التمويل والشحن والتأمين', 'deal.html#finance'), ('تتبع حالة الطلب', 'track.html')]),
+ ('rfq', 'طلبات الأسعار', 'dashboard.html#rfq', [('سوق طلبات الأسعار (RFQs)', 'rfqs.html'), ('المناقصات الحكومية', 'tenders.html'), ('الشركات الفائزة', 'winners.html'), ('الجهات الحكومية', 'agencies.html'), ('كل الفرص المفتوحة', 'opportunity.html'), ('دليل التمويل والشحن والتأمين', 'deal.html#finance'), ('تتبع حالة الطلب', 'track.html'), ('التصنيف الموحد للقطاعات', 'master-taxonomy.html')]),
  ('projects', 'المشاريع', 'projects.html', [('مشاريع قطر', 'projects.html'), ('طلبات المواد من المقاولين', 'contractor-leads.html'), ('طلبات الاستشاريين', 'consultant-leads.html'), ('دليل المقاولين والموردين', 'contractors.html'), ('أخبار المشاريع', 'project-news.html')]),
  ('factories', 'المصانع', 'factories.html', [('دليل المصانع', 'factories.html'), ('فروع المصانع الخليجية', 'gcc-branches.html'), ('الموردون', 'suppliers.html')]),
  ('cities', 'البلديات والمدن', 'region.html', [('🗺️ البلديات الثماني', 'region.html'), ('📍 خريطة الفرص في المدن', 'map.html')] + [(n, 'region.html#' + c) for c, n in [('DOH', 'الدوحة'), ('RAY', 'الريان'), ('WAK', 'الوكرة'), ('KHO', 'الخور والذخيرة'), ('SHA', 'الشمال'), ('USL', 'أم صلال'), ('DAA', 'الضعاين'), ('SHH', 'الشحانية')]] + [('🏭 المناطق الصناعية والحرة', 'cities.html')]),

@@ -61,12 +61,37 @@ if printf '%s' "$DBID" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
   set_id "$DBID"
   echo "D1 $D1_NAME database id: $DBID"; echo "- database id: \`$DBID\`" >> "$SUM"
   D1_OK=1
+  # a backup before any schema or seed is applied (owner 2026-12-12): D1 Time Travel's restore point is printed in the summary, and when
+  # D1_BACKUP_DIR is set (the production workflow) a full SQL export is written there for the workflow to keep as a private artifact
+  if $WR d1 time-travel info "$D1_NAME" > "$TMP/tt.log" 2>&1; then
+    BM="$(grep -Eo '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{5}-[0-9a-f]{32}' "$TMP/tt.log" | head -1)"
+    echo "- restore point before this deploy (D1 Time Travel bookmark): \`${BM:-see the log}\`" >> "$SUM"
+  else echo "- D1 Time Travel info failed (the export below is the backup)" >> "$SUM"; fi
+  if [ -n "${D1_BACKUP_DIR:-}" ]; then
+    mkdir -p "$D1_BACKUP_DIR"
+    if $WR d1 export "$D1_NAME" --remote --output "$D1_BACKUP_DIR/$D1_NAME-$(date -u +%Y%m%dT%H%M%SZ).sql" > "$TMP/export.log" 2>&1; then
+      echo "- full SQL backup exported before the schema step" >> "$SUM"
+    else
+      echo "D1 export FAILED: stopping before the schema step"; tail -8 "$TMP/export.log"
+      echo "- **backup failed**: nothing was applied or uploaded" >> "$SUM"; exit 1
+    fi
+  fi
   for f in schema/*.sql; do
     [ -f "$f" ] || continue
     if $WR d1 execute "$D1_NAME" --remote --yes --file "$f" > "$TMP/exec.log" 2>&1; then
       echo "schema $f: applied"; echo "- schema \`$f\`: applied" >> "$SUM"
     else
       echo "schema $f: FAILED"; tail -8 "$TMP/exec.log"; echo "- schema \`$f\`: **failed** (see the log; the APIs answer 503 db_off until it is applied)" >> "$SUM"
+    fi
+  done
+  # schema-taxonomy/*.sql (the master taxonomy v0.3 with the owner's decisions): staging and, since khaled's approval of 2026-12-12 23:39
+  # Cairo («كده نفذ وارفع كل حاجه علي المواقع حية»), live too. Applied after schema/ and after the backup above; additive only.
+  for f in schema-taxonomy/*.sql; do
+    [ -f "$f" ] || continue
+    if $WR d1 execute "$D1_NAME" --remote --yes --file "$f" > "$TMP/exec.log" 2>&1; then
+      echo "taxonomy schema $f: applied"; echo "- taxonomy schema \`$f\`: applied" >> "$SUM"
+    else
+      echo "taxonomy schema $f: FAILED"; tail -8 "$TMP/exec.log"; echo "- taxonomy schema \`$f\`: **failed**" >> "$SUM"
     fi
   done
 else
