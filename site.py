@@ -88,7 +88,7 @@ main#top { scroll-margin-top: 400px; }
    (the page behind it does not move) and ends with room for the floating chat, top and assistant buttons, which hide while it is open */
 @media (max-width: 1320px) {
   .site-nav.open { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 140px !important; }
-  html.nav-open .totop, html.nav-open .sanad-btn, html.nav-open .sanad-tip, html.nav-open .shk, html.nav-open .shk-bub, html.nav-open .mgh { visibility: hidden !important; }
+  html.nav-open .totop, html.nav-open .sanad-btn, html.nav-open .sanad-tip, html.nav-open .shk, html.nav-open .shk-bub, html.nav-open .mgh, html.nav-open .wa-float { visibility: hidden !important; }
 }
 /* English: the longer labels do not fit the 1240px header between 1241 and 1500px (the Home menu lists «International Platforms» too) */
 @media (min-width: 1241px) and (max-width: 1500px) { html[lang="en"] .hdr-acts .btn-intl { display: none; } html[lang="en"] .site-nav > a, html[lang="en"] .site-nav .dd > a { padding: 6px 7px !important; } }

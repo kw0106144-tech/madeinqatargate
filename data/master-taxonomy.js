@@ -61,6 +61,9 @@
       for (i = 0; i < j.legacy.length; i++) leg += j.legacy[i].n;
       var v = j.version || {};
       LIVE = j.env === "live"; ADMIN = !!j.admin;
+      var hT = document.querySelector(".tx-top h1"), hP = document.querySelector(".tx-top p");
+      if (hT) hT.textContent = T("التصنيف الموحد لمنصات Made in", "The unified Made in classification");
+      if (hP) hP.textContent = T("المرجع الواحد للقطاعات والأنشطة والمنتجات والخدمات.", "One reference for sectors, activities, products and services.");
       var txV = document.getElementById("txVer");
       if (LIVE) { if (txV) txV.parentNode.removeChild(txV); txV = null; }
       if (txV) { txV.hidden = false; txV.textContent = T("النسخة ", "Version ") + (v.version || "?") + ET(": معتمدة لبيئة التجربة فقط، وكل البنود «مقترح» حتى الاعتماد النهائي للمنصات الحية.", ": approved for staging only; every item stays proposed until final approval for the live platforms.",
@@ -397,7 +400,7 @@
     var go = function () {
       var s = TS.tot, lv = {}, i;
       for (i = 0; i < TS.levels.length; i++) lv[TS.levels[i].level] = TS.levels[i].n;
-      document.getElementById("ttSum").innerHTML = '<div class="tt-tiles tt-top">' + tile((TS.kids.ROOT || []).length, T("مجموعة", "groups")) + tile(lv[1] || 0, T("قطاع رئيسي", "sectors")) + tile(lv[3] || 0, T("نشاط", "activities")) +
+      document.getElementById("ttSum").innerHTML = PUB() ? "" : '<div class="tt-tiles tt-top">' + tile((TS.kids.ROOT || []).length, T("مجموعة", "groups")) + tile(lv[1] || 0, T("قطاع رئيسي", "sectors")) + tile(lv[3] || 0, T("نشاط", "activities")) +
         tile(lv[5] || 0, T("منتج وخدمة", "products & services")) + (PUB() && !s.linked ? "" : tile(s.linked, T("سجل مرتبط", "linked records"), s.linked ? "g" : "")) + (LIVE ? "" : tile(s.pending, T("بند بانتظار المراجعة", "items pending review"), s.pending ? "w" : "")) + "</div>";
       crumbs(TS.sel); drawTree();
       if (selId) reveal(selId); else if (TS.sel) select(TS.sel);
