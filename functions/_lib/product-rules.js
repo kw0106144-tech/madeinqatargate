@@ -125,7 +125,7 @@ export const REVIEW_ROLES = Object.freeze({
   SEPARATE_PRODUCT: { ar: "منتج مستقل", en: "Separate product" },
   PENDING_HUMAN_REVIEW: { ar: "بانتظار المراجعة", en: "Pending review" },
 });
-/* khaled's decisions (schema-taxonomy/tree-decisions-r5.sql) are read over the review, which itself stays as it was written:
+/* khaled's decisions (schema-taxonomy/tree-decisions-r5.sql, and his later rulings in tree-decisions-r6.sql) are read over the review, which itself stays as it was written:
    the decided status and primary node show, the original recommendation stays visible under "recommendation". */
 export async function duplicateReview(db) {
   let rows = [], nodes = [], decided = [];
@@ -133,9 +133,11 @@ export async function duplicateReview(db) {
     rows = await all(db, `SELECT r.*, ${NAME("r.recommended_node_id", "ar")} AS node_ar, ${NAME("r.recommended_sector_id", "ar")} AS sector_ar FROM tax_duplicate_review r ORDER BY r.n`);
     nodes = await all(db, `SELECT x.n, x.node_id, x.sector_id, x.recommended_role, ${NAME("x.sector_id", "ar")} AS sector_ar FROM tax_duplicate_review_nodes x ORDER BY x.n, x.node_id`);
   } catch (e) { return { available: false, total: 0, counts: {}, rows: [] }; }
-  try {
-    decided = await all(db, `SELECT d.*, ${NAME("d.primary_node_id", "ar")} AS node_ar, ${NAME("d.primary_sector_id", "ar")} AS sector_ar FROM tax_duplicate_review_decisions d`);
-  } catch (e) { decided = []; }
+  /* the newest ruling (tax_review_decisions_now, r6: «عائلة المنتج») over the r5 decision; before the r6 schema, the r5 table alone */
+  for (const t of ["tax_review_decisions_now", "tax_duplicate_review_decisions"]) {
+    try { decided = await all(db, `SELECT d.*, ${NAME("d.primary_node_id", "ar")} AS node_ar, ${NAME("d.primary_sector_id", "ar")} AS sector_ar FROM ${t} d`); break; }
+    catch (e) { decided = []; }
+  }
   const dec = new Map(decided.map(d => [d.n, d]));
   const role = (d, x) => {
     if (!d) return x.recommended_role;

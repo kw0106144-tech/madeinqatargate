@@ -18,6 +18,11 @@
    (suppliers, products) at or below the node, rfqs = requests whose primary sector is in the branch, pending = items in the
    duplicate-name review still waiting for approval. */
 import { ApiError } from "./db.js";
+import { COUNTRY } from "./lookup-words.js";
+/* khaled 2026-12-13 00:21: each platform shows only its own country's records. The RFQ evidence seeded with the taxonomy came from the
+   UAE archive; a platform counts only the rows of its own country (rfq_classification.country). */
+const HERE = ({ "the UAE": "UAE", "UAE": "UAE", "Saudi Arabia": "SA", "Kuwait": "KW", "Qatar": "QA", "Oman": "OM", "Egypt": "EG" })[COUNTRY.en] || "-";
+const MINE = " AND country = '" + HERE.replace(/[^A-Z-]/g, "") + "'";
 
 const all = async (db, sql, ...a) => (await db.prepare(sql).bind(...a).all()).results || [];
 const one = async (db, sql, ...a) => db.prepare(sql).bind(...a).first();
@@ -46,11 +51,12 @@ async function rollup(db, sectors) {
     const keys = prefixes(r.node_id); const g = groupOf.get(r.node_id.slice(0, 4)); if (g) keys.push(g);
     for (const p of keys) { const s = p + "|" + r.entity_type + "|" + r.entity_id; if (seen.has(s)) continue; seen.add(s); if (!m.has(p)) m.set(p, { products: 0, linked: 0, rfqs: 0, pending: 0 }); m.get(p).linked++; }
   }
-  for (const r of await soft(() => all(db, "SELECT primary_sector_id AS id FROM rfq_classification WHERE primary_sector_id IS NOT NULL" + inS("primary_sector_id")), []))
+  for (const r of await soft(() => all(db, "SELECT primary_sector_id AS id FROM rfq_classification WHERE primary_sector_id IS NOT NULL" + MINE + inS("primary_sector_id")), []))
     if (NODE_ID.test(r.id)) bump(r.id, "rfqs");
-  /* a name still waiting: khaled's decision (tax_duplicate_review_decisions) wins over the review's own status */
-  const waiting = await soft(() => all(db, `SELECT x.node_id AS id FROM tax_duplicate_review_nodes x JOIN tax_duplicate_review d ON d.n = x.n
-      LEFT JOIN tax_duplicate_review_decisions k ON k.n = d.n WHERE COALESCE(k.status, d.status) NOT IN ('APPROVED', 'REJECTED', 'KEPT_SEPARATE')` + inS("x.node_id")), null)
+  /* a name still waiting: khaled's newest ruling (tax_review_decisions_now, else tax_duplicate_review_decisions) wins over the review's own status */
+  const waitQ = t => `SELECT x.node_id AS id FROM tax_duplicate_review_nodes x JOIN tax_duplicate_review d ON d.n = x.n
+      LEFT JOIN ${t} k ON k.n = d.n WHERE COALESCE(k.status, d.status) NOT IN ('APPROVED', 'REJECTED', 'KEPT_SEPARATE')` + inS("x.node_id");
+  const waiting = await soft(() => all(db, waitQ("tax_review_decisions_now")), null) || await soft(() => all(db, waitQ("tax_duplicate_review_decisions")), null)
     || await soft(() => all(db, `SELECT x.node_id AS id FROM tax_duplicate_review_nodes x JOIN tax_duplicate_review d ON d.n = x.n
       WHERE d.status NOT IN ('APPROVED', 'REJECTED')` + inS("x.node_id")), []);
   for (const r of waiting) if (NODE_ID.test(r.id)) bump(r.id, "pending");
@@ -124,16 +130,17 @@ export async function nodeExtra(db, id, admin) {
   const linkedBy = await soft(() => all(db, `SELECT entity_type, COUNT(DISTINCT entity_id) AS n, SUM(is_primary) AS primary_rows FROM tax_assignments
     WHERE node_id = ? OR node_id LIKE ? GROUP BY entity_type ORDER BY entity_type`, id, below), []);
   const roles = await soft(() => all(db, `SELECT r.node_id, r.canonical_node_id, r.sector_id, r.role, r.basis_ar FROM tax_product_roles r WHERE r.node_id = ? OR r.canonical_node_id = ?`, id, id), []);
-  const review = await soft(() => all(db, `SELECT d.n, d.name_en, d.name_ar, COALESCE(k.status, d.status) AS status, CASE WHEN k.n IS NULL THEN d.recommended_node_id ELSE k.primary_node_id END AS recommended_node_id,
+  const reviewQ = t => `SELECT d.n, d.name_en, d.name_ar, COALESCE(k.status, d.status) AS status, CASE WHEN k.n IS NULL THEN d.recommended_node_id ELSE k.primary_node_id END AS recommended_node_id,
     CASE WHEN k.n IS NULL THEN d.recommended_sector_id ELSE k.primary_sector_id END AS recommended_sector_id, COALESCE(k.basis_ar, d.rationale_ar) AS rationale_ar, x.node_id, x.recommended_role
-    FROM tax_duplicate_review_nodes x JOIN tax_duplicate_review d ON d.n = x.n LEFT JOIN tax_duplicate_review_decisions k ON k.n = d.n
-    WHERE x.node_id = ? OR x.node_id LIKE ? ORDER BY d.n, x.node_id LIMIT 60`, id, below), []);
+    FROM tax_duplicate_review_nodes x JOIN tax_duplicate_review d ON d.n = x.n LEFT JOIN ${t} k ON k.n = d.n
+    WHERE x.node_id = ? OR x.node_id LIKE ? ORDER BY d.n, x.node_id LIMIT 60`;
+  const review = await soft(() => all(db, reviewQ("tax_review_decisions_now"), id, below), null) || await soft(() => all(db, reviewQ("tax_duplicate_review_decisions"), id, below), []);
   const sector = id.slice(0, 4);
   const procurement = {
     rfqs_primary: (m.get(id) || ZERO).rfqs,
-    rfqs_related: id.length === 4 ? (await soft(() => one(db, "SELECT COUNT(*) AS n FROM rfq_related_sectors WHERE sector_id = ? AND status = 'related'", id), { n: 0 })).n : 0,
+    rfqs_related: id.length === 4 ? (await soft(() => one(db, "SELECT COUNT(*) AS n FROM rfq_related_sectors WHERE sector_id = ? AND status = 'related' AND entity_id IN (SELECT entity_id FROM rfq_classification WHERE 1 = 1" + MINE + ")", id), { n: 0 })).n : 0,
     source_categories: id.length === 4 ? await soft(() => all(db, `SELECT p.source_category, COUNT(*) AS n FROM rfq_classification c JOIN procurement_classification p
-      ON p.entity_type = c.entity_type AND p.entity_id = c.entity_id WHERE c.primary_sector_id = ? GROUP BY p.source_category ORDER BY n DESC`, id), []) : [],
+      ON p.entity_type = c.entity_type AND p.entity_id = c.entity_id WHERE c.primary_sector_id = ?${MINE} GROUP BY p.source_category ORDER BY n DESC`, id), []) : [],
     application_links: id.length === 4 ? (await soft(() => one(db, "SELECT COUNT(*) AS n FROM tax_application_links WHERE sector_id = ?", id), { n: 0 })).n : 0,
   };
   const decisions = await soft(() => all(db, `SELECT entity_id, primary_sector_id, related_sector_id, not_primary_sector_id, decided_at, scope FROM tax_dispute_decisions
