@@ -58,9 +58,11 @@
       for (i = 0; i < j.legacy.length; i++) leg += j.legacy[i].n;
       var v = j.version || {};
       LIVE = j.env === "live";
-      document.getElementById("txVer").textContent = T("النسخة ", "Version ") + (v.version || "?") + ET(": معتمدة لبيئة التجربة فقط، وكل البنود «مقترح» حتى الاعتماد النهائي للمنصات الحية.", ": approved for staging only; every item stays proposed until final approval for the live platforms.",
+      var txV = document.getElementById("txVer");
+      if (LIVE) { if (txV) txV.parentNode.removeChild(txV); txV = null; }
+      if (txV) { txV.hidden = false; txV.textContent = T("النسخة ", "Version ") + (v.version || "?") + ET(": معتمدة لبيئة التجربة فقط، وكل البنود «مقترح» حتى الاعتماد النهائي للمنصات الحية.", ": approved for staging only; every item stays proposed until final approval for the live platforms.",
         ": منشورة على المنصة الحية بموافقة خالد (12 ديسمبر 2026)، مع قراراته على الأسماء المكررة والقطاع الجديد S120. الأكواد والتصنيفات القديمة محفوظة كما هي.", ": published on the live platform with khaled's approval (12 December 2026), with his decisions on the repeated names and the new sector S120. Old codes and classifications are kept as they were.") +
-        (j.revision ? T(" تصحيحات المراجعة (" + j.revision.version + ") على بيئة التجربة وتنتظر مراجعتك.", " Review fixes (" + j.revision.version + ") are on staging and await your review.") : "");
+        (j.revision ? T(" تصحيحات المراجعة (" + j.revision.version + ") على بيئة التجربة وتنتظر مراجعتك.", " Review fixes (" + j.revision.version + ") are on staging and await your review.") : ""); }
       var tiles = [[c[1], T("قطاع رئيسي", "sectors")], [c[2], T("قطاع فرعي", "subsectors")], [c[3], T("نشاط", "activities")], [c[4], T("فئة", "categories")],
         [c[5], T("منتج وخدمة", "products & services")], [dep, T("كود موقوف محفوظ", "deprecated codes kept")], [leg, T("ربط تصنيف قديم", "legacy mappings")], [j.awarding_authority, T("جهة ترسية (بُعد منفصل)", "awarding authorities")]];
       var h = '<div class="tx-ts">';
@@ -132,7 +134,7 @@
       '<span class="tt-c" title="' + esc(T("المنتجات والخدمات تحته", "Products and services below")) + '">' + num(c.products) + " " + T("منتج", "prod.") + "</span>";
     else h += '<span class="tt-c">' + T("منتج / خدمة", "Product / service") + "</span>";
     if (c.linked) h += '<span class="tt-c tt-g" title="' + esc(T("سجلات مرتبطة", "Linked records")) + '">' + num(c.linked) + " " + T("مرتبط", "linked") + "</span>";
-    if (c.pending) h += '<span class="tt-c tt-w" title="' + esc(T("بنود في مراجعة الأسماء المكررة بانتظار الاعتماد", "Items in the duplicate-name review, pending approval")) + '">' + num(c.pending) + " " + T("بانتظار المراجعة", "pending") + "</span>";
+    if (c.pending && !LIVE) h += '<span class="tt-c tt-w" title="' + esc(T("بنود في مراجعة الأسماء المكررة بانتظار الاعتماد", "Items in the duplicate-name review, pending approval")) + '">' + num(c.pending) + " " + T("بانتظار المراجعة", "pending") + "</span>";
     if (n.status === "deprecated") h += '<span class="tt-c">' + T("موقوف", "Deprecated") + "</span>";
     return h + "</span></div>";
   }
@@ -219,7 +221,7 @@
       var n = j.node, c = j.counts || {}, h = "", i, a, x, lvl = n.level;
       x = { id: n.id, level: n.level, ar: n.ar, en: n.en }; if (n.group_id) x.group_id = n.group_id; put(x);
       h += '<div class="tt-dh"><p class="tt-lv">' + L(LEVEL, lvl) + '</p><h2 class="tt-dt">' + esc(T(n.ar || n.en, n.en || n.ar)) + '</h2><p class="tt-de" dir="' + (EN() ? "rtl" : "ltr") + '">' + esc(T(n.en || "", n.ar || "")) + "</p>" +
-        '<div class="tx-bs"><code class="tt-code" dir="ltr">' + esc(n.id) + "</code>" + (lvl === 0 ? "" : n.status === "deprecated" ? kb(T("موقوف", "Deprecated"), "") : kb(ET("مقترح، معتمد للتجربة فقط", "Proposed, approved for staging only", "منشور", "Published"), LIVE ? "ok" : "")) + (c.pending ? kb(esc(c.pending) + " " + T("بانتظار المراجعة", "pending review"), "w") : "") + "</div></div>";
+        '<div class="tx-bs"><code class="tt-code" dir="ltr">' + esc(n.id) + "</code>" + (lvl === 0 ? "" : n.status === "deprecated" ? kb(T("موقوف", "Deprecated"), "") : LIVE ? "" : kb(T("مقترح، معتمد للتجربة فقط", "Proposed, approved for staging only"), "")) + (c.pending && !LIVE ? kb(esc(c.pending) + " " + T("بانتظار المراجعة", "pending review"), "w") : "") + "</div></div>";
       h += '<div class="tt-tiles">' + tile(j.children.length, T("بند فرعي", "children")) + (lvl < 3 && j.activities ? tile(j.activities.length, T("نشاط", "activities")) : "") +
         (lvl < 5 ? tile(lvl === 0 ? c.products : j.products_total, T("منتج وخدمة", "products & services")) : "") + tile(c.linked || 0, T("سجل مرتبط", "linked records"), c.linked ? "g" : "") + tile(c.rfqs || 0, T("طلب شراء أساسي", "RFQs (primary)")) + "</div>";
       x = T(n.description_ar, n.description_en); if (x) h += secn(T("الوصف", "Description"), "<p>" + esc(x) + "</p>");
@@ -242,7 +244,7 @@
       for (i = 0; i < (j.product_roles || []).length; i++) { x = j.product_roles[i]; a.push("<li>" + T("دور المنتج: ", "Product role: ") + "<b>" + L(PROLE, x.role) + "</b> · " + T("يُصنف المنتج في ", "filed under ") + '<code dir="ltr">' + esc(x.canonical_node_id) + "</code><span class=\"tx-sub\">" + esc(x.basis_ar) + "</span></li>"); }
       for (i = 0; i < (j.decisions || []).length; i++) { x = j.decisions[i]; a.push("<li>" + kb(ET("قرار خالد للتجربة", "khaled's staging decision", "قرار خالد", "khaled's decision"), "ok") + " " + T("السجل ", "Record ") + '<code dir="ltr">' + esc(x.entity_id) + "</code>: " + T("القطاع الأساسي ", "primary ") + esc(x.primary_sector_id) + (x.related_sector_id ? T("، علاقة مرتبطة ", ", related ") + esc(x.related_sector_id) : "") + "</li>"); }
       for (i = 0; i < (j.review_items || []).length && i < 20; i++) { x = j.review_items[i]; a.push("<li>" + kb(esc(x.status === "PENDING_HUMAN_REVIEW" ? T("يحتاج مراجعة بشرية", "Needs human review") : x.status === "SEPARATE_PRODUCTS_RECOMMENDED" ? T("منتجان مختلفان", "Separate products") : T("توصية بانتظار الاعتماد", "Recommendation pending approval")), "w") + " " + esc(T(x.name_ar || x.name_en, x.name_en)) + ' <code dir="ltr">' + esc(x.node_id) + "</code> · " + L(RROLE, x.recommended_role) + (x.recommended_sector_id ? T(" · المقترح ", " · recommended ") + esc(x.recommended_sector_id) : "") + "</li>"); }
-      h += secn(T("حالة التصنيف", "Classification status"), a.length ? li(a) : '<p class="tx-m">' + T("لا توجد قرارات أو مراجعات معلقة على هذا البند.", "No decisions or pending reviews on this item.") + "</p>",
+      if (!LIVE || j.admin) h += secn(T("حالة التصنيف", "Classification status"), a.length ? li(a) : '<p class="tx-m">' + T("لا توجد قرارات أو مراجعات معلقة على هذا البند.", "No decisions or pending reviews on this item.") + "</p>",
         ET("كل البنود «مقترح» ومعتمدة لبيئة التجربة فقط. لا يُطبق أي تعديل تلقائياً.", "Every item is proposed and approved for staging only. Nothing is applied automatically.",
           "النسخة منشورة بموافقة خالد. أي تعديل جديد يُسجل كطلب بانتظار المراجعة ولا يُطبق تلقائياً.", "This version is published with khaled's approval. Any new change is recorded as a request pending review and is never applied automatically."));
       a = []; for (i = 0; i < j.legacy.length && i < 40; i++) { x = j.legacy[i]; a.push("<li><b>" + esc(x.platform) + "</b> · " + esc(x.legacy_key) + (x.legacy_label_en ? " / " + esc(x.legacy_label_en) : "") + ' <span class="tx-m">· ' + L(MATCH, x.match) + "</span><span class=\"tx-sub\">" + src(x) + "</span></li>"); }
@@ -391,7 +393,7 @@
       var s = TS.tot, lv = {}, i;
       for (i = 0; i < TS.levels.length; i++) lv[TS.levels[i].level] = TS.levels[i].n;
       document.getElementById("ttSum").innerHTML = '<div class="tt-tiles tt-top">' + tile((TS.kids.ROOT || []).length, T("مجموعة", "groups")) + tile(lv[1] || 0, T("قطاع رئيسي", "sectors")) + tile(lv[3] || 0, T("نشاط", "activities")) +
-        tile(lv[5] || 0, T("منتج وخدمة", "products & services")) + tile(s.linked, T("سجل مرتبط", "linked records"), s.linked ? "g" : "") + tile(s.pending, T("بند بانتظار المراجعة", "items pending review"), s.pending ? "w" : "") + "</div>";
+        tile(lv[5] || 0, T("منتج وخدمة", "products & services")) + tile(s.linked, T("سجل مرتبط", "linked records"), s.linked ? "g" : "") + (LIVE ? "" : tile(s.pending, T("بند بانتظار المراجعة", "items pending review"), s.pending ? "w" : "")) + "</div>";
       crumbs(TS.sel); drawTree();
       if (selId) reveal(selId); else if (TS.sel) select(TS.sel);
     };
