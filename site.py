@@ -84,6 +84,12 @@ main#top { scroll-margin-top: 400px; }
   .hdr-acts { margin-inline-start: 0; }
 }
 .hdr-acts .btn-gold { background: var(--gold); color: #fff; }
+/* khaled 2026-12-13 00:23 «ال scroll down مش شغال»: on a phone the open menu sits in the sticky header, so it scrolls inside its own box
+   (the page behind it does not move) and ends with room for the floating chat, top and assistant buttons, which hide while it is open */
+@media (max-width: 1320px) {
+  .site-nav.open { max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding-bottom: 140px !important; }
+  html.nav-open .totop, html.nav-open .sanad-btn, html.nav-open .sanad-tip, html.nav-open .shk, html.nav-open .shk-bub, html.nav-open .mgh { visibility: hidden !important; }
+}
 /* English: the longer labels do not fit the 1240px header between 1241 and 1500px (the Home menu lists «International Platforms» too) */
 @media (min-width: 1241px) and (max-width: 1500px) { html[lang="en"] .hdr-acts .btn-intl { display: none; } html[lang="en"] .site-nav > a, html[lang="en"] .site-nav .dd > a { padding: 6px 7px !important; } }
 @media (max-width: 760px) { .hdr-acts .hide-sm { display: none; } }
@@ -204,7 +210,7 @@ SHARED_JS = '''<script>
   try { var th = localStorage.getItem("mig-theme"); if (th) document.documentElement.setAttribute("data-theme", th); } catch (e) {}
   $("#thm").onclick = function () { var r = document.documentElement, c = r.getAttribute("data-theme"); var dark = c ? c === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; r.setAttribute("data-theme", dark ? "light" : "dark"); try { localStorage.setItem("mig-theme", dark ? "light" : "dark"); } catch (e) {} };
   $("#lng").onclick = function () { MIGSETLANG(window.MIGLANG === "en" ? "ar" : "en"); };
-  $("#menuBtn2").onclick = function () { var n = $("#siteNav"); n.classList.toggle("open"); this.setAttribute("aria-expanded", n.classList.contains("open")); };
+  $("#menuBtn2").onclick = function () { var n = $("#siteNav"); n.classList.toggle("open"); this.setAttribute("aria-expanded", n.classList.contains("open")); document.documentElement.classList.toggle("nav-open", n.classList.contains("open")); };
   if (!$("#sprog")) { var sp = document.createElement("div"); sp.className = "scroll-prog"; sp.id = "sprog"; document.body.appendChild(sp); var tp = document.createElement("button"); tp.className = "totop"; tp.id = "totop"; tp.setAttribute("aria-label", "العودة للأعلى"); tp.textContent = "↑"; document.body.appendChild(tp); }
   if (location.hash === "#top") { try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} window.scrollTo(0, 0); }
   var hdr = $(".site-hdr");

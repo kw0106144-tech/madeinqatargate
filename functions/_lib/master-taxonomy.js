@@ -23,7 +23,7 @@
 import { ApiError, json, errOut, needDb, readJson, sameOrigin } from "./db.js";
 import { authMember, bearer, isAdminEmail } from "./auth.js";
 import { evidenceFor, CRITERIA, BANDS } from "./rfq-engine.js";
-import { rulesView } from "./product-rules.js";
+import { rulesView, duplicateReview } from "./product-rules.js";
 import { treeView, searchTree, nodeExtra, addProposal, listProposals } from "./taxonomy-tree.js";
 
 const PER = 50;
@@ -104,6 +104,27 @@ async function stats(db) {
   const rfq_status = {}, buyer_verification = {};
   for (const r of rq) { const k = rfqStatus(r, today(), checks.get(r.entity_type + "|" + r.entity_id)); rfq_status[k] = (rfq_status[k] || 0) + 1; buyer_verification[r.buyer_verification] = (buyer_verification[r.buyer_verification] || 0) + 1; }
   return { version, revision, levels, legacy, review, procurement: proc, awarding_authority: aa ? aa.n : 0, rfq_status, buyer_verification };
+}
+
+/* what a visitor of the live site gets from /stats: the version number, the counts per level and a summary of the duplicate-name review
+   (counts only, for the deploy's live check); no notes, decisions, legacy, procurement or verification figures */
+async function publicStats(db, where) {
+  const v = await one(db, "SELECT version FROM tax_versions WHERE approved_by IS NOT NULL ORDER BY version DESC LIMIT 1");
+  const levels = await all(db, "SELECT level, status, COUNT(*) AS n FROM tax_nodes GROUP BY level, status ORDER BY level, status");
+  const r = await duplicateReview(db);
+  return { version: v ? { version: v.version } : null, levels, legacy: [], env: where, admin: false, public: true,
+    review_summary: { total: r.total, decisions: r.decisions, counts: r.counts } };
+}
+/* an item's public view: names, path, children, activities, products, related sectors and linked-record counts; the review notes,
+   decisions, product roles, legacy mappings, replaced codes and procurement source categories stay with the admin */
+function publicNode(j) {
+  const o = { ...j };
+  for (const k of ["decisions", "review_items", "product_roles", "legacy", "replaces", "admin_view", "tech_file", "review"]) delete o[k];
+  o.legacy = [];
+  o.related = (j.related || []).filter(x => x.kind !== "boundary");
+  if (j.procurement) o.procurement = { rfqs_primary: j.procurement.rfqs_primary || 0, rfqs_related: j.procurement.rfqs_related || 0, source_categories: [] };
+  o.admin = false; o.public = true;
+  return o;
 }
 
 async function groups(db) {
@@ -231,8 +252,15 @@ export async function handleMasterTaxonomy(request, env) {
       return json(201, await addProposal(db, await readJson(request, 8192), String(m.email).toLowerCase(), new Date().toISOString().replace("T", " ").slice(0, 19)));
     }
     if (request.method !== "GET") return json(405, { error: "GET only", code: "method" });
-    const admin = (p === "/node" || p === "/legacy" || p === "/review") && await isAdmin(request, env);
-    if (p === "/stats") return json(200, { ...(await stats(db)), env: where });
+    /* khaled 2026-12-13 00:21 «نفّذ الإخفاء» / 00:22 «أدوات المراجعة بس»: on the live site the review and admin material (old categories,
+       pending requests, rules and disputed records, change log, decisions, notes) is for a signed-in admin only; visitors get the tree,
+       search and the item details. Staging keeps everything for the owner's review. */
+    const INTERNAL = new Set(["/legacy", "/review", "/rules", "/changes"]);
+    const admin = (p === "/stats" || p === "/node" || INTERNAL.has(p)) && await isAdmin(request, env);
+    const pub = where === "live" && !admin;
+    if (pub && INTERNAL.has(p)) return json(403, { error: "للإدارة فقط / admins only", code: "admin_only" });
+    if (p === "/stats") return json(200, pub ? await publicStats(db, where) : { ...(await stats(db)), env: where, admin });
+    if (p === "/node" && pub) return json(200, publicNode(await node(db, String(url.searchParams.get("id") || ""), false)));
     if (p === "/groups") return json(200, await groups(db));
     if (p === "/node") return json(200, await node(db, String(url.searchParams.get("id") || ""), admin));
     if (p === "/search") return json(200, await search(db, url));

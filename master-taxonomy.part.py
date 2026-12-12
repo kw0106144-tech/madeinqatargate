@@ -104,7 +104,7 @@ html.tt-lock, html.tt-lock body { overflow: hidden; }
   .tt-row { flex-wrap: nowrap; } .tt-meta { flex: 0 1 auto; max-width: 46%; }
 }
 ''', '''
-<main class="wrap tx" id="top" translate="no"><div class="tx-top"><h1>التصنيف الموحد لمنصات Made in</h1><p>المرجع الواحد للقطاعات والأنشطة والمنتجات والخدمات، وربط تصنيفات المنصات الست القديمة به.</p></div>
+<main class="wrap tx" id="top" translate="no"><div class="tx-top"><h1>التصنيف الموحد لمنصات Made in</h1><p>المرجع الواحد للقطاعات والأنشطة والمنتجات والخدمات.</p></div>
 <div class="tx-warn" id="txVer" hidden></div>
 <div id="txBox" aria-live="polite"><p class="tx-m">…</p></div></main>
 <script src="data/master-taxonomy.js" defer></script>
