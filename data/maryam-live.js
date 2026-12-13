@@ -11,6 +11,8 @@
   var st = { busy: false, live: false };
   var ss = function (k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } };
   var PHONE = function () { return !!(window.matchMedia && matchMedia("(max-width: 640px)").matches); };
+  /* ≤ 760 px: folded into her round button (CSS below): no clip, no voice, no box opening by itself */
+  var SMALL = function () { return !!(window.matchMedia && matchMedia("(max-width: 760px)").matches); };
   var RM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   var css = ""
@@ -39,11 +41,20 @@
     + ".shk.r .shk-bub{left:auto;right:calc(clamp(230px,36vh,400px) * .82)}"
     + ".shk.r .shk-bub:before{left:auto;right:-9px;border-right-color:transparent;border-left:10px solid #fff;border-right:0}"
     + "@media (max-width:640px){.shk-fig{height:150px;width:145px}.shk-bub p{font-size:14px;margin-bottom:8px}.shk-big{min-height:42px;font-size:15.5px}.shk-bub,.shk.r .shk-bub{position:fixed;left:12px;right:12px;width:auto;bottom:158px}.shk-bub:before{display:none}.shk-dot{bottom:8px}}"
-    + "@media (prefers-reduced-motion:reduce){.shk-breathe,.shk-big.pulse{animation:none}}";
+    + "@media (prefers-reduced-motion:reduce){.shk-breathe,.shk-big.pulse{animation:none}}"
+    /* phones and small tablets (≤ 760 px, visitor audit 2026-12-13): she never covers the page — her figure folds into a 56 px round button
+       with her face (a tap opens her box as before), her box opens only on a tap, and while the visitor types in a field she steps away
+       (html.mig-typing, site.py) */
+    + "@media (max-width:760px){.shk-fig,.shk-snd{display:none!important}"
+    + ".shk-dot,.shk.r .shk-dot{position:fixed;left:12px;right:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));width:56px;height:56px;padding:0;border-radius:50%;border:3px solid #fff;background:#F6EEF0 var(--shk-face) 50% 6%/170% auto no-repeat;box-shadow:0 8px 20px -6px rgba(0,0,0,.4);gap:0}"
+    + ".shk.r .shk-dot{left:auto;right:12px}"
+    + ".shk-dot i{position:absolute;top:1px;right:1px;width:12px;height:12px;border:2px solid #fff}"
+    + ".shk-dot span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}"
+    + ".shk-bub,.shk.r .shk-bub{position:fixed;left:12px;right:auto;bottom:calc(78px + env(safe-area-inset-bottom,0px));width:min(320px,calc(100vw - 24px))}.shk.r .shk-bub{left:auto;right:12px}.shk-bub:before{display:none}}";
   var sEl = document.createElement("style"); sEl.textContent = css; document.head.appendChild(sEl);
 
   var root = document.createElement("div");
-  root.className = "shk"; root.setAttribute("translate", "no");
+  root.className = "shk"; root.setAttribute("translate", "no"); root.style.setProperty("--shk-face", 'url("' + FIG + '")');
   root.innerHTML = '<button type="button" class="shk-fig"><img src="' + FIG + '" alt="" width="580" height="600" decoding="async"><canvas width="580" height="600" aria-hidden="true"></canvas></button>'
     + '<button type="button" class="shk-dot"><i></i><span></span></button><button type="button" class="shk-snd" hidden>' + (EN() ? "🔊 Listen to @@ASSISTANT_EN@@" : "🔊 اسمع @@ASSISTANT_AR@@") + '</button>'
     + '<div class="shk-bub" hidden role="dialog"><button type="button" class="shk-bx" aria-label="✕">✕</button><p></p>'
@@ -98,7 +109,7 @@
   /* her own clips, made from her own Anam avatar (2026-11-28, owner's approval): media/maryam/maryam-cut-idle.mp4 (the avatar's idle loop) and
      media/maryam/maryam-cut-home.mp4 (her welcome, Anam avatar video avv_ae527fa0-06fb-4f8a-b765-17c641a2c99f); the clips of another persona are never used here */
   var HAS_VID = true, V_IDLE = "media/maryam/maryam-cut-idle.mp4", V_HOME = "media/maryam/maryam-cut-home.mp4";
-  var CAN = HAS_VID && !RM && !!(cnv && cnv.getContext) && (function () { try { var v = document.createElement("video"); return !!(v.canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"') || v.canPlayType('video/mp4; codecs="avc1.42E01E"')); } catch (e) { return false; } })();
+  var CAN = HAS_VID && !RM && !SMALL() && !!(cnv && cnv.getContext) && (function () { try { var v = document.createElement("video"); return !!(v.canPlayType('video/mp4; codecs="avc1.64001F, mp4a.40.2"') || v.canPlayType('video/mp4; codecs="avc1.42E01E"')); } catch (e) { return false; } })();
   var idleOk = false, idleTry = 0, talkSeen = false, gBusy = 0;
   if (!RM) fig.className += " shk-breathe"; /* her still picture breathes until the clip's own motion takes over (.shk-on) */
   function mkV(src, loop) {
@@ -201,7 +212,7 @@
     if (CAN && !SAVE) { var go = function () { setTimeout(function () { if (!ss("shk-talked") && !EN() && !st.live) talk(true); else idle(); }, 700); }; if (document.readyState === "complete") go(); else window.addEventListener("load", go); }
     if (window.MIGAPI && MIGAPI.paintReg) MIGAPI.paintReg(); /* «📝 سجّل مصنعك» hidden for an active member */
     /* the invitation opens by itself once per tab session, a moment after the page settles; ✕ → never by itself again in this tab */
-    if (!ss("shk-shut") && !ss("shk-invited")) setTimeout(function () { if (!ss("shk-shut") && !document.documentElement.classList.contains("mig-gated")) { ss("shk-invited", "1"); openBub(true); if (PHONE()) setTimeout(function () { if (!st.live && !bub.hidden && !bub.matches(":hover") && !bub.contains(document.activeElement) && !(vTalk && cur === vTalk && !vTalk.paused)) bub.hidden = true; }, 9000); } }, PHONE() ? 6000 : 2500);
+    if (!ss("shk-shut") && !ss("shk-invited")) setTimeout(function () { if (!SMALL() && !ss("shk-shut") && !document.documentElement.classList.contains("mig-gated")) { ss("shk-invited", "1"); openBub(true); if (PHONE()) setTimeout(function () { if (!st.live && !bub.hidden && !bub.matches(":hover") && !bub.contains(document.activeElement) && !(vTalk && cur === vTalk && !vTalk.paused)) bub.hidden = true; }, 9000); } }, PHONE() ? 6000 : 2500);
   }
   if (document.body) mount(); else document.addEventListener("DOMContentLoaded", mount);
   window.MARYAM_LIVE = { open: start, close: function () { if (window.MARYAM_CALL) window.MARYAM_CALL.close(); }, invite: function () { openBub(true); }, state: function () { return { busy: st.busy, live: st.live }; } };
