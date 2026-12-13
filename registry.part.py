@@ -26,6 +26,21 @@ RCSS = COMMON_CSS + '''
 .cc .av { width: 46px; height: 46px; border-radius: 12px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-weight: 800; font-size: 1.1rem; flex: none; }
 @media (max-width: 900px) { .rk, .cgrid2 { grid-template-columns: 1fr 1fr; } .ent { grid-template-columns: 1fr; } .ent-side { position: static; } }
 @media (max-width: 520px) { .rk, .cgrid2 { grid-template-columns: 1fr; } .bars3 div { grid-template-columns: 100px 1fr 70px; } }
+/* phones (visitor audit 2026-12-13: the winners table was cut at the side): a table wider than the screen shows a shadow on the side that
+   scrolls; under 640 px the winners table (.wst) becomes one card per award, every column kept with its name (data-l, set by the page) */
+@media (max-width: 900px) { .tw2 { -webkit-overflow-scrolling: touch; background: linear-gradient(to right, var(--surface) 30%, rgba(255,255,255,0)) left center / 40px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, rgba(255,255,255,0)) right center / 40px 100% no-repeat local, radial-gradient(farthest-side at 0 50%, rgba(0,0,0,.2), rgba(0,0,0,0)) left center / 14px 100% no-repeat scroll, radial-gradient(farthest-side at 100% 50%, rgba(0,0,0,.2), rgba(0,0,0,0)) right center / 14px 100% no-repeat scroll, var(--surface); } }
+@media (max-width: 640px) {
+  .tw2.wst { overflow: visible; background: var(--surface); }
+  .wst table { display: block; width: 100%; min-width: 0; }
+  .wst thead { display: none; }
+  .wst tbody, .wst tr { display: block; width: 100%; }
+  .wst tr + tr { border-top: 1px solid var(--line); }
+  .wst tr { padding: 10px 12px; }
+  .wst td { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border: 0; padding: 4px 0; min-width: 0; overflow-wrap: anywhere; text-align: end; }
+  .wst td::before { content: attr(data-l); flex: none; color: var(--muted); font-size: .78rem; font-weight: 700; text-align: start; }
+  .wst td:first-child { display: block; text-align: start; padding-bottom: 6px; }
+  .wst td:first-child::before, .wst td[colspan]::before, .wst td[data-l=""]::before { content: none; }
+}
 '''
 HELP = '''
 function cTotals() { var t = {}; REG.awards.forEach(function (w) { var x = t[w[3]] || (t[w[3]] = { n: 0, v: 0 }); x.n++; x.v += w[4]; }); return t; }
@@ -47,7 +62,7 @@ PAGES['winners'] = ('الشركات الفائزة – صنع في قطر', 'rfq
   <div class="card2"><h2>🏆 الأعلى ترسيةً</h2><div class="rk" id="rk"></div></div>
   <div class="tools2"><input type="search" id="q" placeholder="ابحث بالشركة أو المنافسة أو الجهة…" aria-label="بحث"><select id="ag" aria-label="الجهة"><option value="">كل الجهات</option></select><select id="sc" aria-label="القطاع"><option value="">كل القطاعات</option></select><select id="rg" aria-label="البلدية"></select></div>
   <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><span id="cnt" class="muted"></span><span class="note2">ترسيات معلنة من مصادرها الرسمية (رابط المصدر مع كل ترسية).</span></div>
-  <div class="tw2"><table><thead><tr><th>المنافسة</th><th>الشركة الفائزة</th><th>الجهة</th><th>القطاع</th><th>القيمة (ريال قطري)</th><th>المتقدمون</th><th>التاريخ</th></tr></thead><tbody id="tb"></tbody></table></div>
+  <div class="tw2 wst"><table><thead><tr><th>المنافسة</th><th>الشركة الفائزة</th><th>الجهة</th><th>القطاع</th><th>القيمة (ريال قطري)</th><th>المتقدمون</th><th>التاريخ</th></tr></thead><tbody id="tb"></tbody></table></div>
 </main>
 ''', HELP + '''
 /* members only (owner 2026-11-28): a visitor's data holds each award's teaser (title, municipality, date); the winning company, the awarding
@@ -68,6 +83,11 @@ function render() {
   if (!FULL) { $("#tb").innerHTML = l.map(function (w, i) { var c = REG.c(w[3]) || []; return '<tr data-lk="' + i + '" style="cursor:pointer"><td><b>' + w[1] + '</b></td><td>' + (c[3] || "—") + '</td><td>' + dAr(w[5]) + '</td><td><span class="mig-lk">🔒 التفاصيل للأعضاء</span></td></tr>'; }).join("") || '<tr><td colspan="4" style="text-align:center;padding:24px" class="muted">لا توجد نتائج.</td></tr>'; return; }
   $("#tb").innerHTML = l.map(function (w) { var c = REG.c(w[3]), a = REG.a(w[2]); return '<tr><td><b>' + w[1] + '</b>' + intlTag(w) + '<br><small class="muted" dir="ltr">' + w[0] + '</small>' + (/^https?:/.test(w[8] || "") ? ' <small><a href="' + w[8] + '" target="_blank" rel="noopener">المصدر ↗</a></small>' : '') + '</td><td><a href="entity.html#' + c[0] + '">' + c[1] + '</a></td><td><a href="entity.html#' + a[0] + '">' + a[1] + '</a></td><td>' + w[6] + '</td><td class="num"><b>' + (w[4] ? w[4].toLocaleString("en-US") : "غير معلنة") + '</b></td><td class="num">' + w[7] + '</td><td>' + dAr(w[5]) + '</td></tr>'; }).join("") || '<tr><td colspan="7" style="text-align:center;padding:24px" class="muted">لا توجد نتائج.</td></tr>';
 }
+/* every cell carries its column's name (data-l): the card of an award on a phone (CSS .wst) shows it before the value */
+var WCOL = !FULL ? (window.MIGLANG === "en" ? ["Award", "Municipality", "Date", ""] : ["الترسية", "البلدية", "التاريخ", ""])
+  : window.MIGLANG === "en" ? ["Tender", "Winning company", "Awarding body", "Sector", "Value (QAR)", "Bidders", "Date"] : ["المنافسة", "الشركة الفائزة", "الجهة", "القطاع", "القيمة (ريال قطري)", "المتقدمون", "التاريخ"];
+function wlab() { $$("#tb tr").forEach(function (tr) { for (var i = 0; i < tr.children.length; i++) if (!tr.children[i].hasAttribute("colspan")) tr.children[i].setAttribute("data-l", WCOL[i] || ""); }); }
+var render0 = render; render = function () { render0(); wlab(); };
 $("#tb").addEventListener("click", function (e) { var r = e.target.closest("[data-lk]"); if (r) MIGOPP.go("awards", "تفاصيل الترسية: " + ((r.querySelector("b") || {}).textContent || "")); });
 $("#q").addEventListener("input", render); ["#ag", "#sc", "#rg"].forEach(function (id) { $(id).addEventListener("change", render); });
 render();
