@@ -315,7 +315,12 @@ def page(title, active, css, body, js, main=False, key=''):
     # the head only, never gave the English pages (?lang=en) their English <title>)
     head = ('<title>%s</title>\n' % title if main else '') + '%s%s\n<style>%s%s%s</style>\n' % (seo_head(key, title) if main else '', FONTS, BASE_CSS, SHARED_CSS, css)
     # the owner's published site edits (functions/_lib/content.js): the applier first, then the live edits, then every data file
-    html = I18N_TAG + EARLY_JS + head + '<script src="data/mig-overlay.js"></script><script src="/api/overlay"></script><script src="data/plan.js"></script><script src="data/guard.js" defer></script><script src="data/mig-api.js"></script><script src="data/opps.js"></script><script src="data/mig-inquiry.js"></script><script src="data/regions.js"></script><script src="data/real.js"></script><script src="data/factories.js"></script><script src="fac-paths.js"></script>' + '<div dir="rtl" lang="ar">' + header(active) + body.replace('<!--STRAT-->', STRAT).replace('<!--PARTNER-->', PARTNER) + FOOTER + '</div>' + SHARED_JS + SBN_JS + js + ('' if key == 'admin' else MARYAM_JS) + '<script src="data/seo.js"></script>'
+    # Home page only (khaled 13 Dec, «المنصة بتاخد وقت كبير في الفتح»): the page markup comes BEFORE these data scripts, so a phone paints
+    # the header and hero while the data files still download (before, the screen stayed blank until real.js and factories.js arrived).
+    # Same files, same order, still before every page script; the home body has no inline script that needs them.
+    DATA_JS = '<script src="data/mig-overlay.js"></script><script src="/api/overlay"></script><script src="data/plan.js"></script><script src="data/guard.js" defer></script><script src="data/mig-api.js"></script><script src="data/opps.js"></script><script src="data/mig-inquiry.js"></script><script src="data/regions.js"></script><script src="data/real.js"></script><script src="data/factories.js"></script><script src="fac-paths.js"></script>'
+    late = key == 'home'
+    html = I18N_TAG + EARLY_JS + head + ('' if late else DATA_JS) + '<div dir="rtl" lang="ar">' + header(active) + body.replace('<!--STRAT-->', STRAT).replace('<!--PARTNER-->', PARTNER) + FOOTER + '</div>' + (DATA_JS if late else '') + SHARED_JS + SBN_JS + js + ('' if key == 'admin' else MARYAM_JS) + '<script src="data/seo.js"></script>'
     html = html.replace('{{LOGO_OGC}}', FAC_ICON)
     html = html.replace('@media (prefers-color-scheme: dark)', '@media not all').replace('matchMedia("(prefers-color-scheme: dark)").matches', '(document.documentElement.getAttribute("data-theme") === "dark")')
     if main:
