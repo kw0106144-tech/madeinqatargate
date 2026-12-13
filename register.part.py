@@ -170,7 +170,9 @@ PAGES['register'] = ('التسجيل والباقات – صنع في قطر', '
 </main>
 ''', PLANS_JS + r'''
 $("#plansGrid").innerHTML = plansHTML(true);
-try { var gt = sessionStorage.getItem("mig-gate"); if (gt) { sessionStorage.removeItem("mig-gate"); $("#plans").insertAdjacentHTML("afterbegin", '<div class="warn2" style="background:var(--gold-soft);border:1px dashed var(--gold);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-weight:700">🔒 ' + (window.MIGLANG === "en" ? "" : "لعرض ") + '<span>' + gt.replace(/[<>&"]/g, "").replace(": ", "</span>: <span>") + '</span> ' + (window.MIGLANG === "en" ? "is for subscribers only: register your company and choose the plan that fits it." : "سجّل منشأتك واختر الباقة المناسبة؛ هذا القسم متاح للمشتركين فقط.") + '</div>'); } } catch (x) {}
+/* a visitor sent here by a subscribers-only page or item (data/plan.js MIGPLAN.gate, data/opps.js, projects, the dashboard): the section's
+   name; the line that says so is written at the top of the page below, once the plan of the link is known (audit 2026-12-13) */
+var GATE = null; try { var gt = sessionStorage.getItem("mig-gate"); if (gt) { sessionStorage.removeItem("mig-gate"); var ge = null; try { ge = JSON.parse(sessionStorage.getItem("mig-gate-en") || "null"); } catch (x2) {} sessionStorage.removeItem("mig-gate-en"); GATE = { ar: gt, en: ge && ge.ar === gt ? ge.en : "", page: !!(ge && ge.ar === gt && ge.page) }; } } catch (x) {}
 var ALL = PLANS.map(function (p) { return [p[0], p[1], p[2], p[5]]; }).concat([["profile", "تسجيل بيانات فقط", "4,000", "بدون منتجات"]]);
 var LIM = { profile: 0, basic: 20, premium: 80, partner: 200, strategic: Infinity };
 var plan = "partner";
@@ -309,8 +311,22 @@ $("#next").onclick = function () {
 $("#prev").onclick = function () { if (st > 1) go(st - 1); };
 document.addEventListener("click", function (e) { var b = e.target.closest("[data-plan]"); if (!b) return; plan = b.dataset.plan; drawPick(); prodHint(); go(1); });
 var h = (location.hash || "").slice(1);
-if (LIM.hasOwnProperty(h)) { plan = h; drawPick(); prodHint(); setTimeout(function () { $("#form").scrollIntoView({ block: "start" }); }, 200); }
-else if (h === "form") setTimeout(function () { $("#form").scrollIntoView({ block: "start" }); }, 200);
-go(1); window.scrollTo(0, 0); if (h) setTimeout(function () { var t = document.getElementById(h === "plans" ? "plans" : "form"); if (t) t.scrollIntoView({ block: "start" }); }, 250);
+/* the gate's line (GATE above): at the top of the page and in view, in place of the jump to the form — the page the visitor opened, that it
+   is for subscribers, and the plan it needs (the plan of the link, preselected below; «… أو باقة أعلى» except the top plan) */
+var GN = null;
+if (GATE) {
+  var gp = null; ALL.forEach(function (x) { if (x[0] === h) gp = x; });
+  var gsec = String(EN && GATE.en ? GATE.en : GATE.ar).replace(/[<>&"]/g, "");
+  var gpl = gp ? (EN ? PLAN_EN[gp[0]] || gp[1] : gp[1]) : "";
+  $("#top").insertAdjacentHTML("afterbegin", '<div id="gateNote" class="warn2" role="status" style="background:var(--gold-soft);border:1px dashed var(--gold);border-radius:12px;padding:12px 14px;font-weight:700;line-height:1.9;scroll-margin-top:90px">🔒 ' +
+    (EN ? (GATE.page ? 'The page you opened, «<span>' + gsec + '</span>», is' : '«<span>' + gsec + '</span>» is') + ' for subscribers only' + (gpl ? ': it needs the <b>' + gpl + '</b>' + (h !== "strategic" ? ' or a higher one' : '') : '') + '. Register your company and choose your plan below.'
+        : (GATE.page ? 'الصفحة التي فتحتها «<span>' + gsec + '</span>»' : '«<span>' + gsec + '</span>»') + ' متاحة للمشتركين فقط' + (gpl ? '، وتحتاج <b>' + gpl + '</b>' + (h !== "strategic" ? ' أو باقة أعلى' : '') : '') + '. سجّل منشأتك واختر باقتك أدناه.') +
+    ' <a href="#form" style="color:var(--green);text-decoration:underline">' + (EN ? 'To the registration form ↓' : 'إلى استمارة التسجيل ↓') + '</a></div>');
+  GN = $("#gateNote");
+}
+function land(t) { t = GN || t; if (t) t.scrollIntoView({ block: "start" }); }
+if (LIM.hasOwnProperty(h)) { plan = h; drawPick(); prodHint(); setTimeout(function () { land($("#form")); }, 200); }
+else if (h === "form") setTimeout(function () { land($("#form")); }, 200);
+go(1); window.scrollTo(0, 0); if (h || GN) setTimeout(function () { land(document.getElementById(h === "plans" ? "plans" : "form")); }, 250);
 ''')
 HEROS['register'] = ('hero-poster.jpg', 'التسجيل', 'سجّل منشأتك في منصة صنع في قطر', 'اختر باقتك، واملأ استمارة التسجيل، وارفع المستندات، وتصلك الفاتورة وتعليمات الدفع على بريدك، ويتفعّل حسابك بعد تأكيد الدفع.', '<a class="btn btn-gold" href="#form">ابدأ التسجيل</a><a class="btn" style="background:rgba(255,255,255,.14);color:#fff" href="#plans">الباقات</a>')
