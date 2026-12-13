@@ -23,3 +23,34 @@ test("the sector panel loads the index once and links every record to its own pa
   assert.match(page, /recShow\(id\);\n/);
   assert.match(page, /href="\/' \+ esc\(r\[6\]\)/);
 });
+
+// khaled 2026-12-13 «اربطها تقديري» / «حاول انجز»: RFQs and tenders whose own category is only the generic «المواد والمنتجات
+// الصناعية» (tied to no sector by the legacy map) are filed under a level-1 sector from their own title (UAE RFQs: the reviewed
+// per-record proposal), marked estimated, and shown as «تقديري».
+const est = JSON.parse(readFileSync(new URL("../../tools/qa_data/rfq-sector-est.json", import.meta.url), "utf8"));
+const tool = readFileSync(new URL("../../tools/rfq_sector_estimate.py", import.meta.url), "utf8");
+
+test("estimated RFQ and tender links: level-1 sectors only, marked estimated, never over a row's own category", () => {
+  assert.equal(est.basis, "estimated");
+  assert.equal(est.label_ar, "تقديري");
+  assert.equal(est.decided.by, "khaled (owner)");
+  for (const f of ["rows", "tend"]) for (const [ref, [s, word, basis]] of Object.entries(est[f])) {
+    assert.match(s, /^S\d{3}$/, ref);
+    assert.ok(word && word.length > 1, ref);
+    assert.ok(["title", "body", "reviewed"].includes(basis), ref);
+  }
+  assert.ok(Object.keys(est.rows).length > 20 && Object.keys(est.tend).length > 20);
+  assert.match(part, /n0 or ne/);
+  assert.match(part, /g = est\.get\(str\(x\[0\]\)\) if not n0 else None/);
+  assert.match(part, /g = test\.get\(str\(x\[0\]\)\) if not n0 else None/);
+  assert.match(part, /\['e'\] if e else \[\]/);
+  const code = tool.split("\n").filter(l => !/^\s*#/.test(l)).join("\n");
+  assert.doesNotMatch(code, /\b(UPDATE|DELETE|INSERT|REPLACE INTO|DROP)\b|wrangler|d1 execute/);
+});
+
+test("the sector panel shows an estimated link as «تقديري» with its reason", () => {
+  assert.match(page, /r\[7\] === "e"/);
+  assert.match(page, /by\.t\[i\]\[7\] === "e"/);
+  assert.match(page, /T\("تقديري", "Estimated"\)/);
+  assert.match(page, /ليس لها قطاع محدد في مصدرها، ورُبطت بهذا القطاع من عنوانها أو نصها المنشور فقط/);
+});

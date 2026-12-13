@@ -10,6 +10,10 @@
 # Format (read by data/master-taxonomy.js, ES5): window.MIGTAXREC = { v, r: [[type, node, title, place, date, status, href], ...] }
 #   type c company / t tender / r RFQ / p project; date: a tender's or RFQ's closing date (ISO) when published, else its publish date;
 #   status: "x" the row itself says ended (old tender list «منتهية»), else ""; the page works out open / ended from the date (MIGOPEN).
+#   An 8th field "e" marks an estimated link (khaled 2026-12-13 09:48 «اربطها تقديري», 11:11 «حاول انجز»): an RFQ or tender whose own
+#   row has no category, or only one the legacy map ties to no sector, filed under a level-1 sector from its own title by
+#   tools/rfq_sector_estimate.py (REC_RFQ_EST: 'rows' RFQs, 'tend' tenders). The page shows it as «تقديري». A row that has its own
+#   mapped category never uses the estimate.
 import sqlite3 as _rsql, json as _rjson, subprocess as _rsub, glob as _rglob
 
 REC_PLATFORM = 'QA'
@@ -17,6 +21,7 @@ REC_COMPANY_PAGES = 'fac-paths'  # how this platform addresses a company page (_
 REC_LISTS = {'c_old': 'data/oldfac.js:MIGOLDFAC[i][1] (sector)', 'c_dir': 'data/factories.js:MIGFAC[].sector_ar / sector_en',
              't': 'data/oldtend.js:MIGTEND[i][6] (tender sector)', 'r': 'data/oldrfq.js:MIGRFQ[i][9] (RFQ category)',
              'p': 'data/projects.js:MIG.SECTORS'}
+REC_RFQ_EST = 'tools/qa_data/rfq-sector-est.json'  # estimated RFQ and tender links (tools/rfq_sector_estimate.py); absent → none
 
 
 def _rec_map():
@@ -105,11 +110,17 @@ def build_tax_records(OUT):
         if cat is None: return None
         return m.get((lst, cat)) or m.get((lst, ws(str(cat))))
     out, seen, miss = [], set(), {}
-    def add(t, n, title, place, date, st, href, lst, cat):
+    est, test, live1 = {}, {}, set(i for g in groups.values() for i in g)
+    if REC_RFQ_EST and os.path.exists(B + REC_RFQ_EST):
+        _e = _rjson.load(open(B + REC_RFQ_EST, encoding='utf-8'))
+        est, test = _e.get('rows', {}), _e.get('tend', {})
+    nest = [0]
+    def add(t, n, title, place, date, st, href, lst, cat, e=''):
         if not n: miss[t] = miss.get(t, 0) + 1; return
         k = (t, href, n)
         if not title or not href or k in seen: return
-        seen.add(k); out.append([t, n, title, place or '', date or '', st, href])
+        seen.add(k); out.append([t, n, title, place or '', date or '', st, href] + (['e'] if e else []))
+        if e: nest[0] += 1
     for lst, cat, cat2, name, href in _rec_companies(OUT, d):
         add('c', node(REC_LISTS[lst], cat) or node(REC_LISTS[lst], cat2), name, '', '', '', href, lst, cat)
     for x in d['tend']:
@@ -117,21 +128,27 @@ def build_tax_records(OUT):
         k = _rec_key(x[0])
         if not k: continue
         cl = _rec_iso(x[9] if len(x) > 9 else '')
-        add('t', node(REC_LISTS['t'], x[6] if len(x) > 6 else None), x[3], x[5] if len(x) > 5 else '', cl, 'x' if (not cl and len(x) > 2 and x[2] == 'منتهية') else '', 'tenders.html#no-' + k, 't', x[6] if len(x) > 6 else None)
+        n0 = node(REC_LISTS['t'], x[6] if len(x) > 6 else None)
+        g = test.get(str(x[0])) if not n0 else None
+        ne = g[0] if g and g[0] in live1 else None
+        add('t', n0 or ne, x[3], x[5] if len(x) > 5 else '', cl, 'x' if (not cl and len(x) > 2 and x[2] == 'منتهية') else '', 'tenders.html#no-' + k, 't', x[6] if len(x) > 6 else None, 'e' if ne else '')
     for x in d['rfq']:
         if not x or not x[0]: continue
         k = _rec_key(x[0])
         if not k: continue
         cl = _rec_iso(x[6] if len(x) > 6 else '')
-        add('r', node(REC_LISTS['r'], x[9] if len(x) > 9 else None), x[2], x[4] if len(x) > 4 else '', cl or _rec_iso(x[1]), '' if cl else 'p', 'rfqs.html#no-' + k, 'r', x[9] if len(x) > 9 else None)
+        n0 = node(REC_LISTS['r'], x[9] if len(x) > 9 else None)
+        g = est.get(str(x[0])) if not n0 else None
+        ne = g[0] if g and g[0] in live1 else None
+        add('r', n0 or ne, x[2], x[4] if len(x) > 4 else '', cl or _rec_iso(x[1]), '' if cl else 'p', 'rfqs.html#no-' + k, 'r', x[9] if len(x) > 9 else None, 'e' if ne else '')
     for p in d['proj']:
         if not p or not p[0]: continue
         add('p', node(REC_LISTS['p'], p[4] if len(p) > 4 else None), p[1], p[2] if len(p) > 2 else '', '', '', 'project.html#' + str(p[0]), 'p', p[4] if len(p) > 4 else None)
     n = {}
     for r in out: n[r[0]] = n.get(r[0], 0) + 1
     if not n.get('c'): raise SystemExit('records index: no company was linked (check fac-paths.js and the legacy map)')
-    body = {'v': 1, 'p': REC_PLATFORM, 'g': groups, 'n': n, 'r': out}
+    body = {'v': 1, 'p': REC_PLATFORM, 'g': groups, 'n': n, 'e': nest[0], 'r': out}
     open(OUT + 'tax-records.js', 'w', encoding='utf-8').write(
         '/* the platform\'s published records by master-taxonomy node (records-index.part.py; links only, built at deploy) */\n'
         'window.MIGTAXREC=' + _rjson.dumps(body, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    print('records index:', n, 'not linked (no mapped category):', miss)
+    print('records index:', n, 'estimated RFQ / tender links:', nest[0], 'not linked (no mapped category):', miss)
