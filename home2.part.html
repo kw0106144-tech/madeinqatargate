@@ -858,7 +858,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
   $$('[data-k="zones"]').forEach(function (el) { if (window.MIGZONES && MIGZONES.length) { el.dataset.count = MIGZONES.length; el.textContent = MIGZONES.length; } });
 
   /* Count-up */
-  function countUp(el) { var to = +el.dataset.count; if (reduced) { el.textContent = fmt.format(to); return; } var t0 = performance.now(), dur = 1400; (function f(t) { var k = Math.min(1, (t - t0) / dur); el.textContent = fmt.format(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); })(t0); }
+  function countUp(el) { var to = +el.dataset.count; if (reduced) { el.textContent = fmt.format(to); return; } var t0 = performance.now(), dur = 1400; (function f(t) { var k = Math.max(0, Math.min(1, (t - t0) / dur)); /* a frame's time (the rAF timestamp: when the frame began) can come before t0, read later in that frame: k < 0 made 1 - (1 - k)^3 negative, so the count started below 0 (seen on the Kuwait platform's home page, audit 2026-12-13): never below 0 */ el.textContent = fmt.format(Math.round(to * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); })(t0); }
   var cio = "IntersectionObserver" in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { countUp(e.target); cio.unobserve(e.target); } }); }, { threshold: .4 }) : null;
   $$("[data-count]").forEach(function (el) { cio ? cio.observe(el) : countUp(el); });
 
