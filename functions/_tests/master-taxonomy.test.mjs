@@ -21,6 +21,7 @@ test("the schema-taxonomy files pass this platform's schema check and load twice
   execFileSync(process.execPath, ["tools/owner_decisions_r5.mjs", "--check"], { cwd: ROOT });
   execFileSync(process.execPath, ["tools/owner_decisions_r6.mjs", "--check"], { cwd: ROOT });
   execFileSync(process.execPath, ["tools/owner_decisions_r7.mjs", "--check"], { cwd: ROOT });
+  execFileSync(process.execPath, ["tools/owner_decisions_r8.mjs", "--check"], { cwd: ROOT });
   assert.equal(one("SELECT COUNT(*) AS n FROM tax_nodes").n, 6852);
   assert.equal(one("SELECT COUNT(*) AS n FROM tax_nodes WHERE version = '0.3'").n, 6850, "every original node kept");
   assert.equal(one("SELECT COUNT(*) AS n FROM tax_legacy_map").n, 3108, "every legacy value of the six platforms kept");
@@ -29,20 +30,23 @@ test("the schema-taxonomy files pass this platform's schema check and load twice
 
 test("the API answers live, reads only, and shows khaled's decisions", async () => {
   const s = await G("/stats");
-  assert.equal(s.status, 200); assert.equal(s.j.env, "live"); assert.equal(s.j.version.version, "0.3-r7"); assert.equal(s.j.public, true); assert.equal(s.j.revision, undefined);
+  assert.equal(s.status, 200); assert.equal(s.j.env, "live"); assert.equal(s.j.version.version, "0.3-r8"); assert.equal(s.j.public, true); assert.equal(s.j.revision, undefined);
   const t = (await G("/tree")).j;
   assert.equal(t.groups.reduce((a, g) => a + g.sectors.length, 0), 120);
   assert.ok(t.groups.find(g => g.id === "G19").sectors.some(x => x.id === "S120"));
   assert.equal((await G("/rules")).status, 403, "review tools: admins only on the live site");
   const V = (await G("/rules", STG())).j.review;
   assert.equal(V.total, 167); assert.equal(V.decisions, 167);
-  /* khaled 2026-12-13 00:08 «عائلة المنتج» (r6) and 00:14 «في التغليف S097» (r7) */
-  assert.deepEqual(V.counts, { APPROVED: 136, KEPT_SEPARATE: 29, PENDING_HUMAN_REVIEW: 2 });
+  /* khaled 2026-12-13 00:08 «عائلة المنتج» (r6), 00:14 «في التغليف S097» (r7) and 09:11 «S008 - S095» (r8) */
+  assert.deepEqual(V.counts, { APPROVED: 138, KEPT_SEPARATE: 29 });
   for (const [n, node] of [[75, "S102.01.01.01.02"], [80, "S101.04.01.01.04"], [138, "S105.01.01.02.03"], [166, "S042.04.01.02.03"]]) {
     const r = V.rows.find(x => x.n === n); assert.equal(r.status, "APPROVED"); assert.equal(r.recommended_node_id, node); assert.equal(r.decision.version, "0.3-r6");
   }
   assert.equal(one("SELECT COUNT(*) AS n FROM tax_duplicate_review_decisions WHERE status = 'PENDING_RULE'").n, 19, "the r5 rows stay as written");
-  for (const n of [47, 122]) assert.equal(V.rows.find(x => x.n === n).status, "PENDING_HUMAN_REVIEW");
+  for (const [n, node] of [[47, "S008.04.01.02.02"], [122, "S095.04.01.01.04"]]) {
+    const r = V.rows.find(x => x.n === n); assert.equal(r.status, "APPROVED"); assert.equal(r.recommended_node_id, node); assert.equal(r.decision.version, "0.3-r8");
+    assert.equal(r.nodes.filter(x => x.recommended_role === "PRIMARY_PRODUCT").length, 1, "the other item stays, as a relation");
+  }
   assert.equal(V.rows.filter(r => r.status === "PENDING_RULE").length, 0, "with the packaging rule (r7) no rule still waits");
   for (const [n, node] of [[28, "S097.01.01.02.01"], [126, "S097.04.02.01.01"], [148, "S097.05.01.01.02"]]) {
     const r = V.rows.find(x => x.n === n); assert.equal(r.status, "APPROVED"); assert.equal(r.recommended_node_id, node); assert.equal(r.decision.version, "0.3-r7");

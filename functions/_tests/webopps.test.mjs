@@ -248,7 +248,7 @@ test("a hunt publishes an official buyer and official news; the buyer's name sta
     assert.equal(j.published, 2, JSON.stringify(j));
     const on = j.results.filter(x => x.on_platform);
     const b = on.find(x => x.type === "buyer");
-    assert.ok(b, JSON.stringify(j.results)); assert.equal(b.title, "شركة ممكن تصير عميل"); assert.ok(!JSON.stringify(on).includes("Arabian Construction"));
+    assert.ok(b, JSON.stringify(j.results)); assert.equal(b.title, "مشتري"); assert.ok(!JSON.stringify(on).includes("Arabian Construction"));
     assert.ok(!JSON.stringify(j.results).includes("http"));
     O.forgetWebOpps();
     const rows = await O.webOpps(e);

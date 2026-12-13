@@ -103,6 +103,13 @@ main#top { scroll-margin-top: 400px; }
 .scroll-prog { position: fixed; top: env(safe-area-inset-top, 0px); inset-inline: 0; height: 3px; z-index: 50; background: linear-gradient(90deg, var(--gold), var(--green)); transform-origin: right; transform: scaleX(0); }
 .totop { position: fixed; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); inset-inline-start: calc(18px + env(safe-area-inset-left, 0px)); width: 46px; height: 46px; border-radius: 50%; border: 0; background: var(--green); color: #fff; font-size: 1.2rem; cursor: pointer; z-index: 45; box-shadow: 0 10px 24px -8px rgba(0,0,0,.4); transform: translateY(90px); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
 .totop.show { transform: none; }
+/* phones and small tablets (≤ 760 px, visitor audit 2026-12-13): the floating buttons (WhatsApp, back to top, the assistant's round button,
+   data/maryam-live.js) step away while the visitor types in a field (html.mig-typing, SHARED_JS), and the footer ends with room for them,
+   so the last link or button of a page is never under one */
+@media (max-width: 760px) {
+  html.mig-typing .wa-float, html.mig-typing .totop, html.mig-typing .shk, html.mig-typing .sanad-btn, html.mig-typing .sanad-tip { visibility: hidden !important; pointer-events: none !important; }
+  .site-ftr { padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px)) !important; }
+}
 
 .sbn { position: relative; background: linear-gradient(180deg, #2A0A14, #3F0A1A); padding-block: 26px 22px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-block: 1px solid rgba(156,111,36,.35); }
 .sbn-in { max-width: 860px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
@@ -192,6 +199,10 @@ FOOTER = '''<footer class="site-ftr"><div class="wrap"><div class="cols">
 
 SHARED_JS = '''<script>
 (function () {
+  /* ≤ 760 px: the floating buttons step away while a field has the focus (the CSS of html.mig-typing in SHARED_CSS) */
+  (function () { var R = document.documentElement; function typing(t) { return !!t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName || "") && !/^(button|submit|reset|image|hidden)$/i.test(t.type || "") || !!t.isContentEditable); }
+    document.addEventListener("focusin", function (e) { if (typing(e.target)) R.classList.add("mig-typing"); });
+    document.addEventListener("focusout", function (e) { if (typing(e.target)) R.classList.remove("mig-typing"); }); })();
   try { if (sessionStorage.getItem("mig-bye")) { sessionStorage.removeItem("mig-bye"); document.addEventListener("DOMContentLoaded", function () { var t = document.getElementById("toast"); if (t) { t.textContent = "تم تسجيل الخروج بنجاح 👋"; t.hidden = false; setTimeout(function () { t.hidden = true; }, 3000); } }); } } catch (e) {}
   /* SEO for detail pages: keep title/description/canonical/social tags in sync with the item shown (hash routes) */
   window.MIGSEO = function (t, d, extra) { try { if (t) document.title = t; function m(sel, v) { var e = document.querySelector(sel); if (e && v) e.setAttribute("content", v); } m('meta[property="og:title"]', document.title); m('meta[name="twitter:title"]', document.title); if (d) { m('meta[name="description"]', d); m('meta[property="og:description"]', d); m('meta[name="twitter:description"]', d); } var c = document.querySelector('link[rel="canonical"]'); if (c && location.hash.length > 1) { var u = c.getAttribute("href").split("#")[0] + location.hash; c.setAttribute("href", u); m('meta[property="og:url"]', u); } if (extra) { var j = document.createElement("script"); j.type = "application/ld+json"; j.textContent = JSON.stringify(extra); document.head.appendChild(j); } } catch (e) {} };

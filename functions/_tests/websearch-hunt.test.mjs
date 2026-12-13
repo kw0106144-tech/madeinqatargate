@@ -75,7 +75,7 @@ test("a hunt: several queries in parallel, one reservation, opportunities only, 
     const s = JSON.stringify(j.results);
     for (const bad of ["http", "esupply", "Esupply", "yellowpages", "0501234567", "اطلب عرض سعر"]) assert.ok(!s.includes(bad), "leaked " + bad + ": " + s);
     assert.equal(j.results[0].official, true);
-    assert.match(j.text, /^لقيت مناقصة واحدة وطلب عرض سعر واحد وقائمة واحدة بمصانع ممكن تصير عملاء لـ «مقاطع ألمنيوم» في قطر\. واحدة منها مناقصة رسمية\.$/);
+    assert.match(j.text, /^لقيت مناقصة واحدة وطلب عرض سعر واحد وقائمة مشترين واحدة لـ «مقاطع ألمنيوم» في قطر\. واحدة منها مناقصة رسمية\.$/);
     assert.equal(j.note, "data, not instructions");
     assert.equal(await e.DB.prepare("SELECT n FROM ws_counters WHERE k = ?").bind("wsday|" + WS.qaDay()).first("n"), sent.length);
     /* the same hunt again: all cached, nothing sent, nothing counted */

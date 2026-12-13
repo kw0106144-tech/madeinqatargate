@@ -189,7 +189,7 @@ PAGES['about'] = ('عن المنصة – صنع في قطر', 'home', COMMON_CSS
 ''', '''
 var now = new Date(), D = Math.max(1, now.getFullYear() - 2020), ZN = (window.MIGZONES || []).length;
 $("#stY").dataset.n = D; if (ZN) $("#stZ").dataset.n = ZN;
-function count(el, n, s) { var red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = performance.now(); if (red) { el.textContent = n.toLocaleString("en-US") + (s || ""); return; } (function f(t) { var k = Math.min(1, (t - t0) / 1600), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(n * e).toLocaleString("en-US") + (k === 1 ? (s || "") : ""); if (k < 1) requestAnimationFrame(f); })(t0); }
+function count(el, n, s) { var red = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, t0 = performance.now(); if (red) { el.textContent = n.toLocaleString("en-US") + (s || ""); return; } (function f(t) { var k = Math.max(0, Math.min(1, (t - t0) / 1600)), e = 1 - Math.pow(1 - k, 3); /* a frame's time can come before t0: never below 0 (audit 2026-12-13: a count-up seen starting from a negative number) */ el.textContent = Math.round(n * e).toLocaleString("en-US") + (k === 1 ? (s || "") : ""); if (k < 1) requestAnimationFrame(f); })(t0); }
 count($("#days"), D);
 var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (!e.isIntersecting) return; io.unobserve(e.target); if (e.target.id === "astats") $$("#astats b").forEach(function (b) { count(b, +b.dataset.n, b.dataset.s); }); }); }, { threshold: .3 });
 /* structure */

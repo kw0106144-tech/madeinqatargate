@@ -15,9 +15,12 @@ REG.money = function (v) { if (!v) return "غير معلنة";  return v >= 1e6 
 /* Real contract awards (researched, each with its source) are listed first. */
 if (window.REAL && REAL.awards && REAL.awards.length) {
   REAL.awards.slice().reverse().forEach(function (a, k) {
-    var i = REAL.awards.length - k, rg = a.market && a.market !== "local" ? (a.country_ar || "") : !window.MIGREG ? "" : a.region_code ? MIGREG.name(a.region_code) : MIGREG.country;  /* no region: a nation-wide award */
+    /* an award abroad (data/regions.js MIGREG.intl: no Qatar municipality and a country that is not Qatar) is labelled «دولية · <country>»
+       where a local award shows its municipality (owner 2026-12-13 «بدل محلية اكتب دولية»); the label is also kept as the award's column 9 */
+    var i = REAL.awards.length - k, il = window.MIGREG && MIGREG.intlLabel ? MIGREG.intlLabel(a) : "";
+    var rg = il || (a.market && a.market !== "local" ? (a.country_ar || "") : !window.MIGREG ? "" : a.region_code ? MIGREG.name(a.region_code) : MIGREG.country);  /* no region: a nation-wide award */
     REG.companies.unshift(["rc" + i, a.winner_ar, "مقاولات", rg, "—", "", a.source_url]);
     REG.agencies.unshift(["ra" + i, a.awarding_entity_ar, "جهة مُرسية", rg, "جهة"]);
-    REG.awards.unshift(["RW-" + i, a.title_ar, "ra" + i, "rc" + i, (a.value_qar_million || a.value_aed_million || 0) * 1e6, a.date, "مقاولات", "—", a.source_url]);
+    REG.awards.unshift(["RW-" + i, a.title_ar, "ra" + i, "rc" + i, (a.value_qar_million || a.value_aed_million || 0) * 1e6, a.date, "مقاولات", "—", a.source_url, il]);
   });
 }

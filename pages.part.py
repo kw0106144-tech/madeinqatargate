@@ -57,10 +57,12 @@ function realIntl(openOnly) {
   /* an item of market «arab» goes to its continent, as the daily update files it (PLAYBOOK: Egypt / Morocco → africa, Jordan / Iraq → asia) */
   var AFA = ["مصر", "جيبوتي", "المغرب", "الجزائر", "تونس", "ليبيا", "السودان", "موريتانيا", "الصومال", "جزر القمر"];
   var MK = { gulf: "الخليجي", africa: "الأفريقي", asia: "الآسيوي", europe: "الأوروبي" }, now = new Date((window.MIGTODAY ? MIGTODAY() : new Date(Date.now() + 108e5).toISOString().slice(0, 10)) + "T00:00:00");
+  /* «دولية · <country> – <city>» where a local opportunity shows its city or municipality (owner 2026-12-13 «بدل محلية اكتب دولية»; data/regions.js MIGREG.intl) */
+  function intlPlace(t) { var x = window.MIGREG && MIGREG.intl ? MIGREG.intl(t) : null; return x ? "دولية" + (x.ar ? " · " + x.ar : "") + (t.city ? " – " + t.city : "") : (t.city ? t.city + " – " : "") + (t.country_ar || ""); }
   return REAL.tenders_intl.map(function (t, i) {
     var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0;
     var vs = t.estimated_value ? Math.round(t.estimated_value).toLocaleString("en-US") + " " + (t.currency || "") : "";
-    return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, (t.city ? t.city + " – " : "") + t.country_ar, MK[t.market === "arab" ? (AFA.indexOf(t.country_ar) > -1 ? "africa" : "asia") : t.market] || "الخليجي", t.sector_ar, d, vs, t.source_url, t.ref, t.source_name, t.publish_date, t.closing_date];
+    return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, intlPlace(t), MK[t.market === "arab" ? (AFA.indexOf(t.country_ar) > -1 ? "africa" : "asia") : t.market] || "الخليجي", t.sector_ar, d, vs, t.source_url, t.ref, t.source_name, t.publish_date, t.closing_date];
   }).filter(function (o) { return !openOnly || (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); });  /* open = closes after today (site.py MIGOPEN) */
 }
 /* the closing line of an opportunity: closed (its closing date is today or earlier: site.py MIGOPEN) / tomorrow / in N days; an undated one points to its source */

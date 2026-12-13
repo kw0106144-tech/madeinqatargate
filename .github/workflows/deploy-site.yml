@@ -122,5 +122,5 @@ jobs:
           try: g("rules"); hidden = False
           except urllib.error.HTTPError as e: hidden = e.code == 403
           print("- /api/taxonomy/rules hidden from visitors:", hidden, "| public stats:", s.get("public"))
-          assert s["env"] == "live" and lv.get(1) == 120 and r.get("total") == 167 and r.get("decisions") == 167 and (s.get("version") or {}).get("version") == "0.3-r7" and (r.get("counts") or {}).get("APPROVED") == 136 and not (r.get("counts") or {}).get("PENDING_RULE") and hidden and s.get("public") is True
+          assert s["env"] == "live" and lv.get(1) == 120 and r.get("total") == 167 and r.get("decisions") == 167 and (s.get("version") or {}).get("version") == "0.3-r8" and (r.get("counts") or {}).get("APPROVED") == 138 and not (r.get("counts") or {}).get("PENDING_HUMAN_REVIEW") and not (r.get("counts") or {}).get("PENDING_RULE") and hidden and s.get("public") is True
           PY

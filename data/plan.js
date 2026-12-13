@@ -69,7 +69,7 @@
     if ((inCall() && nav !== "go") || MIGPLAN.can(f)) return true;
     var m = cachedMember(), lv = FEAT[f] || 0, sec = TT(ar, en || ar), home = ["home.html", "🏠 " + TT("الرئيسية", "Home"), "btn-line"];
     /* a visitor: the registration page with the plan that includes the section preselected (owner 2026-11-28) */
-    if (!m) { try { sessionStorage.setItem("mig-gate", ar); } catch (e) {} location[nav === "go" ? "assign" : "replace"]("register.html#" + (ANCHOR[lv] || "plans")); return false; }
+    if (!m) { try { sessionStorage.setItem("mig-gate", ar); sessionStorage.setItem("mig-gate-en", JSON.stringify({ ar: ar, en: en || "", page: nav !== "go" })); } catch (e) {} location[nav === "go" ? "assign" : "replace"]("register.html#" + (ANCHOR[lv] || "plans")); return false; }
     if (!PL[m.plan] || m.plan === "visitor") {
       gateBox("⏳", TT("حسابك قيد التفعيل", "Your account is being activated"),
         TT("استلمنا طلب تسجيل شركتك. يُفعَّل حسابك بعد أن يتأكد فريق المنصة من وصول التحويل البنكي، وبعدها يفتح لك قسم «" + sec + "» حسب باقتك. إذا لم ترفع إيصال التحويل بعد، ارفعه من رابط الفاتورة في بريدك.",

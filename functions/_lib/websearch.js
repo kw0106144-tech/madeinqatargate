@@ -561,8 +561,8 @@ export function sayTitle(title, url, site, o = {}) {
   if (Array.from(t).length > 120) { t = Array.from(t).slice(0, 120).join(""); const sp = t.lastIndexOf(" "); if (sp > 70) t = t.slice(0, sp); t = t.replace(EDGE_RX, "") + "…"; }
   return { title: letters(t) >= 3 ? t : "", entity: entity && letters(entity) >= 2 ? forLLM(entity, 80) : "" };
 }
-const TYPE_WORDS = { tender: ["مناقصة", "A tender"], rfq: ["طلب عرض سعر", "An RFQ"], buyer: ["شركة ممكن تصير عميل", "A company that could become a customer"],
-  buyer_list: ["قائمة مصانع ممكن تصير عملاء", "A list of plants that could become customers"], project: ["مشروع جديد", "A new project"], news: ["خبر", "A news item"], other: ["نتيجة", "A result"] };
+const TYPE_WORDS = { tender: ["مناقصة", "A tender"], rfq: ["طلب عرض سعر", "An RFQ"], buyer: ["مشتري", "A buyer"],
+  buyer_list: ["قائمة مشترين", "A list of buyers"], project: ["مشروع جديد", "A new project"], news: ["خبر", "A news item"], other: ["نتيجة", "A result"] };
 /* one result as Maryam and the call see it — r: a cleanResults() row (its url / source / snippet are read here and never passed on);
    c: its classify(); o: {market: the market's name in her language, product: the words searched, en} */
 export function sayResult(r, c, o = {}) {
