@@ -46,7 +46,7 @@ const PROCUREMENT = "مشتريات";
 const ALIAS = { companies: "factories", suppliers: "factories", tender: "tenders", rfq: "rfqs", project: "projects", zone: "zones", cities: "zones", product: "products",
   buyer: "buyers", customers: "buyers", clients: "buyers" };
 const MARKETS = { qa: ["qa", ""], qatar: ["qa", ""], local: ["qa", ""], gcc: ["gcc", "gulf"], gulf: ["gcc", "gulf"], africa: ["africa"], asia: ["asia"], europe: ["europe", "eu"], intl: null, all: null };
-const LABEL = { factories: "شركة", products: "منتج", tenders: "مناقصة", rfqs: "طلب عرض سعر", projects: "مشروع", news: "خبر", zones: "منطقة صناعية", buyers: "شركة ممكن تصير عميل" };
+const LABEL = { factories: "شركة", products: "منتج", tenders: "مناقصة", rfqs: "طلب عرض سعر", projects: "مشروع", news: "خبر", zones: "منطقة صناعية", buyers: "مشتري" };
 const STATUS_AR = { open: "مفتوحة", closing_soon: "قربت تقفل", closed: "مقفولة", unknown: "الموعد غير منشور" };
 /* a tender's / RFQ's status NOW, by the one rule of functions/_lib/open.js (a notice that closes today is closed): computed from its
    closing date at the moment of the question, never the status the index stored on the build day. A row without a date keeps what the
@@ -148,7 +148,7 @@ function shape(section, r, full) {
   else if (section === "news") Object.assign(o, !full && (r.cat === PROCUREMENT || r.web) ? { title: r.title, date: r.date, members_only: true } : { title: r.title, summary: r.about, date: r.date });
   else if (section === "buyers") Object.assign(o, full
     ? { name: r.name, sector: r.sector, place: r.place, about: r.about }
-    : { type: "شركة ممكن تصير عميل", sector: r.sector, place: r.place, members_only: true });
+    : { type: "مشتري", sector: r.sector, place: r.place, members_only: true });
   else if (section === "products") Object.assign(o, { name: r.name, about: r.about });
   else Object.assign(o, { name: r.name, place: r.place, sectors: r.sectors });
   return o;

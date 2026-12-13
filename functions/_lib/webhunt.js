@@ -144,12 +144,12 @@ export function pickResults(cands, max = HUNT_RESULTS) {
 
 /* ---------- the spoken text (≤ 3 sentences, no links) ---------- */
 const NOUN_AR = { tender: n => (n === 1 ? "مناقصة واحدة" : n === 2 ? "مناقصتين" : n + " مناقصات"), rfq: n => (n === 1 ? "طلب عرض سعر واحد" : n === 2 ? "طلبين لعروض أسعار" : n + " طلبات عروض أسعار"),
-  buyer: n => (n === 1 ? "شركة واحدة ممكن تصير عميل" : n === 2 ? "شركتين ممكن يصيرون عملاء" : n + " شركات ممكن تصير عملاء"),
-  buyer_list: n => (n === 1 ? "قائمة واحدة بمصانع ممكن تصير عملاء" : n === 2 ? "قائمتين بمصانع ممكن تصير عملاء" : n + " قوائم بمصانع ممكن تصير عملاء"),
+  buyer: n => (n === 1 ? "مشتري واحد" : n === 2 ? "مشتريين" : n + " مشترين"),
+  buyer_list: n => (n === 1 ? "قائمة مشترين واحدة" : n === 2 ? "قائمتين بالمشترين" : n + " قوائم بالمشترين"),
   project: n => (n === 1 ? "مشروع جديد واحد" : n === 2 ? "مشروعين جديدين" : n + " مشاريع جديدة"), news: n => (n === 1 ? "خبر واحد" : n === 2 ? "خبرين" : n + " أخبار") };
 const NOUN_EN = { tender: n => (n === 1 ? "1 tender" : n + " tenders"), rfq: n => (n === 1 ? "1 RFQ" : n + " RFQs"),
-  buyer: n => (n === 1 ? "1 company that could become a customer" : n + " companies that could become customers"),
-  buyer_list: n => (n === 1 ? "1 list of plants that could become customers" : n + " lists of plants that could become customers"),
+  buyer: n => (n === 1 ? "1 buyer" : n + " buyers"),
+  buyer_list: n => (n === 1 ? "1 list of buyers" : n + " lists of buyers"),
   project: n => (n === 1 ? "1 new project" : n + " new projects"), news: n => (n === 1 ? "1 news item" : n + " news items") };
 const NONE_AR = { tenders: "مناقصات", rfq: "طلبات أسعار", buyers: "عملاء جدد", projects: "مشاريع جديدة" }, NONE_EN = { tenders: "tenders", rfq: "RFQs", buyers: "buyers", projects: "projects" };
 const joinAr = l => (l.length <= 1 ? l[0] || "" : l.slice(0, -1).join(" و") + " و" + l[l.length - 1]);
@@ -240,7 +240,7 @@ export async function runHunt(env, cfg, h, { voice = "ar", nowMs = Date.now(), c
     if (!onPlat(x)) return s;
     const rec = recs.find(p => p.url === canonUrl(x.r.url)); delete s.entity; // members only: the issuing body is a member's detail now
     /* a buyer on the platform: its name is a member's detail too — the persona says what kind of company it is, never which */
-    if (x.c.type === "buyer") return { type: "buyer", title: en ? "A company that could become a customer" : "شركة ممكن تصير عميل", ...(s.market ? { market: s.market } : {}),
+    if (x.c.type === "buyer") return { type: "buyer", title: en ? "A buyer" : "مشتري", ...(s.market ? { market: s.market } : {}),
       ...(rec && rec.sector ? { sector: rec.sector } : {}), on_platform: true, members_only: true };
     return { ...s, on_platform: true, members_only: true, ...(rec && rec.deadline ? { deadline: rec.deadline } : {}) };
   });

@@ -48,7 +48,7 @@
         ? '<div class="mw-d">' + (d.about ? '<p>' + esc(d.about) + '</p>' : '') +
           (/^https:\/\//.test(d.url || "") ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener nofollow">' + T("الموقع الرسمي ↗", "Official website ↗") + '</a>' : '') + '</div>'
         : '<span class="mig-lk">🔒 ' + T("اسم الشركة وتفاصيلها للأعضاء", "The company's name and details are for members") + '</span>';
-      return '<div class="mw-c" data-id="' + esc(x.id) + '"' + (d ? '' : ' role="button" tabindex="0"') + '><b>' + (d && d.entity ? esc(d.entity) : T("شركة ممكن تصير عميل", "A company that could become a customer")) + '</b><div class="mw-m">' + meta + '</div>' + more + '</div>';
+      return '<div class="mw-c" data-id="' + esc(x.id) + '"' + (d ? '' : ' role="button" tabindex="0"') + '><b>' + (d && d.entity ? esc(d.entity) : T("مشتري", "A buyer")) + '</b><div class="mw-m">' + meta + '</div>' + more + '</div>';
     }
     function render() {
       var list = items.filter(function (x) { return !(x.deadline && days(x.deadline) < 0); });
