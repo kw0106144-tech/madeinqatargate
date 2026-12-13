@@ -28,12 +28,15 @@
       };
       try { x.send(); } catch (e) { cb(null); }
     }
+    /* the place of an item; one found abroad (the server's intl, functions/_lib/webopps.js isIntl) reads «دولية · <place>»
+       (owner 2026-12-13 «بدل محلية اكتب دولية») */
+    function where(x) { return x.intl ? T("دولية", "International") + (x.place ? " · " + esc(x.place) : "") : esc(x.place); }
     function card(x) {
       if (x.kind === "buyers") return buyer(x);
       var d = det[x.id], n = /^\d{4}-\d{2}-\d{2}$/.test(x.deadline || "") ? days(x.deadline) : null;
       var when = n === null ? "" : n < 0 ? T("انتهى الموعد", "Closed") : n === 0 ? T("يغلق اليوم", "Closes today") : T("⏳ يغلق بعد " + n + " يوم", "⏳ Closes in " + n + " days");
       var meta = (x.kind === "news" ? '<span>📰 ' + T("خبر", "News") + '</span>' + (/^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? '<span>📅 ' + esc(x.date) + '</span>' : '') : '') +
-        (x.place ? '<span>📍 ' + esc(x.place) + '</span>' : '') + (x.sector ? '<span>' + esc(x.sector) + '</span>' : '') + (when ? '<span>' + when + '</span>' : '');
+        (x.place || x.intl ? '<span>📍 ' + where(x) + '</span>' : '') + (x.sector ? '<span>' + esc(x.sector) + '</span>' : '') + (when ? '<span>' + when + '</span>' : '');
       var more = d
         ? '<div class="mw-d">' + (d.entity ? '<span>' + T("المصدر: ", "Source: ") + '<b>' + esc(d.entity) + '</b></span>' : '') + (d.about ? '<p>' + esc(d.about) + '</p>' : '') +
           (/^https:\/\//.test(d.url || "") ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener nofollow">' + (x.kind === "news" ? T("الخبر من مصدره الرسمي ↗", "The news at its official source ↗") : T("الإعلان الرسمي ↗", "Official notice ↗")) + '</a>' : '') + '</div>'
@@ -43,7 +46,7 @@
     /* a buyer: the visitor sees what kind of company it is (sector, place); its name, site and summary are a member's details */
     function buyer(x) {
       var d = det[x.id];
-      var meta = '<span>🏢 ' + T("مشترٍ محتمل", "Potential buyer") + '</span>' + (x.place ? '<span>📍 ' + esc(x.place) + '</span>' : '') + (x.sector ? '<span>' + esc(x.sector) + '</span>' : '');
+      var meta = '<span>🏢 ' + T("مشترٍ محتمل", "Potential buyer") + '</span>' + (x.place || x.intl ? '<span>📍 ' + where(x) + '</span>' : '') + (x.sector ? '<span>' + esc(x.sector) + '</span>' : '');
       var more = d
         ? '<div class="mw-d">' + (d.about ? '<p>' + esc(d.about) + '</p>' : '') +
           (/^https:\/\//.test(d.url || "") ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener nofollow">' + T("الموقع الرسمي ↗", "Official website ↗") + '</a>' : '') + '</div>'

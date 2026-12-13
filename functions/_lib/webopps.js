@@ -215,9 +215,13 @@ export async function webOpps(env, nowMs = Date.now()) {
 }
 /* the one rule of functions/_lib/open.js: a notice that closes today is closed */
 export const statusOf = (deadline, nowMs = Date.now()) => openStatus(/^\d{4}-\d{2}-\d{2}$/.test(String(deadline || "")) ? deadline : "", nowMs);
+/* a row found abroad: its market is a country other than Qatar, or Africa / Asia / Europe (the Gulf and Arab groups may hold Qatar
+   rows: not marked). The page shows «دولية · <place>» for it (owner 2026-12-13 «بدل محلية اكتب دولية»; data/webopps.js) */
+export const isIntl = r => { const m = String((r && r.market) || "").toLowerCase(); return !!m && m !== "qa" && m !== "local" && m !== "gulf" && m !== "gcc" && m !== "arab"; };
 /* what a visitor may see of a row (the teaser): a buyer's teaser is its sector and place only (its name is a member's detail);
-   a news item's is its title and date */
-export const teaser = (r, nowMs = Date.now()) => r.kind === "buyers"
+   a news item's is its title and date; a row abroad also carries intl: true */
+export const teaser = (r, nowMs = Date.now()) => { const t = teaser0(r, nowMs); if (isIntl(r)) t.intl = true; return t; };
+const teaser0 = (r, nowMs) => r.kind === "buyers"
   ? { id: r.id, kind: r.kind, title: "", place: r.place || "", sector: r.sector || "", deadline: "", added: r.created_day || "", status: "unknown" }
   : r.kind === "news"
     ? { id: r.id, kind: r.kind, title: r.title, place: r.place || "", sector: r.sector || "", deadline: "", date: r.published || r.created_day || "", added: r.created_day || "", status: "unknown" }
