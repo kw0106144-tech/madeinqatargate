@@ -73,6 +73,7 @@ html[dir="rtl"] .tt-en { text-align: right; }
 .tt-code, .tt-det code { direction: ltr; unicode-bidi: isolate; font-size: .76rem; background: var(--sunken); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; white-space: nowrap; }
 .tt-c { font-size: .72rem; font-weight: 700; color: var(--muted); background: var(--sunken); border-radius: 99px; padding: 1px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tt-c.tt-g { color: var(--green); background: var(--green-soft); } .tt-c.tt-w { color: #A16207; background: #FFF4DB; }
+.tt-c.tt-est { color: #A16207; background: #FFF4DB; border: 1px dashed #E8B04A; }
 .tt-dep .tt-ar { text-decoration: line-through; color: var(--muted); }
 mark.tt-hl { background: #CDEFD9; color: inherit; border-radius: 3px; padding: 0 1px; } .tt-hit { box-shadow: inset 0 -1px 0 var(--line); }
 .tt-empty { padding: 14px; }

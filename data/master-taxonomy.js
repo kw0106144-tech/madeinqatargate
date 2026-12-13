@@ -259,7 +259,8 @@
         '<span class="tt-c">' + T("الموعد غير منشور", "No deadline published") + "</span>";
       if (r[4]) d = '<span class="tx-m">' + (r[5] === "p" ? T("نُشر ", "Published ") : T("آخر موعد ", "Deadline ")) + '<span dir="ltr">' + esc(r[4]) + "</span></span>";
     }
-    return '<li class="tt-rec"><a href="/' + esc(r[6]) + '">' + esc(r[2]) + "</a> " + st + (r[3] ? ' <span class="tx-m">· ' + esc(r[3]) + "</span>" : "") + (d ? " " + d : "") + "</li>";
+    var est = r[7] === "e" ? ' <span class="tt-c tt-est" title="' + T("ربط تقديري من عنوان السجل أو نصه المنشور، وليس تصنيفاً من مصدره", "An estimated link from the record's own title or text, not its source's category") + '">' + T("تقديري", "Estimated") + "</span>" : "";
+    return '<li class="tt-rec"><a href="/' + esc(r[6]) + '">' + esc(r[2]) + "</a> " + st + est + (r[3] ? ' <span class="tx-m">· ' + esc(r[3]) + "</span>" : "") + (d ? " " + d : "") + "</li>";
   }
   function recShow(id) {
     var el = document.getElementById("ttRec"); if (!el) return;
@@ -280,8 +281,10 @@
       h += '<h4 class="tt-rh">' + T(RTYPE[ty[k]][0], RTYPE[ty[k]][1]) + " (" + a.length + ")</h4>" + li(li2) +
         (a.length > max ? '<button type="button" class="tt-more" data-rmore="' + ty[k] + '">' + T("عرض الكل", "Show all") + " (" + a.length + ")</button>" : "");
     }
+    var ne = 0; for (i = 0; i < by.r.length; i++) if (by.r[i][7] === "e") ne++; for (i = 0; i < by.t.length; i++) if (by.t[i][7] === "e") ne++;
     el.innerHTML = secn(title, h, T("كل سجل هنا مربوط بهذا البند من تصنيفه المنشور على المنصة، ويفتح صفحته. حالة المناقصة أو الطلب من آخر موعد منشور له.",
-      "Each record is linked here by its own published category and opens its page. A tender's or request's status comes from its published deadline."));
+      "Each record is linked here by its own published category and opens its page. A tender's or request's status comes from its published deadline.") +
+      (ne ? " " + T("المناقصات والطلبات المعلّمة «تقديري» ليس لها قطاع محدد في مصدرها، ورُبطت بهذا القطاع من عنوانها أو نصها المنشور فقط.", "Tenders and requests marked «Estimated» have no specific sector in their source and are filed here from their own title or text only.") : ""));
     el.onclick = function (ev) { var b = ev.target; while (b && b !== el && !(b.getAttribute && b.getAttribute("data-rmore"))) b = b.parentNode; if (!b || b === el) return; RECALL[id + ":" + b.getAttribute("data-rmore")] = 1; recShow(id); };
   }
   function details(id) {
