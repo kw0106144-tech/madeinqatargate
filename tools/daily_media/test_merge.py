@@ -126,6 +126,20 @@ r = run({'new-tenders.json': [dict(td, ref='S-9', title_ar='عنوان آخر ل
 check('a tender of a locked row\'s source page dropped as duplicate', r['rc'] == 0 and [x['ref'] for x in r['R']['tenders']] == ['OLD'] and 'duplicate' in r['stdout']
       and r['vault'] == [], r['stdout'])
 
+# 5c. «شيلهم» (owner 2026-12-17): a tender's entity or reference never names the portal or publisher it was read on; the original
+#     is locked with the row's sources; an RFQ keeps its label
+tl = dict(td, ref='K-Tendering event 777', title_ar='مناقصة بوسم بوابة', entity_ar='جهة اختبار (بوابة K-Tendering)', entity_en='Test entity (K-Tendering portal)',
+          source_url='https://example.org/t5c', detail_url='https://example.org/t5c/1')
+rl = dict(rq, ref='Q-5c', title_ar='طلب عرض بوسم بوابة', entity_ar='جهة طلب (بوابة K-Tendering)', entity_en='RFQ entity (K-Tendering portal)',
+          source_url='https://example.org/rfq5c', detail_url='https://example.org/rfq5c/1')
+r = run({'new-tenders.json': [tl, rl]})
+by = dict((x['title_ar'], x) for x in r.get('R', {}).get('tenders', []))
+x, q = by.get('مناقصة بوسم بوابة', {}), by.get('طلب عرض بوسم بوابة', {})
+check('portal label out of a tender (locked), kept on an RFQ',
+      r['rc'] == 0 and x.get('entity_ar') == 'جهة اختبار' and x.get('entity_en') == 'Test entity' and x.get('ref') == '777' and 'source_labels' not in x
+      and q.get('entity_ar') == 'جهة طلب (بوابة K-Tendering)' and len(r['vault']) == 1 and sealing.labelled(r['R']) == []
+      and r['real_src'].count('K-Tendering') == 2, r['stdout'])  # the RFQ's Arabic and English entity
+
 # 5b. the official dashboard (UNDATED_HOSTS) lists every notice under ONE URL: its notices are told apart by reference number + title
 #     (the same ref + title again is a duplicate); on any other site the same source page is still a duplicate
 dash = 'https://%s/product/publicDash?viewFlag=NewTenders' % UNDATED
