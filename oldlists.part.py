@@ -211,13 +211,16 @@ function detail(o) {
   var head = '<h2 style="margin:0;font-size:1.15rem;line-height:1.7">' + bi(o.ti, o.te) + '</h2><span class="st2 ' + stc(o.st) + '" style="align-self:flex-start">' + esc(o.st) + '</span>', body;
   if (o.k !== "old") {
     var v = x.estimated_value != null ? x.estimated_value : x.estimated_value_aed != null ? x.estimated_value_aed : x.estimated_value_sar, cur = x.currency || (o.mk === "local" ? "QAR" : "");
-    /* a tender's or an RFQ's source (name, link) never shows to customers (owner 2026-12-17, functions/_lib/hide-source.js) */
+    /* a tender's source (name, link) never shows to customers; an RFQ keeps its own (owner 2026-12-17, functions/_lib/hide-source.js) */
+    var link = KIND === "t" ? "" : /^https:\/\//.test(x.detail_url || "") ? x.detail_url : /^https:\/\//.test(x.source_url || "") ? x.source_url : "";
+    if (link && window.MIGOWN && MIGOWN(link)) link = "";
     body = head + '<dl>' + dlRow(KIND === "t" ? "رقم المنافسة" : "رقم الطلب", o.ref ? '<bdi dir="ltr" class="num">' + esc(o.ref) + '</bdi>' : "") + dlRow("نوع الطرح", x.procurement_type ? '<span translate="no">' + esc(x.procurement_type) + '</span>' : "") +
       dlRow("الجهة", o.ent ? bi(o.ent, o.ente) : "") + dlRow("نوع الجهة", o.kd ? KD[o.kd] : "") + dlRow("السوق", mkName(o.mk)) + dlRow(o.mk === "local" ? "البلدية" : "البلد", bi(o.pl, o.ple)) + dlRow("النشاط", o.sec ? bi(o.sec, o.sece) : "") +
       dlRow("تاريخ النشر", o.pub) + dlRow("آخر موعد", o.close || "—") + dlRow("القيمة التقديرية", v ? '<bdi dir="ltr">' + fmt(v) + (cur ? " " + esc(cur) : "") + '</bdi>' : "") +
-      '</dl>' + (o.to && o.to !== o.ti && o.to !== o.te ? '<p class="muted" translate="no" dir="auto" style="margin:0;font-size:.86rem">' + esc(o.to) + '</p>' : '') + act +
+      (KIND === "t" ? "" : dlRow("المصدر", x.source_name ? '<span translate="no">' + esc(x.source_name) + '</span>' : "")) + '</dl>' + (o.to && o.to !== o.ti && o.to !== o.te ? '<p class="muted" translate="no" dir="auto" style="margin:0;font-size:.86rem">' + esc(o.to) + '</p>' : '') + act +
+      (link ? '<a class="btn btn-line btn-sm" href="' + esc(link) + '" target="_blank" rel="noopener" style="align-self:flex-start">إعلان الطلب الرسمي ↗</a>' : '') +
       (o.oid && FULL ? '<a class="btn btn-line btn-sm" href="opportunity.html#' + esc(o.oid) + '" style="align-self:flex-start">صفحة الفرصة على المنصة</a>' : '') +
-      '<small class="muted">للاستفسار عن هذه الفرصة أو المساعدة في التقديم، تواصل مع فريق المنصة.</small>';
+      (KIND === "t" ? '<small class="muted">للاستفسار عن هذه الفرصة أو المساعدة في التقديم، تواصل مع فريق المنصة.</small>' : '<small class="muted">المرجع لشروط الطرح ومواعيده هو الجهة المالكة وبوابتها الرسمية.</small>');
   } else if (KIND === "t") {
     body = head + '<dl><dt>رقم المنافسة</dt><dd class="num">' + esc(x[0]) + '</dd><dt>النوع</dt><dd>' + esc(x[1]) + '</dd><dt>الجهة</dt><dd>' + esc(x[4]) + '</dd><dt>العنوان</dt><dd>' + esc(x[5] || "—") + '</dd><dt>البلدية</dt><dd>' + rname(x[10]) + '</dd><dt>النشاط</dt><dd>' + esc(x[6] || "—") + '</dd><dt>رسوم وثائق المناقصة</dt><dd>' + (x[7] ? fmt(+x[7]) + " ريال قطري" : "—") + '</dd><dt>ضمان العطاء الابتدائي</dt><dd>' + (x[8] ? esc(x[8]) + (/^[0-9.]+$/.test(x[8]) ? "%" : "") : "—") + '</dd><dt>آخر موعد للعطاءات</dt><dd>' + (x[9] || "—") + '</dd></dl>' + act + '<small class="muted">للاستفسار عن هذه المناقصة أو المساعدة في التقديم، تواصل مع فريق المنصة.</small>';
   } else {
