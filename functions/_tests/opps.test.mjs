@@ -76,7 +76,7 @@ test("/api/opps: basic gets the details of its markets only, premium all; privat
     const tb = await signIn(env, n, "basic@f.qa", "basic");
     let r = await O(env, { token: tb });
     assert.equal(r.status, 200); assert.equal(r.j.v, "abc123"); assert.equal(r.j.plan, "basic");
-    assert.equal(r.j.d.rt["T-9"].entity_ar, "بلدية الدوحة"); assert.equal(r.j.d.tend["OFF:1"][11], "https://portal.example/t/1");
+    assert.equal(r.j.d.rt["T-9"].entity_ar, "بلدية الدوحة"); assert.equal(r.j.d.tend["OFF:1"][11], undefined);  // a tender's source never reaches a member either (owner 2026-12-17)
     assert.deepEqual(Object.keys(r.j.d.ri), ["S-1"]);                          // Africa is not in the Basic plan
     assert.match(r.h.get("Cache-Control"), /^private/); assert.equal(r.h.get("Vary"), "Authorization");
     const tq = await signIn(env, n, "premium@f.qa", "premium");
@@ -158,7 +158,8 @@ test("split + merge: the public teaser keeps its shape, the patch puts back exac
     return box;
   };
   const m = run(true, { tend: det, rt: rd, nw: nd });
-  assert.deepEqual(m.MIGTEND, T); assert.deepEqual(m.REAL.tenders, R); assert.deepEqual(m.REAL.news, N);
+  /* a tender's source link stays with the team (owner 2026-12-17, functions/_lib/hide-source.js): the member gets everything else back */
+  assert.deepEqual(m.MIGTEND, T.map(r => r.map((c, i) => (i === 11 ? "" : c)))); assert.deepEqual(m.REAL.tenders, [{ ...R[0], source_url: "" }]); assert.deepEqual(m.REAL.news, N);
   assert.equal(m.MIGOPP.full("tenders"), true);
   const v = run(false, { tend: det });
   assert.deepEqual(v.MIGTEND, pub); assert.equal(v.MIGOPP.full("tenders"), false);
@@ -176,7 +177,7 @@ test("split: a notice without a publish date (an official dashboard that publish
   assert.equal("publish_date" in Object.values(rd)[0], false);
 });
 
-test("/api/opps?k=web: a member's plan gets the link, the issuing site and the summary of the opportunities found outside (functions/_lib/webopps.js); a visitor never", async () => {
+test("/api/opps?k=web: a member's plan gets the summary of the opportunities found outside (functions/_lib/webopps.js); a visitor never", async () => {
   const { forgetWebOpps } = await import("../_lib/webopps.js");
   const env = envOf({ RESEND_API_KEY: "re_test_dummy" }), n = net();
   try {
@@ -188,7 +189,8 @@ test("/api/opps?k=web: a member's plan gets the link, the issuing site and the s
     const r = await handleOpps(rq("/api/opps?k=web", { token: t }), env);
     assert.equal(r.status, 200);
     const j = await r.json();
-    assert.equal(j.d.web.wabc.url, "https://esupply.dubai.gov.ae/t/1"); assert.equal(j.d.web.wabc.entity, "esupply.dubai.gov.ae");
+    /* the summary reaches the member; the notice link and the source site stay with the team (owner 2026-12-17) */
+    assert.equal(j.d.web.wabc.url, undefined); assert.equal(j.d.web.wabc.entity, undefined);
     assert.equal(j.d.web.wken, undefined, "Africa is not in the Basic plan");
   } finally { n.restore(); }
 });

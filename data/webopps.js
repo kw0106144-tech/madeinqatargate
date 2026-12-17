@@ -37,9 +37,11 @@
       var when = n === null ? "" : n < 0 ? T("انتهى الموعد", "Closed") : n === 0 ? T("يغلق اليوم", "Closes today") : T("⏳ يغلق بعد " + n + " يوم", "⏳ Closes in " + n + " days");
       var meta = (x.kind === "news" ? '<span>📰 ' + T("خبر", "News") + '</span>' + (/^\d{4}-\d{2}-\d{2}$/.test(x.date || "") ? '<span>📅 ' + esc(x.date) + '</span>' : '') : '') +
         (x.place || x.intl ? '<span>📍 ' + where(x) + '</span>' : '') + (x.sector ? '<span>' + esc(x.sector) + '</span>' : '') + (when ? '<span>' + when + '</span>' : '');
+      /* a tender's or an RFQ's source (its site, its notice link) never shows to customers (owner 2026-12-17, functions/_lib/hide-source.js) */
+      var hid = /^(tenders?|rfqs?)$/.test(x.kind || "");
       var more = d
-        ? '<div class="mw-d">' + (d.entity ? '<span>' + T("المصدر: ", "Source: ") + '<b>' + esc(d.entity) + '</b></span>' : '') + (d.about ? '<p>' + esc(d.about) + '</p>' : '') +
-          (/^https:\/\//.test(d.url || "") ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener nofollow">' + (x.kind === "news" ? T("الخبر من مصدره الرسمي ↗", "The news at its official source ↗") : T("الإعلان الرسمي ↗", "Official notice ↗")) + '</a>' : '') + '</div>'
+        ? '<div class="mw-d">' + (d.entity && !hid ? '<span>' + T("المصدر: ", "Source: ") + '<b>' + esc(d.entity) + '</b></span>' : '') + (d.about ? '<p>' + esc(d.about) + '</p>' : '') +
+          (!hid && /^https:\/\//.test(d.url || "") ? '<a href="' + esc(d.url) + '" target="_blank" rel="noopener nofollow">' + (x.kind === "news" ? T("الخبر من مصدره الرسمي ↗", "The news at its official source ↗") : T("الإعلان الرسمي ↗", "Official notice ↗")) + '</a>' : '') + '</div>'
         : '<span class="mig-lk">🔒 ' + T("التفاصيل للأعضاء", "Details for members") + '</span>';
       return '<div class="mw-c" data-id="' + esc(x.id) + '"' + (d ? '' : ' role="button" tabindex="0"') + '><b>' + esc(x.title) + '</b><div class="mw-m">' + meta + '</div>' + more + '</div>';
     }

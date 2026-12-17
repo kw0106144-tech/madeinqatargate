@@ -18,6 +18,7 @@
 import { authMember, effPlan, bearer, json, err } from "./auth.js";
 import { rateOk, ipHash, keyHash } from "./db.js";
 import { webOpps, details, marketGroup } from "./webopps.js";
+import { scrubOpps, scrubWeb } from "./hide-source.js";
 
 export const PLAN_LV = Object.freeze({ visitor: 0, profile: 1, basic: 2, premium: 3, partner: 4, strategic: 5 });
 const ALL = ["local", "gulf", "arab", "africa", "asia", "europe", "world"];
@@ -25,8 +26,8 @@ export const PLAN_MARKETS = Object.freeze({ visitor: [], profile: [], basic: ["l
 export const KINDS = Object.freeze(["tend", "rfq", "rt", "ri", "aw", "pr", "nw", "web"]);
 export const NEED = "basic", REGISTER = "register.html#basic";
 export const MEMBERS_ONLY_HINT = Object.freeze({
-  ar: "تفاصيل هذي الفرص (الجهة الطارحة، رابط المصدر، المستندات، القيمة، بيانات التواصل) لأعضاء المنصة المشتركين فقط، من الباقة الأساسية فأعلى. قولي العنوان والبلدية والموعد فقط، وادعي العميل يسجّل عشان يشوف التفاصيل (maryam_navigate page=register plan=basic).",
-  en: "The details of these opportunities (issuing entity, source link, documents, value, contacts) are for the platform's paying members only, Basic plan or above. Say only the title, municipality and deadline, and invite the customer to register to see the details (maryam_navigate page=register plan=basic).",
+  ar: "تفاصيل هذي الفرص (الجهة الطارحة، المستندات، القيمة، بيانات التواصل) لأعضاء المنصة المشتركين فقط، من الباقة الأساسية فأعلى. قولي العنوان والبلدية والموعد فقط، وادعي العميل يسجّل عشان يشوف التفاصيل (maryam_navigate page=register plan=basic).",
+  en: "The details of these opportunities (issuing entity, documents, value, contacts) are for the platform's paying members only, Basic plan or above. Say only the title, municipality and deadline, and invite the customer to register to see the details (maryam_navigate page=register plan=basic).",
 });
 
 /* the build's data (functions/_gen/opps.js); tests set their own with setOppsData */
@@ -89,11 +90,11 @@ export async function handleOpps(request, env) {
   const onlyWeb = kinds.length === 1 && kinds[0] === "web";
   const data = await oppsData();
   if (!data && !onlyWeb) return err(503, "opps_off", "التفاصيل غير متاحة مؤقتاً / details temporarily unavailable");
-  const d = data ? forPlan(data, plan, kinds) : {};
+  const d = scrubOpps(data ? forPlan(data, plan, kinds) : {});
   /* the opportunities found outside and published (webopps.js): the details of the markets his plan includes */
   if (!kinds.length || kinds.includes("web")) {
     const mk = PLAN_MARKETS[plan] || [], w = {};
-    for (const r of await webOpps(env)) if (mk.includes(marketGroup(r.market))) w[r.id] = { ...details(r), _t: String(r.title || "").slice(0, 24) };
+    for (const r of await webOpps(env)) if (mk.includes(marketGroup(r.market))) w[r.id] = { ...scrubWeb(r.kind, details(r)), _t: String(r.title || "").slice(0, 24) };
     d.web = w;
   }
   const body = { ok: true, v: data ? data.v : "", built: data ? data.built : "", plan, d };
