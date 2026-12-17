@@ -958,7 +958,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
     return REAL.tenders.map(function (t, i) { return [t, i]; }).filter(function (a) { return inQatar(a[0].region_code); }).map(function (a) { var t = a[0], i = a[1];  /* i = the row in REAL.tenders (MIGOPPID) */
       var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0, v = t.estimated_value_aed != null ? t.estimated_value_aed : t.estimated_value_sar;
       var vs = v ? (v >= 1e9 ? (v / 1e9).toFixed(1) + " مليار" : (v / 1e6).toFixed(1) + " مليون") : "";
-      return [(window.MIGOPPID ? MIGOPPID(i) : t.ref ? "ET" + t.ref : "MD" + (i + 1)), t.kind, t.title_ar, t.entity_ar, t.city || (window.MIGREG ? MIGREG.name(t.region_code) : ""), "المحلي", t.sector_ar, d, vs, "", t.ref, t.procurement_type, t.publish_date, t.closing_date];
+      return [(window.MIGOPPID ? MIGOPPID(i) : t.ref ? "ET" + t.ref : "MD" + (i + 1)), t.kind, t.title_ar, t.entity_ar, t.city || (window.MIGREG ? MIGREG.name(t.region_code) : ""), "المحلي", t.sector_ar, d, vs, t.category === "rfq" ? t.source_url || "" : "", t.ref, t.procurement_type, t.publish_date, t.closing_date];
     }).filter(function (o) { return !openOnly || (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); });  /* open = closes after today (site.py MIGOPEN) */
   }
   function realIntl(openOnly) {
@@ -969,7 +969,7 @@ a.ev { display: flex; } a.aw:hover { border-color: var(--gold); }
     return REAL.tenders_intl.map(function (t, i) {
       var d = t.closing_date ? Math.round((new Date(t.closing_date + "T00:00:00") - now) / 864e5) : 0;
       var vs = t.estimated_value ? Math.round(t.estimated_value).toLocaleString("en-US") + " " + (t.currency || "") : "";
-      return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, intlPlace(t), MK[t.market] || "الخليجي", t.sector_ar, d, vs, "", t.ref, t.procurement_type || "", t.publish_date, t.closing_date];
+      return ["IN" + (i + 1), t.kind || "gov", t.title_ar, t.entity_ar, intlPlace(t), MK[t.market] || "الخليجي", t.sector_ar, d, vs, t.category === "rfq" ? t.source_url || "" : "", t.ref, t.category === "rfq" ? t.source_name : t.procurement_type || "", t.publish_date, t.closing_date];
     }).filter(function (o) { return !openOnly || (window.MIGOPEN ? MIGOPEN(o[13]) : o[7] > 0); });  /* open = closes after today (site.py MIGOPEN) */
   }
   

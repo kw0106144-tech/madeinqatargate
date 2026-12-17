@@ -17,7 +17,7 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 import crypto from "node:crypto";
-import { isSourceKey, SOURCE_KINDS } from "../functions/_lib/hide-source.js";
+import { isSourceKey, SOURCE_KINDS, keepsSource } from "../functions/_lib/hide-source.js";
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, "_stage"));
@@ -25,7 +25,7 @@ const GEN = path.resolve(process.argv[3] || path.join(ROOT, "functions/_gen"));
 const s = v => (v == null ? "" : String(v));
 const die = m => { console.error("opps_split: " + m); process.exit(1); };
 
-const hid = (kind, f) => SOURCE_KINDS.includes(kind) && isSourceKey(kind, f);
+const hid = (kind, f, x) => SOURCE_KINDS.includes(kind) && isSourceKey(kind, f) && !keepsSource(x);
 
 /* the locked fields of each kind. Arrays: column numbers; objects: property names. */
 export const LOCK = {
@@ -55,13 +55,14 @@ export function split(kind, list) {
     let t;
     if (Array.isArray(x)) {
       t = x.slice();
-      for (const c of LOCK[kind]) if (c < t.length) { if (!hid(kind, String(c))) patch[c] = t[c]; t[c] = empty(t[c]); }
+      for (const c of LOCK[kind]) if (c < t.length) { if (!hid(kind, String(c), x)) patch[c] = t[c]; t[c] = empty(t[c]); }
       if (kind === "pr" && Array.isArray(t[14])) { patch[14] = x[14]; t[14] = x[14].map(u => [Array.isArray(u) ? u[0] : "", ""]); }
     } else {
       t = { ...x };
-      for (const f of Object.keys(t)) if (LOCK[kind].includes(f) || LOCKED_NAME.test(f) || hid(kind, f)) { if (!hid(kind, f)) patch[f] = t[f]; t[f] = empty(t[f]); }
+      for (const f of Object.keys(t)) if (LOCK[kind].includes(f) || LOCKED_NAME.test(f) || hid(kind, f, x)) { if (!hid(kind, f, x)) patch[f] = t[f]; t[f] = empty(t[f]); }
       if (kind === "nw") t.locked = true;
       if (kind === "ri") patch._m = s(x.market); // the server gives a plan only the markets it includes
+      if (keepsSource(x)) patch._r = 1; // an RFQ among the radar rows keeps its source (hide-source.js)
     }
     det[key] = patch; pub.push(t);
   });
@@ -142,10 +143,10 @@ function main() {
   }
   if (leaks) die(leaks + " locked value(s) are still in the public data files");
   /* 5. «اقفل المصدر»: no source link of a tender / an RFQ in the members' details, nor anywhere in the built site */
-  for (const kind of SOURCE_KINDS) for (const key of Object.keys(D[kind])) for (const f of Object.keys(D[kind][key])) if (hid(kind, f)) die("source field " + f + " of " + kind + " " + key + " in the members' details");
+  for (const kind of SOURCE_KINDS) for (const key of Object.keys(D[kind])) for (const f of Object.keys(D[kind][key])) if (hid(kind, f) && !D[kind][key]._r) die("source field " + f + " of " + kind + " " + key + " in the members' details");
   const srcLinks = new Set();
-  const addSrc = (kind, x) => { if (!x) return; for (const f of Array.isArray(x) ? (kind === "tend" ? [11] : [8]).map(String) : Object.keys(x)) if (hid(kind, f)) { const v = s(x[f]).trim(); if (/^https?:\/\//.test(v)) srcLinks.add(v); } };
-  (box.MIGTEND || []).forEach(x => addSrc("tend", x)); (box.MIGRFQ || []).forEach(x => addSrc("rfq", x));
+  const addSrc = (kind, x) => { if (!x || keepsSource(x)) return; for (const f of Array.isArray(x) ? (kind === "tend" ? [11] : [8]).map(String) : Object.keys(x)) if (hid(kind, f)) { const v = s(x[f]).trim(); if (/^https?:\/\//.test(v)) srcLinks.add(v); } };
+  (box.MIGTEND || []).forEach(x => addSrc("tend", x));
   (R.tenders || []).forEach(x => addSrc("rt", x)); (R.tenders_intl || []).forEach(x => addSrc("ri", x));
   /* the hosts are the tenders' and RFQs' sites; an award's link is often a news article, so only the award's own link is checked */
   const tenderLinks = new Set(srcLinks);
@@ -180,9 +181,9 @@ function main() {
     const txt = fs.readFileSync(f, "utf8").replace(/\\\//g, "/");
     for (const m of txt.matchAll(/https?:\/\/[^\s"'<>\\)]+/g)) if (srcLinks.has(m[0]) && deep(m[0])) { if (srcLeaks++ < 8) console.error("opps_split: source link still in " + path.relative(OUT, f) + ": " + m[0].slice(0, 80)); }
   }
-  if (srcLeaks) die(srcLeaks + " source link(s) of tenders / RFQs are still in the built site");
+  if (srcLeaks) die(srcLeaks + " source link(s) of tenders are still in the built site");
   const n = k => Object.keys(D[k]).length;
-  console.log(`opps_split: members-only details of ${n("tend") + n("rt") + n("ri")} tenders, ${n("rfq")} RFQs, ${n("aw")} awards, ${n("pr")} projects, ${n("nw")} procurement news moved to functions/_gen/opps.js (${(body.length / 1024) | 0} KB, v ${v}); ${checked} values checked, none public; ${srcLinks.size} source links of tenders / RFQs / awards kept out of the site; intl markets: ${Object.keys(mk).join(",")}`);
+  console.log(`opps_split: members-only details of ${n("tend") + n("rt") + n("ri")} tenders, ${n("rfq")} RFQs, ${n("aw")} awards, ${n("pr")} projects, ${n("nw")} procurement news moved to functions/_gen/opps.js (${(body.length / 1024) | 0} KB, v ${v}); ${checked} values checked, none public; ${srcLinks.size} source links of tenders / awards kept out of the site; intl markets: ${Object.keys(mk).join(",")}`);
 }
 
 if (import.meta.url === "file://" + process.argv[1]) main();
