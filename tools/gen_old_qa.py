@@ -271,7 +271,7 @@ for r in load(W + 'tend_all.json'):
     if re.match(r'^https?://www\.[^/]+/?$', src): src = src.replace('://www.', '://', 1)   # a site's home page, as the notice cites it
     bond = money(r['bond']); fee = money(r['fee'])
     tend.append([rid, typ, st, okpriv(t_ar, 'tender %d' % r['id']), entity(r['pur']), (loc_ar.split('، ')[-1] if code else ''), tsector(r['cats']), fee,
-                 ('{:,}'.format(int(float(bond))) + ' ريال قطري') if bond else '', dl, code, src])
+                 ('{:,}'.format(int(float(bond))) + ' ريال قطري') if bond else '', dl, code, ''])   # the source is never written (owner 2026-12-17)
     told[r['url']] = rid
     pair(t_ar, t_en)
     if bond: pair('{:,}'.format(int(float(bond))) + ' ريال قطري', 'QAR ' + '{:,}'.format(int(float(bond))))
@@ -280,7 +280,7 @@ for _a, _e in [('إعادة طرح مناقصة', 'Re-tender'), ('تعديل ع�
 tend.sort(key=lambda x: (x[9] or '0000', x[0]), reverse=True)
 open(B + 'data/oldtend.js', 'w', encoding='utf-8').write(
     "/* Industrial tenders published on the platform's old site madeinqatar.qa, 2024-2026 (tools/gen_old_qa.py; official purchaser sources):\n"
-    "   ref,type,status,title,entity,municipality name,sector,booklet fee (QAR),bond,deadline,municipality code,source url. The status is computed\n"
+    "   ref,type,status,title,entity,municipality name,sector,booklet fee (QAR),bond,deadline,municipality code,source url (empty: locked in data/sources-vault.jsonl, owner 2026-12-17). The status is computed\n"
     "   from the deadline (a past or unknown old deadline is «منتهية»: the archive); the pages compute it again on the visitor's day. */\n"
     "window.MIGTEND=" + J(tend) + ";\nwindow.MIGTEND_ALIAS={};\nwindow.MIGTEND_URLMAP={};\n")
 
