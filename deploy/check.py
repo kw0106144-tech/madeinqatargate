@@ -216,6 +216,7 @@ def check_privacy(out, errors):
         fp = os.path.join(out, rel)
         if not os.path.exists(fp): continue
         t = open(fp, encoding='utf-8', errors='replace').read(); n += 1
+        t = re.sub(r'\?v=[0-9a-f]{8}\b', '', t)   # a file's cache-busting hash (all digits now and then) is not a phone
         if rel.endswith('.js') or rel.endswith('.json'):
             t = '\n'.join(_texts(rel, t))   # the texts of the data, without the reference numbers (a tender / RFQ number is not a phone)
         if '[phone removed]' in t or '[email removed]' in t or '[name removed]' in t:
@@ -287,6 +288,28 @@ def check_bank(out, errors):
 check_bank(out, errors)
 if n > LIMIT_FILES:
     errors.append('too many files: %d' % n)
+# ---- the source of a tender / award (owner khaled 2026-12-17 «شيل المصادر من الملفات»): never readable in this public repository's data;
+# tools/daily_media/merge.py locks it into data/sources-vault.jsonl (tools/sources/sealing.py). RFQs keep theirs.
+def check_sources(out, errors):
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.join(root, 'tools', 'sources'))
+    import sealing, json as _j
+    def val(rel, prefix):
+        try:
+            for l in open(os.path.join(root, rel), encoding='utf-8').read().split('\n'):
+                if l.startswith(prefix): return _j.loads(l[len(prefix):].rstrip().rstrip(';'))
+        except (OSError, ValueError):
+            pass
+        return None
+    hits = sealing.readable(val('data/real.js', 'window.REAL=') or {})
+    T = val('data/oldtend.js', 'window.MIGTEND=') or []
+    hits += [('oldtend', r[0] if r else '', 'column 11') for r in T if isinstance(r, list) and len(r) > 11 and r[11]]
+    if os.path.exists(os.path.join(out, 'data', 'sources-vault.jsonl')): errors.append('sources: data/sources-vault.jsonl is in the site (deploy/build.sh removes it)')
+    if hits:
+        errors.append('sources: a tender / award source is readable in the data (%d; lock it: python3 -I tools/sources/sealing.py .): %s'
+                      % (len(hits), ' | '.join('%s %s %s' % h for h in hits[:10])))
+    print('check: tender / award sources readable in the data: %d' % len(hits))
+check_sources(out, errors)
 idx = os.path.join(out, 'index.html')
 if not os.path.exists(idx) or os.path.getsize(idx) < 5000:
     errors.append('index.html is missing or empty')
