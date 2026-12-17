@@ -83,7 +83,7 @@ PAGES['radar'] = ('رادار الفرص القطاعي – صنع في قطر',
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div class="tabs3" id="tabs3"><button class="on" data-t="opps">المناقصات وطلبات الأسعار</button><button data-t="projs">المشاريع</button><button data-t="leads">طلبات المقاولين</button><button data-t="awards">الترسيات</button></div><div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip chip-gray" id="mkF">كل الأسواق</span><button class="btn btn-sm btn-line" type="button" onclick="window.print()">🖨️ طباعة التقرير</button></div></div>
     <div class="tw3" id="tbl"></div>
   </div>
-  <span class="note2">يجمع التقرير المناقصات وطلبات الأسعار المنشورة في مصادرها الرسمية داخل الدولة وخارجها، وأخبار المشاريع المعلنة في البلديات الثماني؛ لكل فرصة رابط مصدرها، والأرقام محسوبة منها. سجّل منشأتك كمورّد لدى الجهات لتعزيز فرصك في المشتريات الحكومية وشبه الحكومية.</span>
+  <span class="note2">يجمع التقرير المناقصات وطلبات الأسعار المنشورة في مصادرها الرسمية داخل الدولة وخارجها، وأخبار المشاريع المعلنة في البلديات الثماني؛ ولكل فرصة صفحة بتفاصيلها على المنصة، والأرقام محسوبة منها. سجّل منشأتك كمورّد لدى الجهات لتعزيز فرصك في المشتريات الحكومية وشبه الحكومية.</span>
 </main>
 ''', OPPS_JS + 'var R = MIGREG;\n' + _FOCUS + r'''
 var SEC = [

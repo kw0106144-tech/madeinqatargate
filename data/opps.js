@@ -68,7 +68,7 @@
   }
   function box(f) {
     return '<div class="mig-mbox" translate="no" dir="' + (EN() ? "ltr" : "rtl") + '"><b>🔒 ' + T("التفاصيل للأعضاء — سجّل الآن", "Details are for members — register") + '</b><span>' +
-      T("الجهة الطارحة ورابط المصدر والمستندات والقيمة وبيانات التواصل متاحة لأعضاء المنصة المشتركين في الباقة الأساسية فأعلى.", "The issuing entity, source link, documents, value and contacts are available to the platform's members on the Basic plan or above.") +
+      T("الجهة الطارحة والمستندات والقيمة وبيانات التواصل متاحة لأعضاء المنصة المشتركين في الباقة الأساسية فأعلى.", "The issuing entity, documents, value and contacts are available to the platform's members on the Basic plan or above.") +
       '</span><a class="btn btn-gold btn-sm" href="' + href(f) + '">' + T("سجّل الآن ←", "Register now →") + '</a></div>';
   }
   W.MIGOPP = {
