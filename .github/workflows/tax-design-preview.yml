@@ -1,0 +1,50 @@
+name: tax-design-preview
+
+# Before / after pictures of the public sector tree (master-taxonomy) for the owner's design review (khaled 2026-12-18). It builds main and
+# this branch on the runner, serves each from 127.0.0.1 with an in-memory copy of the taxonomy schema (tools/tax_design_screens.mjs) and
+# pushes the pictures to the side branch claude/taxonomy-redesign-shots. It deploys nothing and touches no database, live or staging. Remove before the branch is merged.
+on:
+  push:
+    branches: ["claude/taxonomy-redesign"]
+
+permissions:
+  contents: write  # only to push the pictures to the side branch claude/taxonomy-redesign-shots (no code, never main)
+
+jobs:
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Tests (Functions)
+        run: node --test functions/_tests/*.test.mjs
+      - name: Build main and this branch
+        run: |
+          set -euo pipefail
+          MIG_OVERLAY_PULL=0 bash deploy/build.sh "$RUNNER_TEMP/after"
+          git worktree add "$RUNNER_TEMP/main-src" origin/main
+          (cd "$RUNNER_TEMP/main-src" && MIG_OVERLAY_PULL=0 bash deploy/build.sh "$RUNNER_TEMP/before")
+      - name: Pictures
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund playwright@1.63.0 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          node tools/tax_design_screens.mjs "$RUNNER_TEMP/before" shots/before
+          node tools/tax_design_screens.mjs "$RUNNER_TEMP/after" shots/after
+          ls -la shots/*
+      - name: Pictures to the side branch claude/taxonomy-redesign-shots
+        run: |
+          set -euo pipefail
+          D="$RUNNER_TEMP/shots-branch"; mkdir -p "$D" && cp -R shots/. "$D/" && cd "$D"
+          git init -q && git checkout -q -b claude/taxonomy-redesign-shots
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add -A
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -qm "tax design pictures for ${GITHUB_SHA::7}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" claude/taxonomy-redesign-shots
