@@ -390,7 +390,7 @@ hashGo(); window.addEventListener("hashchange", hashGo);
 ''')
 
 # ---------------- CONTACT ----------------
-PAGES['contact'] = ('اتصل بنا – صنع في قطر', 'contact', COMMON_CSS + '''
+PAGES['contact'] = ('اتصل بنا – منصة صنع في قطر للمصانع والموردين', 'contact', COMMON_CSS + '''
 .cgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 20px; align-items: start; }
 .cinfo { display: flex; flex-direction: column; gap: 10px; }
 .cinfo .it { display: flex; gap: 12px; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; color: var(--fg); transition: transform .2s ease, border-color .2s ease; }
@@ -631,7 +631,7 @@ if (location.hash === "#rfq-form") setTimeout(function () { $("#rfq-form").scrol
 ''')
 
 # ---------------- TRACK RFQ ----------------
-PAGES['track'] = ('متابعة طلب – صنع في قطر', 'rfq', COMMON_CSS + '''
+PAGES['track'] = ('متابعة طلب عرض السعر – منصة صنع في قطر', 'rfq', COMMON_CSS + '''
 .ferr { color: #B42318; font-weight: 700; margin: 0; }
 .f2 [aria-invalid=true] { border-color: #B42318; }
 .tkgrid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; align-items: start; }
@@ -712,7 +712,7 @@ $("#ig").innerHTML = IP.map(function (p, i) { var soon = SOON[p[0]] === 1; retur
 ''')
 
 # ---------------- ABOUT ----------------
-PAGES['about'] = ('عن المنصة – صنع في قطر', 'home', COMMON_CSS + '''
+PAGES['about'] = ('عن منصة صنع في قطر – البوابة الرقمية للصناعة القطرية', 'home', COMMON_CSS + '''
 .agrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .ab { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 8px; scroll-margin-top: 90px; }
 .ab .ic { width: 48px; height: 48px; border-radius: 12px; background: var(--green-soft); color: var(--green); display: grid; place-items: center; font-size: 1.4rem; }

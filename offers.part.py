@@ -29,7 +29,7 @@ OFF_JS = 'window.GEOC = ' + _GEO + ';\n' + r'''
 function sz(o) { return o.size_unit && o.product_ar.indexOf(o.size_unit) < 0 ? ' – ' + o.size_unit : ''; }
 function offCard(o) { return '<a class="of" href="offer.html#' + o.id + '">' + (o.discount_pct ? '<span class="off">خصم ' + o.discount_pct + '%</span>' : '') + (o.made_in_qatar ? '<span class="sa">🇶🇦 صنع في قطر</span>' : '') + '<span class="im">' + (o.img ? '<img src="' + o.img + '" alt="" loading="lazy">' : '') + '</span><span class="tx"><b class="n">' + o.product_ar + sz(o) + '</b><span class="pr"><b class="num">' + o.price_aed + ' ر.ق</b>' + (o.old_price_aed ? '<s class="num">' + o.old_price_aed + '</s>' : '') + '</span><span class="st">🏪 ' + o.store_ar + '</span><span class="dt">' + (o.valid_to ? 'حتى ' + o.valid_to : 'سعر المتجر الإلكتروني') + '</span></span></a>'; }
 '''
-PAGES['offers'] = ('آخر العروض – صنع في قطر', 'market', OCSS, '''
+PAGES['offers'] = ('آخر عروض المنتجات القطرية في المتاجر – صنع في قطر', 'market', OCSS, '''
 %HERO%
 <main class="wrap pbody2" id="top">
   <div class="oftools"><input type="search" id="oq" placeholder="ابحث عن منتج أو علامة…" aria-label="بحث"><select id="ocity" aria-label="المدينة"><option value="">كل المدن</option></select><select id="ostore" aria-label="المتجر"><option value="">كل المتاجر</option></select><select id="ocat" aria-label="القسم"><option value="">كل الأقسام</option></select><label class="chip chip-gray" style="cursor:pointer"><input type="checkbox" id="osa"> صنع في قطر فقط</label><span class="chip chip-green" id="ocnt"></span></div>

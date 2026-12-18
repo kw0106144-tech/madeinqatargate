@@ -85,7 +85,7 @@ function leadRow(l, i) { var p = MIG.proj(l[3]); return '<article class="lk cin"
 def stage_bar_js():
     return 'function stageBar(s) { var h = ""; for (var i = 0; i < 7; i++) h += \'<i class="\' + (i < s ? "on" : i === s ? "now" : "") + \'"></i>\'; return \'<span class="stg-bar" title="\' + MIG.STAGES[s] + \'">\' + h + "</span>"; }'
 
-PAGES['projects'] = ('مشاريع قطر – صنع في قطر', 'projects', PCSS, '''
+PAGES['projects'] = ('مشاريع قطر الحكومية والخاصة – صنع في قطر', 'projects', PCSS, '''
 %HERO%
 <main class="wrap pbody2" id="top">
   <div class="pstats" id="pstats"></div>

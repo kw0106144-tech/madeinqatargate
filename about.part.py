@@ -1,5 +1,5 @@
 # About page (replaces the earlier simple version in pages.part.py)
-PAGES['about'] = ('عن المنصة – صنع في قطر', 'home', COMMON_CSS + '''
+PAGES['about'] = ('عن منصة صنع في قطر – البوابة الرقمية للصناعة القطرية', 'home', COMMON_CSS + '''
 .ahero { position: relative; min-height: 560px; display: flex; align-items: flex-end; color: #fff; overflow: hidden; background: #3F0A1A; }
 .ahero video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ahero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(270deg, rgba(3,30,16,.92) 0%, rgba(3,30,16,.65) 45%, rgba(3,30,16,.2) 100%), linear-gradient(0deg, rgba(3,30,16,.7), transparent 50%); }
