@@ -23,7 +23,7 @@ SEL_CSS = COMMON_CSS + '''
 .os .ft .btn { flex: 1; justify-content: center; }
 .os .stat { display: flex; gap: 14px; padding: 0 18px; font-size: .84rem; color: var(--muted); } .os .stat b { color: var(--fg); }
 '''
-PAGES['suppliers'] = ('الموردون – صنع في قطر', 'factories', SEL_CSS, '''%HERO%
+PAGES['suppliers'] = ('الموردون والموزعون في قطر – صنع في قطر', 'factories', SEL_CSS, '''%HERO%
 <main class="wrap pbody2" id="top">
   <div class="stools"><input type="search" id="sq" placeholder="ابحث باسم المورد أو المنتج…" aria-label="بحث"><select id="ss" aria-label="القطاع"><option value="">كل القطاعات</option></select><select id="se" aria-label="البلدية"><option value="">كل البلديات</option></select></div>
   <p class="muted" id="scnt" style="margin-bottom:12px"></p>
@@ -49,7 +49,7 @@ render();
 ''')
 HEROS['suppliers'] = ('m3.jpg', '<a href="factories.html">دليل المصانع</a> › الموردون', 'الموردون', 'الموردون والشركات التجارية المسجّلة في منصة صنع في قطر: مواد خام ومعدات وخدمات صناعية من البلديات الثماني.', '<a class="btn btn-gold" href="register.html">سجّل كمورد ←</a>')
 
-PAGES['outlets'] = ('منافذ البيع – صنع في قطر', 'market', SEL_CSS, '''%HERO%
+PAGES['outlets'] = ('منافذ بيع المنتجات القطرية – صنع في قطر', 'market', SEL_CSS, '''%HERO%
 <main class="wrap pbody2" id="top">
   <p class="muted" style="margin-bottom:14px">منافذ البيع بالتجزئة والجمعيات التعاونية التي تعرض منتجات مصنوعة في قطر، مع أحدث العروض المرصودة على منتجات المصانع الوطنية.</p>
   <div class="ostore" id="ost"></div>

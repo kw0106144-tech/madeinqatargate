@@ -72,7 +72,7 @@ SEO = {
  'media-center': ('المركز الإعلامي: أخبار الصناعة القطرية بمصادرها، والمرئيات واللقاءات، وأجندة المعارض والفعاليات.', 'أخبار الصناعة, معارض, فعاليات, مرئيات', 'CollectionPage', [], 'daily', '0.7'),
  'bourse': ('البورصة الصناعية: أسعار إغلاق أسهم الشركات الصناعية في بورصة قطر وأسعار السلع الأساسية، من مصادرها اليومية فقط.', 'بورصة قطر, أسهم صناعية, حديد التسليح, الألمنيوم', 'WebPage', [], 'daily', '0.6'),
  'deal': ('رحلة الصفقة: من طلب السعر إلى العرض والاتفاق، ودليل جهات التمويل والشحن والتأمين للمصانع.', 'تمويل صناعي, شحن, تأمين, صفقة توريد', 'WebPage', [], 'monthly', '0.5'),
- 'track': ('تتبع حالة طلب عرض السعر برقم الطلب.', 'تتبع الطلب, طلب عرض سعر', 'WebPage', [], 'monthly', '0.3'),
+ 'track': ('تابع حالة طلب عرض السعر الذي أرسلته عبر منصة صنع في قطر برقم الطلب، واعرف ردود المصانع والموردين عليه.', 'تتبع الطلب, طلب عرض سعر', 'WebPage', [], 'monthly', '0.3'),
  'tender-request': ('اطلب مناقصة معيّنة مش لاقيها على المنصة، وفريق المنصة يدوّر عليها ويبعتلك تفاصيلها وكراستها.', 'طلب مناقصة, مناقصات', 'ContactPage', [], 'monthly', '0.5'),
  'contact': ('اتصل بمنصة صنع في قطر: الهاتف والبريد والعنوان في جلوبل بيزنس سنتر بالدوحة، وأرسل استفسارك أو طلب عرض سعر.', 'اتصل بنا, تواصل, الدوحة', 'ContactPage', [], 'yearly', '0.5'),
  'news': ('أخبار الصناعة القطرية والاستثمار والتصدير بمصادرها الأصلية، محدّثة باستمرار.', 'أخبار الصناعة, أخبار المصانع, الاستثمار الصناعي, صنع في قطر', 'CollectionPage', [('المركز الإعلامي', 'media-center.html')], 'daily', '0.7'),
@@ -139,6 +139,9 @@ def seo_head(key, title):
         graph.append(x)
     for x in (globals().get('PAGE_LD') or {}).get(key, []):  # extra nodes of a page (assistants.part.py: the assistant + its FAQPage)
         graph.append(x)
+    # [2026-12-18] SEO audit: Google shows ~160 characters of a description; cut longer ones at a word
+    desc = re.sub(r'\s+', ' ', desc or '').strip()
+    if len(desc) > 160: desc = (desc[:159].rsplit(' ', 1)[0].rstrip(' ،,:;–—-') or desc[:159]) + '…'
     t = title.replace('"', '&quot;'); dd = desc.replace('"', '&quot;')
     robots = 'noindex, follow' if _hidden(key) else 'index, follow, max-image-preview:large'
     return ('<meta name="description" content="%s">\n<meta name="keywords" content="%s">\n<meta name="robots" content="%s">\n'

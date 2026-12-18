@@ -1,5 +1,5 @@
 # Opportunities map: map.html — every opportunity per city on the 3D map + compact charts + informative tables
-PAGES['map'] = ('خريطة الفرص – صنع في قطر', 'cities', COMMON_CSS + '''
+PAGES['map'] = ('خريطة الفرص والمناقصات في قطر – صنع في قطر', 'cities', COMMON_CSS + '''
 .mk2 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
 .mk2 div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; border-top: 3px solid var(--green); }
 .mk2 b { display: block; font-size: 1.35rem; font-weight: 900; color: var(--green); font-variant-numeric: tabular-nums; }

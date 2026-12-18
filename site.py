@@ -434,10 +434,10 @@ if int(_count('factories.js', 'window.MIGFAC')) >= int(N_DIR):
     if body.count(_part) != 1: raise SystemExit('home: the directory sentence changed (site.py)')
     body = body.replace(_part, '، كلها ببيانات من مصادرها الرسمية')
 body = body.replace('{{N_PROD}}', _count('oldprod.js', 'window.MIGOLDP')).replace('{{N_RFQ}}', _count('oldrfq.js', 'window.MIGRFQ')).replace('{{N_DIR}}', N_DIR).replace('{{N_FAC}}', _count('factories.js', 'window.MIGFAC'))
-pages['home'] = ('منصة صنع في قطر', 'home', css, fix(body), js.replace('{{DASH}}', 'dashboard.html').replace('{{PROFILE}}', 'factories.html'))
+pages['home'] = ('منصة صنع في قطر | دليل المصانع والمنتجات القطرية والمناقصات', 'home', css, fix(body), js.replace('{{DASH}}', 'dashboard.html').replace('{{PROFILE}}', 'factories.html'))
 # market
 css, body, js = split_part(B + 'market.part.html')
-pages['market'] = ('سوق صنع في قطر', 'market', css + '\n.spr { display: block; width: 100%; aspect-ratio: 1; background-size: 1000% 1000%; background-repeat: no-repeat; }\n.th { width: 100%; min-width: 0; } .th > .spr { width: 100%; height: 100%; min-width: 64px; min-height: 64px; }', body, '<script src="data/oldprod.js"></script><script src="data/oldfac.js"></script>' + js)
+pages['market'] = ('سوق صنع في قطر – منتجات المصانع القطرية', 'market', css + '\n.spr { display: block; width: 100%; aspect-ratio: 1; background-size: 1000% 1000%; background-repeat: no-repeat; }\n.th { width: 100%; min-width: 0; } .th > .spr { width: 100%; height: 100%; min-width: 64px; min-height: 64px; }', body, '<script src="data/oldprod.js"></script><script src="data/oldfac.js"></script>' + js)
 # dashboard
 css, body, js = split_part(B + 'dash.part.html')
 pages['dashboard'] = ('لوحة المصنع – صنع في قطر', 'rfq', css, body, '<script src="data/oldrfq.js"></script><script src="data/projects.js"></script><script src=\"data/relay.js\"></script>' + js)

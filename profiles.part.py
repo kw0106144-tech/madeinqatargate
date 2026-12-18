@@ -215,7 +215,7 @@ def build_profiles(OUT):
                     '<a href="%s"><span class="l">%s</span><span style="min-width:0"><b>%s</b><small>%s</small></span></a>' % ('company-' + x[2], _pe(re.sub(r'^(مصنع|شركة|الشركة|مؤسسة)\s+', '', snm(x))[:1]), _pe(snm(x)), _pe(sem(x))) for x in sim))
             chips = '<span>🏷️ %s</span><span>📍 %s</span><span>%s</span>' % (_pe(sec), _pe(em or city), _pe(T(label_ar, label_en)))
             hero = ('<section class="phero cph"><span class="bg" style="background-image:url(img/%s.jpg)"></span><div class="wrap"><nav class="crumb"><a href="home.html">%s</a> › <a href="factories.html">%s</a>%s › %s</nav>'
-                    '<div class="row"><span class="lgx">%s</span><div style="min-width:0"><h1 style="margin:0">%s</h1><div class="chips">%s</div></div></div></div></section>') % (
+                    '<div class="row"><span class="lgx">%s</span><div style="min-width:0">' + ('<p role="heading" aria-level="1" style="margin:0;font-size:clamp(1.7rem,4vw,2.7rem);font-weight:800;line-height:1.35;text-wrap:balance">%s</p>' if EN else '<h1 style="margin:0">%s</h1>') + '<div class="chips">%s</div></div></div></div></section>') % (
                 _pcover(sec_ar), T('الرئيسية', 'Home'), T('دليل المصانع', 'Factory directory'), (' › <a href="region.html#%s">%s</a>' % (code, _pe(em))) if em else '', _pe(nm),
                 logo or '<b>%s</b>' % _pe(re.sub(r'^(مصنع|شركة|الشركة|مؤسسة)\s+', '', nm)[:1]), _pe(nm), chips)
             main = ('<main class="wrap pbody2"><div class="cpg"><div style="display:flex;flex-direction:column;gap:16px;min-width:0">'
@@ -244,13 +244,24 @@ def build_profiles(OUT):
         if kn: org['knowsAbout'] = kn[:20]
         org = {a: b for a, b in org.items() if b is not None}
         org['address'] = {a: b for a, b in org['address'].items() if b is not None}
-        title = '%s – دليل المصانع | صنع في قطر' % name_ar
+        # [2026-12-18] SEO audit: keep <title> within ~65 characters and the meta description within ~160 (Google cuts the rest)
+        def _fit(t, n):
+            t = re.sub(r'\s+', ' ', t or '').strip()
+            if len(t) <= n: return t
+            c = t[:n - 1].rsplit(' ', 1)[0].rstrip(' ،,:;–—-')
+            return (c or t[:n - 1]) + '…'
+        def _ttl(nm, mid, tail):
+            for t in (nm + mid + tail, nm + tail): 
+                if len(t) <= 65: return t
+            return _fit(nm, 65 - len(tail)) + tail
+        title = _ttl(name_ar, ' – دليل المصانع', ' | صنع في قطر')
         d_ar = (desc_ar or ('%s: منشأة في دليل منصة صنع في قطر' % name_ar))
         d_ar = '%s — %s%s' % (name_ar, d_ar, (' (%s)' % em_ar) if em_ar else '') if name_ar not in d_ar else d_ar
-        PAGE_SEO[key] = {"desc": d_ar[:300], "kw": ', '.join(x for x in (name_ar, name_en, sec_ar, em_ar, 'مصانع ' + em_ar if em_ar else '') if x),
+        if len(d_ar) < 70: d_ar = d_ar.rstrip('. ') + ' — منشأة في دليل منصة صنع في قطر، اطلب عرض سعر عبر المنصة.'
+        PAGE_SEO[key] = {"desc": _fit(d_ar, 160), "kw": ', '.join(x for x in (name_ar, name_en, sec_ar, em_ar, 'مصانع ' + em_ar if em_ar else '') if x),
                          "parents": [('دليل المصانع', 'factories.html')] + ([(em_ar, 'region.html')] if em_ar else []),
                          "ld": [org], "main": url + "#org", "noindex": thin, "en": en_ok,
-                         "t_en": '%s – Factory directory | Made in Qatar Gate' % name_en if en_ok else '', "d_en": (desc_en[:300] if en_ok else ''),
+                         "t_en": _ttl(name_en, ' – Factory directory', ' | Made in Qatar Gate') if en_ok else '', "d_en": (_fit(desc_en, 160) if en_ok else ''),
                          "src": ['data/factories.js' if kind == 'x' else 'data/oldfac.js', 'profiles.part.py']}
         h = page(title, 'factories', css, body, js, main=False, key=key)
         open(OUT + key + '.html', 'w', encoding='utf-8').write(fill_counts(h, key))
