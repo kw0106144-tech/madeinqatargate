@@ -152,22 +152,22 @@ test("the buyer's quote e-mail: the product, the quote and the supplier's compan
     assert.match(m.subject, /مصنع الألمنيوم الأول/);
     for (const x of [/A quote from مصنع الألمنيوم الأول on your request/, /عرض سعر من مصنع الألمنيوم الأول على طلبكم/, /Requested items \(2\):\n1\. مقاطع ألمنيوم للنوافذ — Quantity: 500 قطعة/, /2\. زجاج شفاف 6 مم — الكمية: 1200 م²/,
       /Price: 45,000 QAR/, /السعر: 45,000 QAR/, /Minimum order: 100 قطعة/, /Lead time: 14 يوماً/, new RegExp("Valid until: " + validity), /The supplier's notes:\nالسعر شامل التوصيل داخل المدينة\.\nالدفع 50% مقدماً\./, /ملاحظات المورّد:/]) assert.match(m.text, x);
-    assert.ok(m.text.includes(`${SITE}/track.html#${ref}&t=${t}`), "the signed tracking link, to accept or decline");
+    assert.ok(m.text.includes(`${SITE}/track#${ref}&t=${t}`), "the signed tracking link, to accept or decline");
     assert.match(m.text, /Your reply to this e-mail reaches the supplier through the platform/);
     assert.match(m.text, /ردّك على هذا البريد يصل للمورّد عبر المنصة/);
     assert.doesNotMatch(m.text, /passed on to the supplier through the platform\.|ويُنقل إلى المورّد عبرها/, "the old line (the team passes it on) is gone");
     /* the registration line, Arabic and English, with the registration page */
-    assert.ok(m.text.includes(`${REGISTER_LINE.en}\n${SITE}/register.html`)); assert.ok(m.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register.html`));
+    assert.ok(m.text.includes(`${REGISTER_LINE.en}\n${SITE}/register`)); assert.ok(m.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register`));
     assert.equal(REGISTER_LINE.ar, "للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:");
     assert.equal(REGISTER_LINE.en, "For direct dealing with suppliers, more quotes and following tenders, please register on the platform:");
-    assert.ok(m.html.includes("For direct dealing with suppliers, more quotes and following tenders, please register on the platform:") && m.html.includes("register.html"));
+    assert.ok(m.html.includes("For direct dealing with suppliers, more quotes and following tenders, please register on the platform:") && m.html.includes("register"));
     assert.ok(m.text.indexOf("A quote from") < m.text.indexOf("عرض سعر من"), "an English buyer reads English first");
     /* an answer without a price: the same rules */
     const r2 = await reply(env, tok, { ref, message: "نحتاج توضيح المقاسات المطلوبة قبل التسعير." });
     assert.equal(r2.status, 200);
     const m2 = n.to(BUYER.email).pop();
     assert.equal(m2.reply_to, "inbox@reply.madeinqatar.qa"); assert.equal(m2.subject.slice(-44), m.subject.slice(-44), "the same thread"); assert.match(m2.text, /An answer from مصنع الألمنيوم الأول/); assert.match(m2.text, /The supplier's answer:\nنحتاج توضيح المقاسات/);
-    assert.doesNotMatch(JSON.stringify(m2), /alu-member\.ae|sales@/); assert.ok(m2.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register.html`));
+    assert.doesNotMatch(JSON.stringify(m2), /alu-member\.ae|sales@/); assert.ok(m2.text.includes(`${REGISTER_LINE.ar}\n${SITE}/register`));
   } finally { n.restore(); _resetOrdersOn(); }
 });
 
@@ -187,7 +187,7 @@ test("the tracking page and the purchase order: names only — no supplier e-mai
     assert.equal(v.status, 200); assert.equal(v.j.quotes.length, 2);
     assert.doesNotMatch(JSON.stringify(v.j), /alu-member|sales@|0501234567|www\./, "the buyer's page data holds no supplier contact");
     assert.ok(v.j.quotes.every(x => x.from === "مصنع الألمنيوم الأول")); assert.match(v.j.quotes.find(x => x.id === "oldquote00000001").note, /^عرض قديم\./);
-    assert.equal(v.j.about, BUYER.product); assert.equal(v.j.register, "register.html");
+    assert.equal(v.j.about, BUYER.product); assert.equal(v.j.register, "register");
     assert.deepEqual(Object.keys(v.j.quotes[0]).sort(), ["can_accept", "can_decline", "created_at", "currency", "decision", "decline_reason", "expired", "from", "id", "latest", "lead_time", "moq", "note", "price", "thread_id", "validity"]);
     /* what the buyer and the supplier write to each other on the way: no contact */
     for (const reason of ["اتصل بي 0501234567", "راسلني على insta: buyer_co", "واتساب 55 123 45"]) assert.equal((await buyerCall(env, `/api/inquiries/${ref}/quotes/oldquote00000001/decline`, { method: "POST", body: { t, reason } })).status, 400, reason);
@@ -240,7 +240,7 @@ test("the invitation shows the items with quantity, specifications and delivery 
     for (const x of PRIVATE) assert.doesNotMatch(all, x, `${x} (upgrade ${upgrade}, reminder ${reminder})`);
     /* the line and the link, then the stop link as before */
     const cta = upgrade ? [TEASER_CTA.arUp, TEASER_CTA.enUp] : [TEASER_CTA.ar, TEASER_CTA.en];
-    assert.ok(t.text.includes(cta[0] + "\n" + SITE + "/register.html#basic")); assert.ok(t.text.includes(cta[1] + "\n" + SITE + "/register.html#basic"));
+    assert.ok(t.text.includes(cta[0] + "\n" + SITE + "/register#basic")); assert.ok(t.text.includes(cta[1] + "\n" + SITE + "/register#basic"));
     assert.ok(t.text.includes(stop.url)); assert.ok(t.html.includes("api/mail/stop?t=teaser"));
     if (reminder) { assert.match(t.subject, /^تذكير: /); assert.match(t.text, /ما زال مفتوحاً/); }
   }
@@ -280,7 +280,7 @@ test("through the real flow: a directory company's invitation and a locked dashb
     const r = await routeRequest(env, a.ref, { contacts: DIR });
     assert.equal(r.directory, 1);
     const t = n.to("info@gulf-glass.ae")[0], all = t.subject + t.text + t.html;
-    assert.match(t.text, /1\. زجاج شفاف 6 مم — الكمية: 1200 م² — المواصفات: مقسّى، حواف مصقولة/); assert.ok(t.text.includes("يرجى التسجيل في المنصة:\n" + SITE + "/register.html#basic"));
+    assert.match(t.text, /1\. زجاج شفاف 6 مم — الكمية: 1200 م² — المواصفات: مقسّى، حواف مصقولة/); assert.ok(t.text.includes("يرجى التسجيل في المنصة:\n" + SITE + "/register#basic"));
     for (const x of PRIVATE.filter(p => !/MQA/.test(p.source))) assert.doesNotMatch(all, x);
     assert.doesNotMatch(all, new RegExp(a.ref)); assert.match(t.headers["List-Unsubscribe"], /t=teaser/); assert.equal(t.reply_to, TEAM);
     /* the company-data plan's dashboard row: the invitation's items, the upgrade link, nothing else of the request */

@@ -43,7 +43,7 @@
   }
   function send(kind, fields, o) {
     o = o || {};
-    var page = String(o.page || (location.pathname.split("/").pop() || "home.html") + (location.hash || "")).slice(0, 200);
+    var page = String(o.page || (location.pathname.split("/").pop() || "home") + (location.hash || "")).slice(0, 200);
     var body = { kind: kind, fields: fields || {}, lang: EN() ? "en" : "ar", source: window.__migMaryamSubmit ? "maryam" : "form", page: page, idem: o.key || key() };
     return post(body).then(function (j) {
       emit({ ref: j.ref, kind: kind });

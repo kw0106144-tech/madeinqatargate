@@ -102,6 +102,9 @@ rm -f "$OUT/data/maryam-index.json"
 # the assistants' names (config/assistants.mjs) into the pages, the data files and the Functions' generated data
 python3 "$ROOT/deploy/names.py" "$OUT" "$ROOT/functions/_gen"
 
+# no page address shows a file extension (khaled 2026-12-22): every internal link of the pages, the scripts and the Functions' data
+python3 "$ROOT/deploy/clean_urls.py" "$OUT" "$ROOT/functions/_gen"
+
 # a changed script or stylesheet reaches visitors at once
 python3 "$ROOT/deploy/bust.py" "$OUT"
 

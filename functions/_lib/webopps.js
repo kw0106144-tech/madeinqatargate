@@ -28,7 +28,7 @@
        return nothing — fail soft);
      - Maryam's / Jassim's search (lookup.js) merges the rows into tenders / rfqs / projects / news / buyers at request time: a visitor gets the teaser
        (title, sector, place, closing date, status) + the members-only hint, Jassim and a member's own Bearer get the issuing body;
-     - GET /api/opps/web (public, the teaser lists of tenders.html / rfqs.html (+ buyers) / projects.html / news.html: data/webopps.js) and the members' details
+     - GET /api/opps/web (public, the teaser lists of tenders / rfqs (+ buyers) / projects / news: data/webopps.js) and the members' details
        in GET /api/opps (`web` kind: the issuing body, the official link, the summary) for a plan that includes its market.
    The static data files change only with the daily commit; these rows appear at once. */
 import { wnorm, canonUrl, bareHost, onHost, PORTALS, ENTITIES, AGGREGATORS, DIRECTORIES, MARKETS_B2B, NEWS, isAward, urlPII, personalLink } from "./webclassify.js";
@@ -242,9 +242,9 @@ export function marketGroup(code) {
 /* the rows of one lookup section in the index's row shape (lookup.js), merged at request time */
 export function asIndexRows(rows, section, nowMs = Date.now()) {
   const st = r => statusOf(r.deadline, nowMs);
-  if (section === "news") return rows.filter(r => r.kind === "news").map(r => ({ id: r.id, title: r.title, about: r.about, date: r.published || r.created_day, cat: "", place: r.place, source: entityOf(r.host), url: "news.html", web: true }));
-  if (section === "buyers") return rows.filter(r => r.kind === "buyers").map(r => ({ id: r.id, name: r.title, sector: r.sector, place: r.place, about: r.about, site: entityOf(r.host), url: "rfqs.html", web: true }));
-  const page = section === "tenders" ? "tenders.html" : section === "rfqs" ? "rfqs.html" : "projects.html";
+  if (section === "news") return rows.filter(r => r.kind === "news").map(r => ({ id: r.id, title: r.title, about: r.about, date: r.published || r.created_day, cat: "", place: r.place, source: entityOf(r.host), url: "news", web: true }));
+  if (section === "buyers") return rows.filter(r => r.kind === "buyers").map(r => ({ id: r.id, name: r.title, sector: r.sector, place: r.place, about: r.about, site: entityOf(r.host), url: "rfqs", web: true }));
+  const page = section === "tenders" ? "tenders" : section === "rfqs" ? "rfqs" : "projects";
   return rows.filter(r => r.kind === section).map(r => section === "projects"
     ? { id: r.id, name: r.title, place: r.place, type: r.sector, owner: entityOf(r.host), materials: "", url: page, web: true }
     : { id: r.id, title: r.title, buyer: entityOf(r.host), sector: r.sector, place: r.place, municipality: r.place, country: r.market === "qa" ? "" : r.place, type: "",
@@ -257,6 +257,6 @@ export async function handleWebList(request, env, nowMs = Date.now()) {
   if (request.method !== "GET" && request.method !== "HEAD") return new Response(JSON.stringify({ error: "GET فقط / GET only", code: "method" }), { status: 405, headers: { ...H, "Cache-Control": "no-store" } });
   const url = new URL(request.url), k = String(url.searchParams.get("k") || "").split(",").filter(x => Object.values(WO_KINDS).includes(x));
   const rows = (await webOpps(env, nowMs)).filter(r => !k.length || k.includes(r.kind)).slice(0, 200);
-  const body = { ok: true, today: TODAY(nowMs), items: rows.map(r => teaser(r, nowMs)), members_only: true, register: "register.html#basic" };
+  const body = { ok: true, today: TODAY(nowMs), items: rows.map(r => teaser(r, nowMs)), members_only: true, register: "register#basic" };
   return new Response(request.method === "HEAD" ? null : JSON.stringify(body), { status: 200, headers: { ...H, "Cache-Control": "public, max-age=120" } });
 }

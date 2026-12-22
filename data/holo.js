@@ -920,7 +920,7 @@
     var max = G.cmp ? sc.maxItems || 3 : 5, nodes = [];
     if (!items.length) { var none = el("div", "mgh-none"); none.textContent = data && data.note ? data.note : cnt === 0 ? T("ما في نتائج مطابقة لهذا البحث", "No matching results") : T("النتائج ظاهرة على الشاشة", "The results are on the screen"); list.appendChild(none); return; }
     for (var j = 0; j < items.length && j < max; j++) {
-      var it = items[j] || {}, href = it.href ? String(it.href) : "", safe = /^(https?:|\/|[a-z0-9._-]+\.html)/i.test(href) && !/^javascript:/i.test(href);
+      var it = items[j] || {}, href = it.href ? String(it.href) : "", safe = /^(https?:|\/|[a-z0-9._-]+([#?]|$))/i.test(href) && !/^javascript:/i.test(href);
       var a = el(safe ? "a" : "div", "mgh-it"); a.setAttribute("role", "listitem");
       if (safe) { a.href = href; if (/^https?:/i.test(href) && href.indexOf(location.origin) !== 0) { a.target = "_blank"; a.rel = "noopener noreferrer"; } }
       a.innerHTML = '<b dir="auto"></b>' + (it.sub ? '<small dir="auto"></small>' : "");
@@ -940,7 +940,7 @@
   }
   /* Arabic count phrase: نتيجة واحدة · نتيجتين · 3–10 نتائج · 11+ نتيجة */
   function arN(n) { return n === 1 ? "نتيجة واحدة" : n === 2 ? "نتيجتين" : n.toLocaleString("en-US") + (n >= 3 && n <= 10 ? " نتائج" : " نتيجة"); }
-  function pageOf(doc) { var p = ""; try { var w = doc.defaultView; p = w && w.MIGPAGE ? String(w.MIGPAGE) : ""; if (!p) p = (doc.location.pathname.replace(/\/+$/, "").split("/").pop() || "home.html").replace(/\.html?$/, ""); } catch (e) {} return (p || "home").replace(/^index$/, "home"); }
+  function pageOf(doc) { var p = ""; try { var w = doc.defaultView; p = w && w.MIGPAGE ? String(w.MIGPAGE) : ""; if (!p) p = (doc.location.pathname.replace(/\/+$/, "").split("/").pop() || "home").replace(/\.html?$/, ""); } catch (e) {} return (p || "home").replace(/^index$/, "home"); }
   function readPage(doc) {
     var pg = pageOf(doc), s = SPEC[pg]; if (!s) return { page: pg, ok: false };
     var cards = [], all; try { all = doc.querySelectorAll(s.card); } catch (e) { return { page: pg, ok: false }; }
@@ -1164,7 +1164,7 @@
         if (pg === "region" && (a.municipality || a.governorate)) extra = " · " + gov(a.municipality || a.governorate);
         if (pg === "register" && a.plan) extra = T(" · باقة ", " · ") + str(a.plan, 30) + (EN() ? " plan" : "");
         sp.kind = "navigate"; sp.title = T(N + " " + V(w, "تفتح لك", "تفتح لك") + ": " + name + extra, N + " is opening: " + name + extra);
-        sp.main = { type: "page", name: name + extra, path: pg + ".html" };
+        sp.main = { type: "page", name: name + extra, path: pg === "home" ? "/" : pg };
         sp.plan = openPlan({ page: pg, live: !!fr0, doc0: d00 }, P, name);
         break;
       }

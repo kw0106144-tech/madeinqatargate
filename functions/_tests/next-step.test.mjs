@@ -15,9 +15,9 @@ import { ephemeralFrom, memberContext, CALL_RULES } from "../_lib/jassim.js";
 const IDX = {
   built: "2026-11-29",
   factories: [
-    { id: "1", name: "مصنع النسيج الحديث", sector: "المنسوجات", place: "مسيعيد، الوكرة", products: "أقمشة قطنية، قماش ستائر", kind: "member", url: "/company.html#1" },
-    { id: "2", name: "شركة الألمنيوم المتحدة", en: "United Aluminium", sector: "الألمنيوم", place: "الدوحة", products: "مقاطع ألمنيوم", kind: "member", url: "/company.html#2" },
-    { id: "3", name: "مصنع البلاستيك الوطني", sector: "البلاستيك", place: "قطر", products: "عبوات بلاستيك", kind: "member", url: "/company.html#3" },
+    { id: "1", name: "مصنع النسيج الحديث", sector: "المنسوجات", place: "مسيعيد، الوكرة", products: "أقمشة قطنية، قماش ستائر", kind: "member", url: "/company#1" },
+    { id: "2", name: "شركة الألمنيوم المتحدة", en: "United Aluminium", sector: "الألمنيوم", place: "الدوحة", products: "مقاطع ألمنيوم", kind: "member", url: "/company#2" },
+    { id: "3", name: "مصنع البلاستيك الوطني", sector: "البلاستيك", place: "قطر", products: "عبوات بلاستيك", kind: "member", url: "/company#3" },
   ],
   products: [], tenders: [], rfqs: [], projects: [], news: [{ id: "n1", title: "معرض الصناعة السنوي", about: "ملخص عام", cat: "أخبار", date: "2026-11-20" }], zones: [],
 };

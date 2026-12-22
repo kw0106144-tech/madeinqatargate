@@ -35,7 +35,7 @@ export async function reviewKey(env, invoiceId) {
   const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("activate|" + invoiceId)));
   return [...sig].map(b => b.toString(16).padStart(2, "0")).join("");
 }
-export const reviewUrl = (origin, invoiceId, k) => `${origin}/pay-admin.html#i=${invoiceId}&k=${k}`;
+export const reviewUrl = (origin, invoiceId, k) => `${origin}/pay-admin#i=${invoiceId}&k=${k}`;
 
 /* base64 (optionally a data: URL) → bytes, or null when it is not valid base64 */
 export function b64bytes(s) {
@@ -236,7 +236,7 @@ async function mailCustomer(env, inv, kind, o) {
   const q = (await inquiryOf(env, inv).catch(() => null)) || {}, lang = q.lang === "en" ? "en" : "ar";
   const hello = { ar: `مرحباً ${q.name || ""}،`, en: `Hello ${q.name || ""},` };
   if (kind === "activated") {
-    const until = DAY(o.until), signin = o.origin + "/dashboard.html", bank = inv.provider === "bank_transfer";
+    const until = DAY(o.until), signin = o.origin + "/dashboard", bank = inv.provider === "bank_transfer";
     let doc = null; try { doc = await invoiceDocument(env, inv); } catch (e) { console.error("invoice pdf", e && e.message); doc = null; }
     const pdf = doc && inv.pay_token ? o.origin + "/api/pay/invoice-pdf?t=" + inv.pay_token + "&dl=1" : "";
     const ar = `تم تفعيل حسابك في منصة صنع في قطر\n\n${hello.ar}\n\nوصل مبلغ الفاتورة ${inv.no} (${money(inv.total_minor)}) ${bank ? "بالتحويل البنكي" : "بالدفع الإلكتروني"}، وتم تفعيل ${inv.plan_name_ar} لشركة ${inv.company || ""} حتى ${until}.\n\nللدخول: افتح ${signin} واكتب بريد الشركة (${inv.email})، وسيصلك كود دخول من 6 أرقام على هذا البريد. لا توجد كلمة مرور.${doc ? "\n\nالفاتورة مرفقة بهذا البريد (PDF)" + (pdf ? "، وتقدر تحمّلها في أي وقت من هذا الرابط:\n" + pdf : ".") : ""}`;
@@ -246,7 +246,7 @@ async function mailCustomer(env, inv, kind, o) {
       ...(doc ? { attachments: [asAttachment(doc)] } : {}) });
     return { ...r, invoice_pdf: !!doc };
   }
-  const link = o.origin + "/pay.html#inv=" + inv.pay_token;
+  const link = o.origin + "/pay#inv=" + inv.pay_token;
   const ar = `لم نتمكن من تأكيد التحويل للفاتورة ${inv.no}\n\n${hello.ar}\n\nراجع فريق المنصة إيصال التحويل الذي رفعتموه ولم يتمكن من تأكيده للسبب التالي:\n${o.reason}\n\nحسابكم لم يُفعَّل بعد. حوّلوا مبلغ الفاتورة كاملاً (${money(inv.total_minor)}) واكتبوا رقم الفاتورة ${inv.no} مرجعاً للتحويل، ثم ارفعوا الإيصال الصحيح من صفحة الفاتورة:\n${link}`;
   const en = `We could not confirm the transfer for invoice ${inv.no}\n\n${hello.en}\n\nThe platform team reviewed the transfer receipt you uploaded and could not confirm it, for this reason:\n${o.reason}\n\nYour account is not active yet. Transfer the full invoice amount (${money(inv.total_minor)}) with the invoice number ${inv.no} as the reference, then upload the correct receipt on the invoice page:\n${link}`;
   return sendMail(env, { to: inv.email, id: "rej-" + inv.id + "-" + Date.now(), subject: lang === "en" ? `Transfer not confirmed — ${inv.no} — Made in Qatar Gate` : `لم يتأكد التحويل — ${inv.no} — منصة صنع في قطر`,

@@ -3,7 +3,7 @@
    The tenders of this site are the teasers of data/oldtend.js (window.MIGTEND); the Desk changes them through the SAME site edits as /admin
    «تعديلات الموقع» (functions/_lib/content.js: saveDraft → setStatus published, live at once through /api/overlay, in the generated pages
    from the next deploy), every write in admin_audit with the actor «desk:<mailbox>». Nothing is deleted from the data files.
-   The «طلب مناقصة محددة» requests are the contact requests whose subject starts with REQ_PREFIX (tender-request.html, treq.part.py).
+   The «طلب مناقصة محددة» requests are the contact requests whose subject starts with REQ_PREFIX (tender-request, treq.part.py).
      tmeta · tlist {q, f, region, sector, page, per} · tget {ref} · tsave {ref, f} · thide {refs, hide} · trevert {ref} · treqs */
 import { saveDraft, setStatus, compileOverlay, contentOn, TSTATUS } from "./content.js";
 import { EMIRATES } from "./inquiries.js";

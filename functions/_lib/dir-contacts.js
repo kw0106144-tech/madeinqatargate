@@ -6,7 +6,7 @@
    The list is GENERATED from data/factories.js by tools/dir_contacts.py (python3 -I tools/dir_contacts.py; --check says whether it is
    current; a test compares the two): every directory row whose official_email is a generic mailbox the company publishes ITSELF on its
    own website, with official_email_src = that https page. The same official address is shown on the company's public profile
-   (company.html#x-<slug>, owner decision 2026-11-28: official company contacts of directory profiles are public; a person's name,
+   (company#x-<slug>, owner decision 2026-11-28: official company contacts of directory profiles are public; a person's name,
    mobile or e-mail never). An entry has the shape:
      { name: "<the company's name as in the directory>", email: "info@<its domain>", website: "<its domain>",
        source_url: "https://<its domain>/<the page that shows the address>", sector: "<sector>", products: "<products, comma separated>",

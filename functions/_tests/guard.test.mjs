@@ -25,18 +25,18 @@ function mockResend() {
 
 test("the gate: a browser gets the page with the security headers; exploit probes 403; copiers 403; odd methods 405", async () => {
   const env = envOf();
-  const ok = await through(env, "/home.html");
+  const ok = await through(env, "/");
   assert.equal(ok.status, 200);
   for (const [k, v] of [["X-Frame-Options", "SAMEORIGIN"], ["X-Content-Type-Options", "nosniff"], ["Strict-Transport-Security", "max-age=15552000"]]) assert.equal(ok.headers.get(k), v);
   assert.match(ok.headers.get("Content-Security-Policy"), /frame-ancestors 'self'.*object-src 'none'/);
   assert.equal(ok.headers.get("X-Robots-Tag"), "noindex, nofollow", "the temporary pages.dev address stays out of search engines");
   for (const p of ["/wp-login.php", "/.env", "/.git/config", "/phpmyadmin/", "/backup.sql", "/site.zip", "/xmlrpc.php", "/server-status"]) assert.equal((await through(env, p)).status, 403, p);
-  for (const ua of ["Mozilla/4.5 (compatible; HTTrack 3.0x; Windows 98)", "Wget/1.21.4", "python-requests/2.31", "SiteSucker/4.0", "Scrapy/2.11 (+https://scrapy.org)"]) assert.equal((await through(env, "/factories.html", { ua })).status, 403, ua);
-  assert.equal((await through(env, "/home.html", { ua: "curl/8.5.0" })).status, 200, "the deploy's smoke test (curl with Accept-Language) is not refused");
-  assert.equal((await through(env, "/home.html", { ua: "curl/8.5.0", lang: "" })).status, 403, "curl without Accept-Language on a page: a copier");
-  assert.equal((await through(env, "/home.html", { ua: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" })).status, 200, "search engines are welcome");
-  assert.equal((await through(env, "/home.html", { method: "POST" })).status, 405);
-  const pay = await through(env, "/pay.html");
+  for (const ua of ["Mozilla/4.5 (compatible; HTTrack 3.0x; Windows 98)", "Wget/1.21.4", "python-requests/2.31", "SiteSucker/4.0", "Scrapy/2.11 (+https://scrapy.org)"]) assert.equal((await through(env, "/factories", { ua })).status, 403, ua);
+  assert.equal((await through(env, "/", { ua: "curl/8.5.0" })).status, 200, "the deploy's smoke test (curl with Accept-Language) is not refused");
+  assert.equal((await through(env, "/", { ua: "curl/8.5.0", lang: "" })).status, 403, "curl without Accept-Language on a page: a copier");
+  assert.equal((await through(env, "/", { ua: "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" })).status, 200, "search engines are welcome");
+  assert.equal((await through(env, "/", { method: "POST" })).status, 405);
+  const pay = await through(env, "/pay");
   assert.equal(pay.headers.get("Cache-Control"), "no-store"); assert.equal(pay.headers.get("Referrer-Policy"), "no-referrer");
   const hits = env.DB.rows("SELECT kind, ua, vis FROM guard_hits");
   assert.ok(hits.some(h => h.kind === "probe") && hits.some(h => h.kind === "copier" && h.ua === "HTTrack"));
@@ -58,16 +58,16 @@ test("reports: POST /api/ev/guard counts the kind and the page (no query, no IP)
     assert.equal((await post({ t: "copier", p: "/" })).status, 400, "only the server records copiers and probes");
     for (const t of ["headless", "burst"]) assert.equal((await post({ t, p: "/" })).status, 400, "only the server records " + t);
     assert.equal((await post({ t: "save", p: "/" }, { Origin: "https://evil.example" })).status, 403);
-    assert.deepEqual((await post({ t: "save", p: "/tenders.html?x=1#y" })).data, { ok: true });
-    await post({ t: "save", p: "/tenders.html" }); await post({ t: "source", p: "/home.html" });
+    assert.deepEqual((await post({ t: "save", p: "/tenders?x=1#y" })).data, { ok: true });
+    await post({ t: "save", p: "/tenders" }); await post({ t: "source", p: "/" });
     const rows = env.DB.rows("SELECT kind, page, ua, n FROM guard_hits ORDER BY kind");
-    assert.deepEqual(rows.map(r => [r.kind, r.page, r.n]), [["save", "/tenders.html", 2], ["source", "/home.html", 1]]);
+    assert.deepEqual(rows.map(r => [r.kind, r.page, r.n]), [["save", "/tenders", 2], ["source", "/", 1]]);
     assert.equal(rows[0].ua, "Chrome · Windows");
     assert.equal(rs.sent.length, 1, "one digest, not one per attempt");
-    assert.deepEqual(rs.sent[0].to, ["owner@example.com"]); assert.match(rs.sent[0].text, /حفظ الصفحة/); assert.match(rs.sent[0].text, /\/tenders\.html/);
+    assert.deepEqual(rs.sent[0].to, ["owner@example.com"]); assert.match(rs.sent[0].text, /حفظ الصفحة/); assert.match(rs.sent[0].text, /\/tenders/);
     assert.equal((await maybeMail(env, Date.now() + 30 * 60000)).why, "wait");
     assert.equal((await maybeMail(env, Date.now() + 61 * 60000)).why, "wait", "no attack spike: the next digest waits for 6 hours, not one");
-    await post({ t: "devtools_open", p: "/rfqs.html" });
+    await post({ t: "devtools_open", p: "/rfqs" });
     const r2 = await maybeMail(env, Date.now() + 361 * 60000);
     assert.equal(r2.sent, true); assert.equal(rs.sent.length, 2);
   } finally { rs.restore(); }

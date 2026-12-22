@@ -18,7 +18,7 @@ const RealDate = Date;
 globalThis.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } };
 const db = () => { const x = d1(); x._db.exec(readFileSync(ROOT + "schema/web-opps.sql", "utf8")); return x; };
 const env = (o = {}) => ({ ANAM_API_KEY: ANAM_KEY, WEBSEARCH_KEY: WS_KEY, DB: db(), ...o });
-const INDEX = { factories: [], products: [], tenders: [{ id: "t1", title: "توريد كابلات كهربائية لمحطة", buyer: "هيئة", sector: "كهرباء", place: "الدوحة", country: "", market: "qa", deadline: "2026-12-30", status: "open", url: "tenders.html" }], rfqs: [], projects: [], news: [], zones: [] };
+const INDEX = { factories: [], products: [], tenders: [{ id: "t1", title: "توريد كابلات كهربائية لمحطة", buyer: "هيئة", sector: "كهرباء", place: "الدوحة", country: "", market: "qa", deadline: "2026-12-30", status: "open", url: "tenders" }], rfqs: [], projects: [], news: [], zones: [] };
 setIndex(INDEX);
 const need = productNeed("مقاطع ألمنيوم", "aluminium extrusions");
 const R = (title, url, snippet = "") => ({ title, raw_title: title, url, snippet, date: "2026-11-25" });
@@ -200,7 +200,7 @@ test("news: published from an official source within the news window; never a ne
 
 test("buyers and news are stored once, a buyer the directory already lists is skipped, and the lookup gives a visitor the teaser only", async () => {
   O.forgetWebOpps();
-  setIndex({ ...INDEX, factories: [{ id: "x1", name: "الغرير للإنشاءات", en: "Al Ghurair Construction Aluminium L.L.C", sector: "مقاولات", place: "الدوحة", kind: "member", url: "/company.html#1" }], news: [{ title: "Qatar aluminium extrusions exports grow", about: "", date: "2026-11-26", cat: "", url: "/news.html" }] });
+  setIndex({ ...INDEX, factories: [{ id: "x1", name: "الغرير للإنشاءات", en: "Al Ghurair Construction Aluminium L.L.C", sector: "مقاولات", place: "الدوحة", kind: "member", url: "/company#1" }], news: [{ title: "Qatar aluminium extrusions exports grow", about: "", date: "2026-11-26", cat: "", url: "/news" }] });
   try {
     /* the lookup reads the store on the real clock (news are shown for NEWS_SHOW_DAYS): today's clock, news dated yesterday */
     const T0 = Date.now(), Y = new Date(T0 - 864e5).toISOString().slice(0, 10);

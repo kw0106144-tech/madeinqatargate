@@ -17,13 +17,13 @@ import { stopUrl } from "../_lib/mail-center.js";
 
 const INDEX = {
   factories: [
-    { id: "0", name: "مصنع الألمنيوم الحديث", sector: "المعادن", place: "دبي", products: "أبواب ونوافذ", kind: "member", url: "/company.html#0" },
-    { id: "1", name: "مصنع الأغذية الذهبية", sector: "الصناعات الغذائية", place: "دبي", products: "عصائر", kind: "member", url: "/company.html#1" },
-    { id: "x0", name: "مصنع الخليج للألمنيوم", en: "Gulf Aluminium Factory", sector: "المعادن", place: "الشارقة", products: "مقاطع ألمنيوم، نوافذ", kind: "public_source", url: "/company.html#x-gulf-aluminium" },
-    { id: "x1", name: "الواحة للألمنيوم", en: "Oasis Aluminium", sector: "المعادن", place: "عجمان", products: "ألمنيوم", kind: "public_source", url: "/company.html#x-oasis-aluminium" },
-    { id: "x2", name: "مصنع بلا صفحة", en: "No Page", sector: "المعادن", products: "ألمنيوم", kind: "public_source", url: "/factories.html" },
+    { id: "0", name: "مصنع الألمنيوم الحديث", sector: "المعادن", place: "دبي", products: "أبواب ونوافذ", kind: "member", url: "/company#0" },
+    { id: "1", name: "مصنع الأغذية الذهبية", sector: "الصناعات الغذائية", place: "دبي", products: "عصائر", kind: "member", url: "/company#1" },
+    { id: "x0", name: "مصنع الخليج للألمنيوم", en: "Gulf Aluminium Factory", sector: "المعادن", place: "الشارقة", products: "مقاطع ألمنيوم، نوافذ", kind: "public_source", url: "/company#x-gulf-aluminium" },
+    { id: "x1", name: "الواحة للألمنيوم", en: "Oasis Aluminium", sector: "المعادن", place: "عجمان", products: "ألمنيوم", kind: "public_source", url: "/company#x-oasis-aluminium" },
+    { id: "x2", name: "مصنع بلا صفحة", en: "No Page", sector: "المعادن", products: "ألمنيوم", kind: "public_source", url: "/factories" },
   ],
-  products: [{ id: "p0", name: "باب ألمنيوم حراري موديل T-40", about: "", cat: "steel", url: "/market.html", maker: "/company.html#0" }],
+  products: [{ id: "p0", name: "باب ألمنيوم حراري موديل T-40", about: "", cat: "steel", url: "/market", maker: "/company#0" }],
   tenders: [], rfqs: [], projects: [], news: [], zones: [],
 };
 setIndex(INDEX);
@@ -62,14 +62,14 @@ test("the closing date of «خلال أسبوع / أسبوعين / شهر» is c
 });
 
 test("the maker of a named product (or of a market basket's product) comes first; only public profile pages", () => {
-  assert.deepEqual(makerUrls(INDEX, { product: "باب ألمنيوم حراري موديل T-40" }), ["/company.html#0"]);
-  assert.deepEqual(makerUrls(INDEX, { product: "باب", message: "1. شيء — البائع: مصنع (company.html#1)" }), ["/company.html#1"]);
+  assert.deepEqual(makerUrls(INDEX, { product: "باب ألمنيوم حراري موديل T-40" }), ["/company#0"]);
+  assert.deepEqual(makerUrls(INDEX, { product: "باب", message: "1. شيء — البائع: مصنع (company#1)" }), ["/company#1"]);
   const c = closestFactories(INDEX, { product: "باب ألمنيوم حراري موديل T-40", sector: "المعادن" });
-  assert.equal(c[0].path, "/company.html#0"); assert.equal(c[0].maker, true);
-  assert.ok(c.some(x => x.path === "/company.html#x-gulf-aluminium"));
-  assert.ok(!c.some(x => x.path === "/company.html#1"), "a food company does not match aluminium");
-  assert.ok(!c.some(x => /factories\.html/.test(x.url)), "a row without its own page is never listed");
-  assert.ok(c.every(x => x.url.startsWith("https://madeinqatargate.pages.dev/company.html#")));
+  assert.equal(c[0].path, "/company#0"); assert.equal(c[0].maker, true);
+  assert.ok(c.some(x => x.path === "/company#x-gulf-aluminium"));
+  assert.ok(!c.some(x => x.path === "/company#1"), "a food company does not match aluminium");
+  assert.ok(!c.some(x => /factories(\.html)?$/.test(x.url)), "a row without its own page is never listed");
+  assert.ok(c.every(x => x.url.startsWith("https://madeinqatargate.pages.dev/company#")));
 });
 
 test("an unmatched request: teasers ~10 minutes later at official addresses, the buyer's closest companies once, the team's list, one reminder at 48 h", async () => {
@@ -87,18 +87,18 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     assert.equal(g.length, 1); assert.equal(o.length, 1);
     assert.equal(n.to("ahmed.k@person-alu.ae").length + n.to("info@gmail.com").length, 0, "never a person's address or free mail");
     /* owner 2026-11-29: the invitation shows the product with its quantity; never the buyer, his notes, a contact or the reference */
-    assert.match(g[0].text, /1\. باب ألمنيوم حراري موديل T-40 — الكمية: 300 قطعة/); assert.match(g[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);
+    assert.match(g[0].text, /1\. باب ألمنيوم حراري موديل T-40 — الكمية: 300 قطعة/); assert.match(g[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register#basic/);
     for (const x of [/سالم/, /شركة المشتري/, /buyer@/, /0501234567/, /للنوافذ أيضاً/, new RegExp(a.ref)]) assert.doesNotMatch(g[0].text + g[0].html + g[0].subject, x);
-    assert.match(g[0].text, /register\.html#basic/); assert.match(g[0].text, /خلال يوم عمل واحد/); assert.match(g[0].text, /آخر موعد: \d{4}-\d{2}-\d{2}/);
+    assert.match(g[0].text, /register#basic/); assert.match(g[0].text, /خلال يوم عمل واحد/); assert.match(g[0].text, /آخر موعد: \d{4}-\d{2}-\d{2}/);
     assert.match(g[0].headers["List-Unsubscribe"], /t=teaser/);
     /* the buyer: ONE e-mail, Arabic first, the closest profiles (the maker first), the count, the tracking link, no contact */
     const b = n.to("buyer@buyer-co.ae").filter(m => /شركات قريبة من طلبكم/.test(m.subject));
     assert.equal(b.length, 1);
     const list = b[0].text.split("\n\n—\n\n")[0].split("\n").filter(l => l.startsWith("•"));
     assert.ok(list.length >= 2 && list.length <= 5);
-    assert.match(list[0], /مصنع الألمنيوم الحديث.*company\.html#0/, "the product's maker first");
+    assert.match(list[0], /مصنع الألمنيوم الحديث.*company#0/, "the product's maker first");
     assert.ok(!/@/.test(list.join(" ")), "no contact in the list");
-    assert.match(b[0].text, /إلى شركتين/); assert.match(b[0].text, new RegExp("track\\.html#" + a.ref));
+    assert.match(b[0].text, /إلى شركتين/); assert.match(b[0].text, new RegExp("track#" + a.ref));
     assert.match(b[0].text, /حتى \d{4}-\d{2}-\d{2}/);
     assert.ok(b[0].text.indexOf("مرحباً") < b[0].text.indexOf("Hello"), "the buyer's language first");
     assert.equal(b[0].reply_to, "info@madeinqatar.qa");
@@ -106,7 +106,7 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     const t = n.to("info@madeinqatar.qa").filter(m => /^\[متابعة طلب\]/.test(m.subject));
     assert.equal(t.length, 1);
     assert.match(t[0].text, /info@gulf-alu\.ae/); assert.match(t[0].text, /sales@oasis-alu\.com/);
-    assert.match(t[0].text, /مصنع الألمنيوم الحديث — https:\/\/madeinqatargate\.pages\.dev\/company\.html#0 \(صاحب المنتج المطلوب/);
+    assert.match(t[0].text, /مصنع الألمنيوم الحديث — https:\/\/madeinqatargate\.pages\.dev\/company#0 \(صاحب المنتج المطلوب/);
     assert.match(t[0].text, /المشتري وصله بريد بأقرب الشركات/);
     /* never twice */
     const before = n.mail.length;
@@ -117,7 +117,7 @@ test("an unmatched request: teasers ~10 minutes later at official addresses, the
     assert.equal(x.reminders.sent, 2);
     const rem = n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject));
     assert.equal(rem.length, 1); assert.match(rem[0].text, /ما زال مفتوحاً/); assert.match(rem[0].text, /still open/); assert.doesNotMatch(rem[0].text + rem[0].html, /سالم|شركة المشتري|buyer@|0501234567/);
-    assert.match(rem[0].text, /الكمية: 300 قطعة/); assert.match(rem[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register\.html#basic/);   // the reminder shows what the invitation showed
+    assert.match(rem[0].text, /الكمية: 300 قطعة/); assert.match(rem[0].text, /يرجى التسجيل في المنصة:\nhttps:\/\/madeinqatargate\.pages\.dev\/register#basic/);   // the reminder shows what the invitation showed
     x = await run(env, Date.now() + 52 * HOUR);
     assert.equal(x.reminders.sent, 0);
     assert.equal(n.to("info@gulf-alu.ae").filter(m => /^تذكير: /.test(m.subject)).length, 1);
@@ -161,7 +161,7 @@ test("an English buyer gets the list in English first; a request a registered me
     const b = n.to("amel@buyer.dz").filter(m => /Companies close to your request/.test(m.subject));
     assert.equal(b.length, 1);
     assert.ok(b[0].text.indexOf("Hello") < b[0].text.indexOf("مرحباً"), "English first");
-    assert.match(b[0].text, /Gulf Aluminium Factory/); assert.match(b[0].text, /track\.html#MQA-/);
+    assert.match(b[0].text, /Gulf Aluminium Factory/); assert.match(b[0].text, /track#MQA-/);
     /* a basic member matches: the full request at once, no «closest companies» e-mail to the buyer */
     const env2 = envOf({ RESEND_API_KEY: "re_test_dummy" });
     await env2.DB.prepare("INSERT INTO inquiries (id, ref, kind, name, company, email, email_key, municipality, plan, payload_json, created_at, updated_at) VALUES ('s1', 'MQA-2026-900001', 'signup', 'أحمد', 'مصنع العضو', 'm@member-alu.ae', 'm@member-alu.ae', 'DXB', 'basic', ?, '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')")
@@ -258,7 +258,7 @@ test("the page gate's tick: a page answered starts ONE small run in the backgrou
     /* two pages → one tick; the page itself is answered as before */
     const a = await visit("/");
     assert.equal(a.status, 200); assert.equal(await a.text(), "<html></html>");
-    assert.equal((await visit("/market.html")).status, 200);
+    assert.equal((await visit("/market")).status, 200);
     assert.equal(waits.length, 1, "once per few minutes per isolate");
     const done = await Promise.all(waits);
     assert.equal(done[0].ok, true); assert.equal(done[0].requests, 1); assert.equal(done[0].buyers, 1);

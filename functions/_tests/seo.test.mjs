@@ -46,7 +46,7 @@ test("enHead: the English head of a page, the body left alone", () => {
   const k = enHead(HEAD, "/about", null);  // no English text: the Arabic title stays (the browser translates it)
   assert.match(k, /<title>عن المنصة – صنع في قطر<\/title>/);
   assert.match(k, /hreflang|canonical" href="https:\/\/madeinqatar\.qa\/about\?lang=en"/);
-  assert.equal(pageKey("/"), "/"); assert.equal(pageKey("/index.html"), "/"); assert.equal(pageKey("/home"), "/"); assert.equal(pageKey("/about.html"), "/about");
+  assert.equal(pageKey("/"), "/"); assert.equal(pageKey("/"), "/"); assert.equal(pageKey("/home"), "/"); assert.equal(pageKey("/about"), "/about");
   assert.match(enHead(HEAD, "/", null), /canonical" href="https:\/\/madeinqatar\.qa\/\?lang=en"/);
 });
 

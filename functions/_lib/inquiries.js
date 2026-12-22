@@ -1,6 +1,6 @@
 // Requests sent to the platform: POST /api/inquiries {kind: signup | rfq | contact, …} → 201 {ref: "MQA-YYYY-NNNNNN"}.
 // signup also issues the subscription invoice: the fee comes from PLANS below (never from the browser), no VAT (VAT_BP), amounts in dirhams (1/100 QAR),
-// and an unguessable payment link → 201 {ref, invoice: {no, plan, net, vat, total, currency: "QAR", pay_url: "/pay.html#inv=<token>"}}.
+// and an unguessable payment link → 201 {ref, invoice: {no, plan, net, vat, total, currency: "QAR", pay_url: "/pay#inv=<token>"}}.
 // Every field is validated and bounded; card fields are refused (payment is made on the invoice page: N-Genius's own page or a bank transfer, functions/_lib/pay.js, pay-bank.js); files are not
 // accepted here; the sender's network is rate-limited by a keyed hash (no raw IP is stored). A repeated send with the same client
 // key (`idem`, a random value the page makes once per form) returns the first answer instead of a second request.
@@ -136,7 +136,7 @@ export function validate(body) {
     f.signed = src.signed === true;
     f.docs = Array.isArray(src.docs) ? [...new Set(src.docs.map(String).filter(d => DOCS.includes(d)))] : [];
     /* «هل هذه منشأتك؟» (owner 2026-12-04): the directory profile this registration claims, a path of the site (/company-<slug>,
-       /company.html#…). Kept with the request and, after payment, on the member as a claim the team verifies (pay-activate.js); a
+       /company#…). Kept with the request and, after payment, on the member as a claim the team verifies (pay-activate.js); a
        malformed value is dropped, never an error (the registration itself does not depend on it) */
     const claim = line(src.claim, 200);
     if (CLAIM_RX.test(claim)) { f.claim = claim; f.claim_name = line(src.claim_name, 160); }
@@ -156,7 +156,7 @@ export function validate(body) {
 
 function answer(inq, inv) {
   const r = { ref: inq.ref };
-  if (inv) r.invoice = { no: inv.no, plan: inv.plan, net: fromMinor(inv.net_minor), vat: fromMinor(inv.vat_minor), total: fromMinor(inv.total_minor), currency: inv.currency, pay_url: "/pay.html#inv=" + inv.pay_token };
+  if (inv) r.invoice = { no: inv.no, plan: inv.plan, net: fromMinor(inv.net_minor), vat: fromMinor(inv.vat_minor), total: fromMinor(inv.total_minor), currency: inv.currency, pay_url: "/pay#inv=" + inv.pay_token };
   return r;
 }
 async function existing(env, v) {

@@ -2,7 +2,7 @@
    Gate (the Egypt session code + bassem-context.js there). Phase 1:
      POST /api/jassim/session {lang} (Bearer) → {sessionToken, persona:"jassim", ctx, max_session_sec}
        401 unauthorized {login:true}                    no / bad / expired sign-in
-       403 plan {plans:"register.html#partner"}         signed in, but the plan in force is not partner / strategic
+       403 plan {plans:"register#partner"}         signed in, but the plan in force is not partner / strategic
        403 plan_expired {plans, plan_until}             a partner / strategic plan whose end date has passed
        403 origin · 503 db_off / auth_off / jassim_off (no ANAM_API_KEY) · 429 rate_limited / member_cap / daily_cap · 502 / 504 anam_*
    Every refusal is {error: "عربي / English", code}: the advisor page and the call show it as it is.
@@ -24,7 +24,7 @@ import { NAMES as N } from "./names.js";
 
 const TOKEN_URL = "https://api.anam.ai/v1/auth/session-token", PERSONA_URL = "https://api.anam.ai/v1/personas/";
 export const JASSIM_PLANS = Object.freeze(["partner", "strategic"]);
-export const PLANS_LINK = "register.html#partner";
+export const PLANS_LINK = "register#partner";
 export const LIM = Object.freeze({ perIpHour: 6, perMemberDay: 12, allDay: 200, maxSec: 3600 });
 const E = (status, code, ar, en, extra) => ({ status, json: { error: ar + " / " + en, code, ...(extra || {}) } });
 

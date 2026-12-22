@@ -74,7 +74,7 @@ test("the team gets the receipt attached, the invoice summary and the review lin
     assert.equal(m.attachments[0].content, PNG); assert.equal(m.attachments[0].filename, s.invoice.no + "-receipt-1.png");
     assert.match(m.subject, new RegExp(s.invoice.no));
     for (const x of [s.invoice.no, s.ref, "25,000.00 QAR", "مصنع الاختبار للصناعات", "info@example.qa", "+974 4412 3456", "الباقة المميزة", "حوّلنا اليوم"]) assert.ok(m.text.includes(x), "team mail has " + x);
-    const link = `https://madeinqatargate.pages.dev/pay-admin.html#i=${s.id}&k=${s.k}`;
+    const link = `https://madeinqatargate.pages.dev/pay-admin#i=${s.id}&k=${s.k}`;
     assert.ok(m.text.includes(link) && m.html.includes(link.replace(/&/g, "&amp;")), "review link");
     assert.match(m.html, /مراجعة وتفعيل الحساب/);
     assert.match(s.k, /^[0-9a-f]{64}$/);
@@ -183,7 +183,7 @@ test("reject: receipts rejected, invoice stays open, the reason reaches the cust
     assert.equal(env.DB.rows("SELECT * FROM members").length, 0);
     const cm = rs.sent[0].body;
     assert.deepEqual(cm.to, ["info@example.qa"]); assert.match(cm.text, /المبلغ المحوّل أقل من الإجمالي/);
-    assert.ok(cm.text.includes("/pay.html#inv=" + s.t)); assert.match(cm.html, /رفع إيصال التحويل/);
+    assert.ok(cm.text.includes("/pay#inv=" + s.t)); assert.match(cm.html, /رفع إيصال التحويل/);
     const v = (await call(pay, env, "/api/pay/invoice?t=" + s.t)).data;
     assert.equal(v.invoice.status, "open"); assert.equal(v.review.state, "rejected"); assert.equal(v.review.reason, "المبلغ المحوّل أقل من الإجمالي");
     assert.equal((await proof(env, s.t, PDF, "application/pdf")).status, 200);

@@ -68,7 +68,7 @@ test("checkout → N-Genius order in QAR dirhams, sandbox host, our return URL; 
 
     // N-Genius appends ?ref= to our URL that already has ?t=
     const r = await back(env, s.t, p.provider_ref);
-    assert.equal(r.status, 303); assert.equal(r.headers.get("Location"), "/pay.html#inv=" + s.t + "&done=1");
+    assert.equal(r.status, 303); assert.equal(r.headers.get("Location"), "/pay#inv=" + s.t + "&done=1");
     const inv1 = env.DB.rows("SELECT * FROM invoices")[0];
     assert.equal(inv1.status, "paid"); assert.equal(inv1.paid_via, "return"); assert.equal(inv1.paid_mode, "sandbox"); assert.equal(inv1.provider_ref, p.provider_ref);
     assert.ok(ng.calls.some(x => x.method === "GET" && x.url.endsWith("/orders/" + p.provider_ref)), "re-queried server-side");
@@ -198,7 +198,7 @@ test("fail soft without D1: 503 db_off; the return still sends the payer to the 
   assert.equal((await view({}, t)).data.code, "db_off");
   assert.equal((await checkout({}, t)).data.code, "db_off");
   const r = await back({}, t);
-  assert.equal(r.status, 303); assert.equal(r.headers.get("Location"), "/pay.html#inv=" + t + "&done=1");
+  assert.equal(r.status, 303); assert.equal(r.headers.get("Location"), "/pay#inv=" + t + "&done=1");
   assert.equal((await call(pay, {}, "/api/pay/proof", { method: "POST", body: { t } })).data.code, "db_off");
   assert.deepEqual((await call(pay, {}, "/api/pay/health")).data, { ok: true, db: false, method: "bank_transfer", online: false, mode: "sandbox", bank_transfer: true, review: false });
   assert.equal((await call(pay, payEnv({ NGENIUS_ENV: "live" }), "/api/pay/health")).data.method, "ngenius");

@@ -58,9 +58,9 @@ export function grade(item, words) {
 /* calendar days to the closing date in local time (functions/_lib/open.js: 0 = it closes today, and that is CLOSED) */
 export { daysLeft };
 /* the «already sent» key of an item (jassim_daily_items, member_daily_items): what names THIS item, never a link or a position that other
-   items share. The news rows of the index have no id and all open /news.html (tools/build_index.mjs), so the key "news:/news.html" was
+   items share. The news rows of the index have no id and all open /news (tools/build_index.mjs), so the key "news:/news" was
    the same for every news item and, once one was sent, no news ever reached the member again (a tender without a reference: the same
-   with /tenders.html); a position-numbered id ("n<i>", "rt<i>", "it<i>", as on the Saudi platform) would name another item after the
+   with /tenders); a position-numbered id ("n<i>", "rt<i>", "it<i>", as on the Saudi platform) would name another item after the
    next update. Rows with an id of their own (a tender's reference, an RFQ, a project, an award, a found opportunity) keep it; the
    others are keyed by their source link when the row carries one, else their normalised title + date. The ids and links themselves
    are unchanged. */
@@ -121,7 +121,7 @@ export function composeDaily(m, picked, stopUrl, day, more) {
   E.push(("\nWant me to analyse one of them or draft an e-mail to the buyer? Open «" + N.advisor.en + "» from your account and talk to me."));
   A.push(`لإيقاف تقرير ${N.advisor.ar} اليومي: ${stopUrl}`); E.push(`To stop ${N.advisor.en}'s daily report: ${stopUrl}`);
   const mail = bilingual({ lang: "ar", ar: A.join("\n"), en: E.join("\n"), footAr: ("منصة صنع في قطر — تقرير " + N.advisor.ar + " اليومي لأعضاء باقتي الشريك") + (more ? "، ومعه التقرير اليومي للأعضاء" : ""),
-    footEn: ("Made in Qatar Gate — " + N.advisor.en + "'s daily report for partner members") + (more ? ", with the members' daily report" : ""), button: { url: SITE + "/advisor.html", ar: ("كلّم " + N.advisor.ar), en: ("Talk to " + N.advisor.en) }, stop: more && more.stop });
+    footEn: ("Made in Qatar Gate — " + N.advisor.en + "'s daily report for partner members") + (more ? ", with the members' daily report" : ""), button: { url: SITE + "/advisor", ar: ("كلّم " + N.advisor.ar), en: ("Talk to " + N.advisor.en) }, stop: more && more.stop });
   return { n: n + (more ? more.n : 0), subject: `${N.advisor.ar}: ${n} فرصة جديدة لك اليوم${more ? " + تقريرك اليومي" : ""} · ${day}`, ...mail };
 }
 
@@ -228,7 +228,7 @@ export async function pdfContent(env, origin, m, picked, day, nowMs = Date.now()
     if (rs.length) {
       blocks.push({ h: `طلبات المشترين اللي وصلتك في آخر 7 أيام (${rs.length})` }, { small: "Buyer requests routed to you in the last 7 days" });
       for (const r of rs) blocks.push({ li: `${line(r.subject, 120)}، ${r.replies ? "تم الرد" : "بانتظار ردك"}` }, { small: r.inquiry_ref });
-      blocks.push({ small: SITE + "/dashboard.html#myrfq" });
+      blocks.push({ small: SITE + "/dashboard#myrfq" });
     }
   } catch (e) { /* the routing tables come with the deploy */ }
   const mk = [];

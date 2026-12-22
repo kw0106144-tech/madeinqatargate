@@ -25,9 +25,9 @@ const DATA = { v: "abc123", built: "2026-11-28", d: {
   ri: { "K-1": { _t: "مناقصة كينيا", _m: "africa", entity_ar: "وزارة", source_url: "https://wb.example/1" }, "S-1": { _t: "مناقصة عمان", _m: "gulf", entity_ar: "جهة", source_url: "https://om.example/1" } },
   rfq: {}, aw: {}, pr: {}, nw: {} } };
 const INDEX = {
-  tenders: [{ id: "T-9", title: "توريد ألمنيوم للواجهات", buyer: "بلدية الدوحة", market: "qa", place: "الدوحة", sector: "المعادن", deadline: "2099-12-01", status: "open", official: "https://esupply.example/9", url: "/tenders.html" }],
-  rfqs: [{ id: "q1", title: "طلب سعر زجاج", about: "زجاج مقسى لمشروع حدائق الفلاح", place: "مشروع حدائق الفلاح، الوكرة", municipality: "الوكرة", sector: "الزجاج", qty: "1,112 قطعة", deadline: "2099-12-01", status: "open", url: "/rfqs.html" }],
-  projects: [{ id: "r1", name: "مجمع سكني", place: "الوكرة", type: "سكني", owner: "مدن القابضة", materials: "خرسانة جاهزة", url: "/project.html#r1" }],
+  tenders: [{ id: "T-9", title: "توريد ألمنيوم للواجهات", buyer: "بلدية الدوحة", market: "qa", place: "الدوحة", sector: "المعادن", deadline: "2099-12-01", status: "open", official: "https://esupply.example/9", url: "/tenders" }],
+  rfqs: [{ id: "q1", title: "طلب سعر زجاج", about: "زجاج مقسى لمشروع حدائق الفلاح", place: "مشروع حدائق الفلاح، الوكرة", municipality: "الوكرة", sector: "الزجاج", qty: "1,112 قطعة", deadline: "2099-12-01", status: "open", url: "/rfqs" }],
+  projects: [{ id: "r1", name: "مجمع سكني", place: "الوكرة", type: "سكني", owner: "مدن القابضة", materials: "خرسانة جاهزة", url: "/project#r1" }],
   news: [{ title: "ترسية عقد", about: "تفاصيل الترسية", cat: "مشتريات", date: "2026-11-20" }, { title: "خبر صناعي", about: "ملخص عام", cat: "صناعة", date: "2026-11-21" }],
   factories: [], products: [], zones: [],
 };
@@ -58,7 +58,7 @@ test("/api/opps: visitor 401, bad token 401, profile plan 403, expired 403; noth
   const env = envOf({ RESEND_API_KEY: "re_test_dummy" }), n = net();
   try {
     let r = await O(env, {});
-    assert.equal(r.status, 401); assert.equal(r.j.code, "unauthorized"); assert.equal(r.j.register, "register.html#basic");
+    assert.equal(r.status, 401); assert.equal(r.j.code, "unauthorized"); assert.equal(r.j.register, "register#basic");
     r = await O(env, { token: "v2.bad.token.1.x" }); assert.equal(r.status, 401);
     const tp = await signIn(env, n, "profile@f.qa", "profile");
     r = await O(env, { token: tp }); assert.equal(r.status, 403); assert.equal(r.j.code, "plan"); assert.equal(r.j.need, "basic");
@@ -100,7 +100,7 @@ test("lookup: a visitor gets the teaser + members_only, and a locked field never
   let r = await lookup({}, ORIGIN, { section: "tenders", query: "ألمنيوم" });
   assert.equal(r.total, 1); const t = r.results[0];
   assert.equal(t.title, "توريد ألمنيوم للواجهات"); assert.equal(t.deadline, "2099-12-01"); assert.equal(t.members_only, true);
-  assert.equal(t.buyer, undefined); assert.ok(r.members_only && r.register === "register.html#basic");
+  assert.equal(t.buyer, undefined); assert.ok(r.members_only && r.register === "register#basic");
   assert.doesNotMatch(JSON.stringify(r), /بلدية الدوحة|esupply/);
   r = await lookup({}, ORIGIN, { section: "tenders", query: "بلدية" }); assert.equal(r.total, 0);              // the buyer is locked
   r = await lookup({}, ORIGIN, { section: "rfqs", query: "زجاج" });

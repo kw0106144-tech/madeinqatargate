@@ -6,7 +6,7 @@
      from his dashboard → the buyer confirms «تم الاستلام» and rates the supplier and the platform (1–5 + comment) → the owner's /admin and
      daily report see the pipeline and the ratings.
    E-mail is only the notice channel: every e-mail carries a link into the platform (the tracking page, the dashboard, the PO page).
-   Buyer API (the signed token `t` of the tracking link track.html#<ref>&t=<sig>, which only the buyer's own e-mails carry):
+   Buyer API (the signed token `t` of the tracking link track#<ref>&t=<sig>, which only the buyer's own e-mails carry):
      GET  /api/inquiries/<ref>/orders?t=                 → {ref, status, quotes:[…], order, can_accept}
      POST /api/inquiries/<ref>/quotes/<id>/accept {t}     → 201 {ok, order} (the same quote again → {ok, already}; another → 409 already_ordered)
      POST /api/inquiries/<ref>/quotes/<id>/decline {t, reason} → {ok} (the supplier is told; he may send a revised quote)
@@ -67,7 +67,7 @@ const OFF = () => err(503, "orders_off", "الطلبيات غير مفعّلة �
 /* ---------- signed links ---------- */
 export async function trackSig(env, ref) { const s = secretOf(env); return s ? (await hmac(s, "track|" + String(ref).toUpperCase())).slice(0, 32) : ""; }
 /* the buyer's own tracking link (only his e-mails carry it): his quotes, the purchase order, the receipt and the rating */
-export async function trackLink(env, ref) { const t = await trackSig(env, ref); return `${SITE}/track.html#${ref}${t ? "&t=" + t : ""}`; }
+export async function trackLink(env, ref) { const t = await trackSig(env, ref); return `${SITE}/track#${ref}${t ? "&t=" + t : ""}`; }
 async function trackOk(env, ref, t) { const want = await trackSig(env, ref); return !!want && /^[\w-]{32}$/.test(String(t || "")) && safeEq(want, String(t)); }
 const poSig = async (env, id) => (await hmac(secretOf(env), "po|" + id)).slice(0, 24);
 export async function poUrl(env, id, fmt) { return `${SITE}/api/inquiries/po?t=${id}.${await poSig(env, id)}${fmt ? "&format=" + fmt : ""}`; }
@@ -77,7 +77,7 @@ async function poByTok(env, t) {
   return env.DB.prepare("SELECT * FROM purchase_orders WHERE id = ?").bind(m[1]).first();
 }
 export const poNo = ref => "PO-" + String(ref).toUpperCase();
-const DASH = `${SITE}/dashboard.html#orders`;
+const DASH = `${SITE}/dashboard#orders`;
 
 /* ---------- a quote from the dashboard (rfq-route.js replyRequest) ---------- */
 /* the quote fields of a dashboard answer → {price, currency, moq, lead_time, validity} or null when no price was given; throws on a bad field */
@@ -161,7 +161,7 @@ export async function buyerView(env, inq) {
   const threads = await buyerThreads(env, inq), byMember = new Map((threads || []).map(t => [t.member, t.id]));
   const rows = (await env.DB.prepare("SELECT id, member_id FROM rfq_quotes WHERE inquiry_ref = ?").bind(inq.ref).all()).results || [], qm = new Map(rows.map(r => [r.id, r.member_id]));
   for (const q of quotes) q.thread_id = byMember.get(qm.get(q.id)) || "";
-  return { ok: true, ref: inq.ref, status: inq.status, about: line(f.product || inq.subject, 200), items, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null, register: "register.html",
+  return { ok: true, ref: inq.ref, status: inq.status, about: line(f.product || inq.subject, 200), items, quotes, can_accept: quotes.some(q => q.can_accept), order: po ? await poFull(env, po, "buyer") : null, register: "register",
     messages_on: !!threads, threads: (threads || []).map(t => ({ id: t.id, from: t.from, messages: t.messages, can_write: t.can_write, last_at: t.last_at })) };
 }
 
@@ -207,7 +207,7 @@ export async function declineQuote(env, inq, qid, b, nowMs = Date.now()) {
   const sup = await env.DB.prepare("SELECT email, company FROM members WHERE id = ?").bind(q.member_id).first();
   let sent = false;
   if (sup && sup.email) {
-    const dash = `${SITE}/dashboard.html#myrfq`;
+    const dash = `${SITE}/dashboard#myrfq`;
     const m = bilingual({ lang: "ar", ar: `لم يقبل المشتري عرض السعر الذي أرسلته على الطلب ${inq.ref}.${reason ? "\nالسبب: " + reason : ""}\n\nتستطيع إرسال عرض معدّل من لوحة المصنع («طلبات واردة لي»):\n${dash}`,
       en: `The buyer declined the quote you sent on request ${inq.ref}.${reason ? "\nReason: " + reason : ""}\n\nYou can send a revised quote from your factory dashboard («Requests for me»):\n${dash}`,
       footAr: `${BRAND.ar} — وصلتك لأنك أرسلت عرض سعر على طلب في المنصة.`, footEn: `${BRAND.en} — you sent a quote on a platform request.`, button: { url: dash, ar: "لوحة المصنع", en: "Factory dashboard" } });

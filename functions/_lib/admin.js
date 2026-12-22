@@ -1,5 +1,5 @@
 /* «لوحة الإدارة» — the owner's /admin (owner 2026-11-29: «madeinqatar.qa/admin — هل ده موجود؟» … «عاوزه متاح فيها التعديل عشان اضيف اعضاء
-   او اعدل عالموقع»). The page is admin.html (owner-admin.part.py); every call here checks, EVERY time:
+   او اعدل عالموقع»). The page is admin (owner-admin.part.py); every call here checks, EVERY time:
      1. a signed-in session (the usual e-mail code sign-in, functions/_lib/auth.js authMember), and
      2. that its mailbox is an admin mailbox (auth.js adminEmails: the Pages variable ADMIN_EMAILS, else TEAM_EMAIL, else info@…).
    Anyone else gets 401 / 403 and nothing else. Rate-limited per admin; every write (and every CSV export) is written to admin_audit
@@ -181,7 +181,7 @@ function memberFields(b, { adding } = {}) {
   if ("profile_url" in b) {
     let u = line(b.profile_url, 300);
     if (u.startsWith(SITE)) u = u.slice(SITE.length);
-    if (u && !/^\/[A-Za-z0-9\-._~/%#?=&]{0,299}$/.test(u)) throw err(400, "invalid_profile", "رابط ملف الشركة يجب أن يكون صفحة في المنصة (مثل /company.html#12) / the profile link must be a page of the platform", { field: "profile_url" });
+    if (u && !/^\/[A-Za-z0-9\-._~/%#?=&]{0,299}$/.test(u)) throw err(400, "invalid_profile", "رابط ملف الشركة يجب أن يكون صفحة في المنصة (مثل /company#12) / the profile link must be a page of the platform", { field: "profile_url" });
     f.profile_url = u;
   }
   if (adding && !f.company) throw err(400, "invalid_field", "اسم الشركة مطلوب / the company name is required", { field: "company" });
@@ -278,7 +278,7 @@ export async function directory(env, nowMs = Date.now()) {
     missing: [...missing.values()].sort((a, b) => b.requests - a.requests).slice(0, 100) };
 }
 
-/* ---------- invoices (the review itself stays on pay-admin.html) ---------- */
+/* ---------- invoices (the review itself stays on pay-admin) ---------- */
 export async function invoices(env) {
   const rows = (await env.DB.prepare("SELECT id, no, inquiry_ref, email, company, plan, plan_name_ar, plan_name_en, total_minor, currency, status, issued_at, paid_at, paid_via FROM invoices ORDER BY issued_at DESC LIMIT 500").all()).results || [];
   let pend = new Set(); try { pend = new Set(((await env.DB.prepare("SELECT DISTINCT invoice_id FROM pay_proofs WHERE status = 'pending'").all()).results || []).map(r => r.invoice_id)); } catch (e) { pend = new Set(); }

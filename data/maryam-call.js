@@ -72,7 +72,7 @@
   var CLEAN = false;
   function url(u) { return String(u == null ? "" : u); }
   /* the page key of a window (window.MIGPAGE when the build sets it, else the file name: /factories and /factories.html → "factories") */
-  function pageKey(w) { var k = ""; try { w = w || window; k = String(w.MIGPAGE || ""); if (!k) k = (w.location.pathname.replace(/\/+$/, "").split("/").pop() || "home.html").replace(/\.html?$/, ""); } catch (e) {} return !k || k === "index" ? "home" : k; }
+  function pageKey(w) { var k = ""; try { w = w || window; k = String(w.MIGPAGE || ""); if (!k) k = (w.location.pathname.replace(/\/+$/, "").split("/").pop() || "home").replace(/\.html?$/, ""); } catch (e) {} return !k || k === "index" ? "home" : k; }
 
   /* the live call screen (owner: «شاشة الفيديو الحي أكبر»): a BIG video (~75vh on desktop, with a full-screen button; nearly the whole
      phone screen) framed by the office backdrop (img/office-backdrop.jpg); her "screen" with the platform sits beside it (wide screens)
@@ -1228,9 +1228,8 @@
   }
   /* the page the screen starts on: the page the visitor is on */
   function here() {
-    var f = location.pathname.split("/").pop() || "home.html";
-    if (!/\.html?$/i.test(f)) f = f + ".html";
-    return withLang(f.replace(/^index\.html$/, "home.html") + location.search.replace(/([?&])(lang|live)=[^&]*&?/g, "$1").replace(/[?&]$/, "") + cleanHash());
+    var f = (location.pathname.split("/").pop() || "").replace(/\.html?$/i, "");
+    return withLang((!f || f === "index" || f === "home" ? "/" : f) + location.search.replace(/([?&])(lang|live)=[^&]*&?/g, "$1").replace(/[?&]$/, "") + cleanHash());
   }
   function cleanHash() { return (location.hash || "").replace(/([#&])(live=1)(&|$)/g, function (m, a, b, c) { return c ? a : ""; }).replace(/^#$/, ""); }
   function close() {
@@ -1436,11 +1435,11 @@
       var p = PAGES[a.page] ? a.page : "home", h = "";
       if (p === "region") h = govCode(a.municipality || a.governorate) ? "#" + govCode(a.municipality || a.governorate) : "";
       if (p === "register" && PLAN_RX.test(a.plan)) { h = "#" + a.plan; REG.plan = a.plan; }
-      go(p + ".html" + h); say("➜ " + (NAMES[p] ? NAMES[p][EN ? 1 : 0] : p)); return;
+      go((p === "home" ? "/" : p) + h); say("➜ " + (NAMES[p] ? NAMES[p][EN ? 1 : 0] : p)); return;
     }
     if (name === "maryam_search") {
       var s = SEARCH[a.section] ? a.section : "factories", f = SEARCH[s], lk = o.mirror ? LKS : null, em = a.municipality || a.governorate;
-      go(s + ".html", function (d) {
+      go(s, function (d) {
         setVal(d, f[0], a.query);
         if (em && f[1]) setVal(d, f[1], GOV[govCode(em)] || em);
         show(d, f[0]);

@@ -93,16 +93,16 @@ test("every page and the build use that rule: no page counts a notice that close
 
 const INDEX = {
   tenders: [
-    { id: "t-today", title: "توريد ألمنيوم يغلق اليوم", buyer: "جهة أ", market: "", deadline: TODAY, status: "open", url: "/tenders.html" },          // the index was built yesterday: its stored status is stale
-    { id: "t-tom", title: "توريد ألمنيوم يغلق غداً", buyer: "جهة ب", market: "", deadline: TOMORROW, status: "open", url: "/tenders.html" },
-    { id: "t-far", title: "توريد ألمنيوم بعد شهر", buyer: "جهة ج", market: "", deadline: day(30), status: "closed", url: "/tenders.html" },            // a wrong stored status never wins over the date
-    { id: "t-past", title: "توريد ألمنيوم قديم", buyer: "جهة د", market: "", deadline: YESTERDAY, status: "open", url: "/tenders.html" },
-    { id: "t-old", title: "توريد ألمنيوم منتهية بلا تاريخ", buyer: "جهة هـ", market: "", deadline: "", status: "closed", url: "/tenders.html" },
-    { id: "t-none", title: "توريد ألمنيوم بلا موعد", buyer: "جهة و", market: "", deadline: "", status: "unknown", url: "/tenders.html" },
+    { id: "t-today", title: "توريد ألمنيوم يغلق اليوم", buyer: "جهة أ", market: "", deadline: TODAY, status: "open", url: "/tenders" },          // the index was built yesterday: its stored status is stale
+    { id: "t-tom", title: "توريد ألمنيوم يغلق غداً", buyer: "جهة ب", market: "", deadline: TOMORROW, status: "open", url: "/tenders" },
+    { id: "t-far", title: "توريد ألمنيوم بعد شهر", buyer: "جهة ج", market: "", deadline: day(30), status: "closed", url: "/tenders" },            // a wrong stored status never wins over the date
+    { id: "t-past", title: "توريد ألمنيوم قديم", buyer: "جهة د", market: "", deadline: YESTERDAY, status: "open", url: "/tenders" },
+    { id: "t-old", title: "توريد ألمنيوم منتهية بلا تاريخ", buyer: "جهة هـ", market: "", deadline: "", status: "closed", url: "/tenders" },
+    { id: "t-none", title: "توريد ألمنيوم بلا موعد", buyer: "جهة و", market: "", deadline: "", status: "unknown", url: "/tenders" },
   ],
   rfqs: [
-    { id: "q-today", title: "طلب سعر ألمنيوم اليوم", about: "", place: "دبي", municipality: "دبي", deadline: TODAY, status: "open", url: "/rfqs.html" },
-    { id: "q-tom", title: "طلب سعر ألمنيوم غداً", about: "", place: "دبي", municipality: "دبي", deadline: TOMORROW, status: "open", url: "/rfqs.html" },
+    { id: "q-today", title: "طلب سعر ألمنيوم اليوم", about: "", place: "دبي", municipality: "دبي", deadline: TODAY, status: "open", url: "/rfqs" },
+    { id: "q-tom", title: "طلب سعر ألمنيوم غداً", about: "", place: "دبي", municipality: "دبي", deadline: TOMORROW, status: "open", url: "/rfqs" },
   ],
   projects: [], news: [], factories: [], products: [], zones: [],
 };

@@ -166,7 +166,7 @@ export async function ngeniusCheckout(env, request, url, body) {
 export function returnQuery(url) { return new URLSearchParams(String(url.search || "").replace(/^\?/, "").replace(/\?/g, "&")); }
 export async function providerReturn(env, request, url) {
   const sp = returnQuery(url), t = sp.get("t") || "", good = TOKEN_RX.test(t);
-  const loc = "/pay.html#" + (good ? "inv=" + t + "&done=1" : "done=1");
+  const loc = "/pay#" + (good ? "inv=" + t + "&done=1" : "done=1");
   try {
     if (good && env && env.DB && (await rateOk(env, "payret|" + await ipHash(request, env), 60, 600))) {
       const inv = await invByToken(env, t);

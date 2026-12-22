@@ -9,12 +9,12 @@ import { setIndex } from "../_lib/lookup.js";
 
 const INDEX = {
   tenders: [
-    { id: "t1", title: "توريد مقاطع ألمنيوم للواجهات", buyer: "بلدية الدوحة", market: "qa", deadline: "2026-12-20", status: "open", url: "/tenders.html#t1" },
-    { id: "t2", title: "توريد ألمنيوم قديم", buyer: "جهة", market: "qa", deadline: "2026-11-01", status: "closed", url: "/tenders.html#t2" },
-    { id: "t3", title: "صيانة مكيفات", buyer: "جهة", market: "qa", deadline: "2026-12-20", status: "open", url: "/tenders.html#t3" },
+    { id: "t1", title: "توريد مقاطع ألمنيوم للواجهات", buyer: "بلدية الدوحة", market: "qa", deadline: "2026-12-20", status: "open", url: "/tenders#t1" },
+    { id: "t2", title: "توريد ألمنيوم قديم", buyer: "جهة", market: "qa", deadline: "2026-11-01", status: "closed", url: "/tenders#t2" },
+    { id: "t3", title: "صيانة مكيفات", buyer: "جهة", market: "qa", deadline: "2026-12-20", status: "open", url: "/tenders#t3" },
   ],
-  rfqs: [{ id: "q1", title: "طلب سعر نوافذ ألمنيوم", about: "", place: "الريان", deadline: "2026-12-10", status: "open", url: "/rfqs.html#q1" }],
-  projects: [{ id: "r1", name: "مجمع سكني", place: "الوكرة", type: "سكني", owner: "مطور", materials: "ألمنيوم وزجاج", url: "/project.html#r1" }],
+  rfqs: [{ id: "q1", title: "طلب سعر نوافذ ألمنيوم", about: "", place: "الريان", deadline: "2026-12-10", status: "open", url: "/rfqs#q1" }],
+  projects: [{ id: "r1", name: "مجمع سكني", place: "الوكرة", type: "سكني", owner: "مطور", materials: "ألمنيوم وزجاج", url: "/project#r1" }],
   factories: [], products: [], news: [], zones: [],
 };
 const NOW = Date.UTC(2026, 10, 27, 4, 0); // 07:00 Qatar
@@ -59,7 +59,7 @@ test("sends once a day to partner members in force, only new open matches, never
     assert.match(m.text, /توريد مقاطع ألمنيوم للواجهات/); assert.match(m.text, /طلب سعر نوافذ ألمنيوم/); assert.match(m.text, /مجمع سكني/);
     assert.doesNotMatch(m.text, /ألمنيوم قديم|صيانة مكيفات/);           // closed or not matching: never
     assert.match(m.text, /مطابقة قوية لمنتجاتك/); assert.match(m.text, /باقي \d+ يوم/);
-    assert.match(m.text, /https:\/\/madeinqatargate\.pages\.dev\/tenders\.html#t1/);
+    assert.match(m.text, /https:\/\/madeinqatargate\.pages\.dev\/tenders#t1/);
     assert.match(m.text, /daily-stop\?m=m1&k=/);
     /* the partner's PDF report is attached, and a mail app's own «unsubscribe» works (RFC 8058) */
     assert.equal(m.attachments.length, 1); assert.match(m.attachments[0].filename, /^Jassim-daily-report-\d{4}-\d{2}-\d{2}\.pdf$/);

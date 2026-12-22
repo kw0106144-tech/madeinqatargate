@@ -106,7 +106,7 @@ test("the web, both ways: the buyer writes under the quote, the supplier on his 
     assert.equal(w.status, 201); assert.equal(w.j.supplier_notified, true); assert.equal(w.j.thread.messages.length, 1);
     const toSup = n.to(SUP).pop();
     assert.match(toSup.text, /رسالة من المشتري \(شركة المشتري للتجارة\) على الطلب/); assert.match(toSup.text, /هل يمكن التوريد خلال 10 أيام؟/);
-    assert.ok(toSup.text.includes(`${SITE}/dashboard.html#myrfq`)); assert.match(toSup.text, /ردّك يصل للمشتري عبر المنصة/);
+    assert.ok(toSup.text.includes(`${SITE}/dashboard#myrfq`)); assert.match(toSup.text, /ردّك يصل للمشتري عبر المنصة/);
     assert.equal(toSup.reply_to, INBOX); assert.equal((await tokenCheck(env, tagOf(toSup.subject))).side, "supplier");
     noAddr(toSup, BUYER.email, "buyer-co.ae", "123 4567");
     /* the team's monitoring copy: names only, no token */
@@ -121,7 +121,7 @@ test("the web, both ways: the buyer writes under the quote, the supplier on his 
     assert.equal(s.status, 201); assert.equal(s.j.buyer_notified, true);
     const toBuyer = n.to(BUYER.email).pop();
     assert.match(toBuyer.text, /رسالة من مصنع الألمنيوم الأول على طلبك/); assert.match(toBuyer.text, /نعم نستطيع خلال 10 أيام بنفس السعر\./);
-    assert.ok(toBuyer.text.includes(`${SITE}/track.html#${ref}&t=${t}`)); assert.equal(toBuyer.reply_to, INBOX);
+    assert.ok(toBuyer.text.includes(`${SITE}/track#${ref}&t=${t}`)); assert.equal(toBuyer.reply_to, INBOX);
     assert.equal(tagOf(toBuyer.subject), tagOf(quoteMail.subject), "the buyer's side of the same thread");
     noAddr(toBuyer, SUP, "alu-member", "أحمد علي");
     const v2 = await buyer(env, `/api/inquiries/${ref}/orders?t=${t}`);

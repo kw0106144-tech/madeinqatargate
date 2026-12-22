@@ -17,10 +17,10 @@ import { inboxRun, inboxReply, inboxAuth, bulkReason, attachmentReason, phishing
 
 const INDEX = {
   factories: [
-    { id: "x0", name: "مصنع الخليج للألمنيوم", en: "Gulf Aluminium Factory", sector: "المعادن", place: "الشارقة", products: "مقاطع ألمنيوم", kind: "public_source", url: "/company.html#x-gulf-aluminium" },
-    { id: "x1", name: "الواحة للبلاستيك", en: "Oasis Plast Industries LLC", sector: "البلاستيك", place: "عجمان", products: "عبوات", kind: "public_source", url: "/company.html#x-oasis-plast" },
-    { id: "0", name: "مصنع الأغذية الذهبية", sector: "الصناعات الغذائية", place: "دبي", products: "عصائر", kind: "member", url: "/company.html#0" },
-    { id: "x2", name: "مصنع بلا صفحة", en: "No Page Works", sector: "المعادن", kind: "public_source", url: "/factories.html" },
+    { id: "x0", name: "مصنع الخليج للألمنيوم", en: "Gulf Aluminium Factory", sector: "المعادن", place: "الشارقة", products: "مقاطع ألمنيوم", kind: "public_source", url: "/company#x-gulf-aluminium" },
+    { id: "x1", name: "الواحة للبلاستيك", en: "Oasis Plast Industries LLC", sector: "البلاستيك", place: "عجمان", products: "عبوات", kind: "public_source", url: "/company#x-oasis-plast" },
+    { id: "0", name: "مصنع الأغذية الذهبية", sector: "الصناعات الغذائية", place: "دبي", products: "عصائر", kind: "member", url: "/company#0" },
+    { id: "x2", name: "مصنع بلا صفحة", en: "No Page Works", sector: "المعادن", kind: "public_source", url: "/factories" },
   ],
   products: [], tenders: [], rfqs: [], projects: [], news: [], zones: [],
 };
@@ -70,18 +70,18 @@ test("an update request → ONE bilingual answer: the register link, what regist
     assert.match(s.text, /لتحديث بيانات شركتكم بأنفسكم/);
     assert.match(s.text, /التسجيل في المنصة شرط لاستقبال طلبات المشترين والرد عليها، فالردود وعروض الأسعار تُرسل من لوحة التحكم في المنصة فقط/);
     assert.match(s.text, /answers and quotations are sent only from the dashboard on the platform/);
-    assert.ok(s.text.includes(SITE + "/register.html"));
+    assert.ok(s.text.includes(SITE + "/register"));
     for (const b of ["طلبات المشترين المطابقة لمنتجاتكم تصلكم تلقائياً", "تعديل صفحة شركتكم بأنفسكم", "متابعة المناقصات وطلبات عروض الأسعار", "يصلكم أمر الشراء عبر المنصة", "تقرير يومي على بريدكم",
       "buyers' requests that match your products reach you automatically", "you edit your company's page yourselves", "you follow the tenders and the requests for quotation", "the purchase order reaches you on the platform", "a daily e-mail report"]) assert.ok(s.text.includes(b), b);
     assert.ok(s.text.includes(SITE + "/?live=1") && /مريم/.test(s.text) && /Maryam/.test(s.text), "the assistant's live call");
     assert.equal(P.live, SITE + "/?live=1");
     // the company's current profile, found by its name
-    assert.ok(s.text.includes("صفحة شركتكم الحالية في المنصة: " + SITE + "/company.html#x-gulf-aluminium"), s.text);
-    assert.ok(s.text.includes("Your company's current page on the platform: " + SITE + "/company.html#x-gulf-aluminium"));
+    assert.ok(s.text.includes("صفحة شركتكم الحالية في المنصة: " + SITE + "/company#x-gulf-aluminium"), s.text);
+    assert.ok(s.text.includes("Your company's current page on the platform: " + SITE + "/company#x-gulf-aluminium"));
     assert.match(s.text, /استلم فريق المنصة رسالتكم وسيراجع التعديل المطلوب/);
     assert.match(s.text, /The platform team has received your message and will review the change/);
     assert.ok(!/Unsubscribe|إيقاف /.test(s.text), "no list footer");
-    assert.ok(/<html/.test(s.html) && s.html.includes("register.html"));
+    assert.ok(/<html/.test(s.html) && s.html.includes("register"));
     // an automatic answer, threaded under the original
     assert.equal(s.headers["Auto-Submitted"], "auto-replied");
     assert.equal(s.headers["X-Auto-Response-Suppress"], "All");
@@ -202,16 +202,16 @@ test("a registered member → the sign-in link instead of the registration link;
     assert.deepEqual([r.status, r.cls], ["sent", "update"]);
     const s = n.mail[0];
     assert.equal(s.subject, "Re: update");
-    assert.ok(s.text.includes(SITE + "/dashboard.html") && /حساب شركتكم مسجّل في المنصة بهذا البريد/.test(s.text) && /sign in to your dashboard/.test(s.text));
-    assert.ok(!s.text.includes("register.html"), "a member with a plan is not sent to the registration page");
-    assert.ok(s.text.includes(SITE + "/company.html#0"), "the member's own company page");
+    assert.ok(s.text.includes(SITE + "/dashboard") && /حساب شركتكم مسجّل في المنصة بهذا البريد/.test(s.text) && /sign in to your dashboard/.test(s.text));
+    assert.ok(!s.text.includes("register"), "a member with a plan is not sent to the registration page");
+    assert.ok(s.text.includes(SITE + "/company#0"), "the member's own company page");
     assert.ok(s.text.includes(SITE + "/?live=1"));
     assert.ok(s.text.indexOf("Hello") < s.text.indexOf("السلام عليكم"), "an English message is answered English first");
     // an account that signed in but has no plan: the sign-in link AND the plans
     await env.DB.prepare("INSERT INTO members (id, email, company, plan, created_at) VALUES ('m2', 'visitor@some-co.example', 'Some Co', 'visitor', ?)").bind(new Date(T0).toISOString()).run();
     assert.equal((await one(env, { from: "visitor@some-co.example", subject: "سؤال", body: "كيف أستقبل الطلبات؟" })).status, "sent");
     const v = n.mail[1].text;
-    assert.ok(v.includes(SITE + "/dashboard.html") && v.includes(SITE + "/register.html") && /لا توجد باقة مفعّلة/.test(v) && /no active plan/.test(v));
+    assert.ok(v.includes(SITE + "/dashboard") && v.includes(SITE + "/register") && /لا توجد باقة مفعّلة/.test(v) && /no active plan/.test(v));
   } finally { n.restore(); }
 });
 
@@ -226,10 +226,10 @@ test("the classes: a buyer → the RFQ form, the directory, registering and the 
     await one(env, { from: "buyer@buyer-co.example", name: "Buyer", subject: "RFQ: plastic drums", body: "Please send us your quotation for 500 plastic drums.\n\nGulf Aluminium Factory" });
     const s = n.mail.at(-1);
     assert.equal(s.subject, "Re: RFQ: plastic drums");
-    assert.ok(s.text.includes(SITE + "/contact.html#rfq-form") && s.text.includes(SITE + "/factories.html"));
+    assert.ok(s.text.includes(SITE + "/contact#rfq-form") && s.text.includes(SITE + "/factories"));
     assert.match(s.text, /يُرسل الطلب تلقائياً إلى الشركات المسجّلة/);
     assert.ok(!/صفحة شركتكم الحالية/.test(s.text), "a buyer is not given a factory's page");
-    assert.ok(/التسجيل في المنصة شرط/.test(s.text) && s.text.includes(SITE + "/register.html") && s.text.includes(SITE + "/?live=1"), "register + the assistant for every sender");
+    assert.ok(/التسجيل في المنصة شرط/.test(s.text) && s.text.includes(SITE + "/register") && s.text.includes(SITE + "/?live=1"), "register + the assistant for every sender");
     for (const cls of ["update", "join", "rfq", "other"]) for (const member of [null, { company: "X" }]) for (const paid of [true, false]) {
       const m = inboxReply(env, { cls, member, paid: !!member && paid, subject: "x" });
       assert.ok(!/درهم|ريال|دينار|AED|SAR|QAR|OMR|KWD|USD|\$|\d{3,}/.test(m.ar + m.en), "no price, no number: " + cls);
@@ -246,8 +246,8 @@ test("the profile only with confidence: an official directory address by its dom
   const env = env0();
   assert.equal((await findProfile(env, { sender: "info@oasis-plast.ae", contacts: DIR })).via, "email");
   const d = await findProfile(env, { sender: "ahmed@oasis-plast.ae", body: "hi", contacts: DIR });
-  assert.deepEqual([d.url, d.via], [SITE + "/company.html#x-oasis-plast", "domain"]);
-  assert.equal((await findProfile(env, { sender: "someone@gmail.com", body: "Best regards\nSales team\nGulf Aluminium Factory LLC", contacts: DIR })).url, SITE + "/company.html#x-gulf-aluminium");
+  assert.deepEqual([d.url, d.via], [SITE + "/company#x-oasis-plast", "domain"]);
+  assert.equal((await findProfile(env, { sender: "someone@gmail.com", body: "Best regards\nSales team\nGulf Aluminium Factory LLC", contacts: DIR })).url, SITE + "/company#x-gulf-aluminium");
   assert.equal(await findProfile(env, { sender: "someone@gmail.com", body: "Best regards\nAhmed", contacts: DIR }), null);
   assert.equal(await findProfile(env, { sender: "someone@gmail.com", subject: "No Page Works", contacts: DIR }), null, "a row without a profile page");
   assert.equal(await findProfile(env, { sender: "someone@gmail.com", subject: "Gulf Aluminium Factory and Oasis Plast Industries", contacts: DIR }), null, "two companies named");

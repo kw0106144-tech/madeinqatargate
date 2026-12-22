@@ -24,7 +24,7 @@ export const PLAN_LV = Object.freeze({ visitor: 0, profile: 1, basic: 2, premium
 const ALL = ["local", "gulf", "arab", "africa", "asia", "europe", "world"];
 export const PLAN_MARKETS = Object.freeze({ visitor: [], profile: [], basic: ["local", "gulf", "arab"], premium: ALL.slice(0, 6), partner: ALL, strategic: ALL });
 export const KINDS = Object.freeze(["tend", "rfq", "rt", "ri", "aw", "pr", "nw", "web"]);
-export const NEED = "basic", REGISTER = "register.html#basic";
+export const NEED = "basic", REGISTER = "register#basic";
 export const MEMBERS_ONLY_HINT = Object.freeze({
   ar: "تفاصيل هذي الفرص (الجهة الطارحة، المستندات، القيمة، بيانات التواصل) لأعضاء المنصة المشتركين فقط، من الباقة الأساسية فأعلى. قولي العنوان والبلدية والموعد فقط، وادعي العميل يسجّل عشان يشوف التفاصيل (maryam_navigate page=register plan=basic).",
   en: "The details of these opportunities (issuing entity, documents, value, contacts) are for the platform's paying members only, Basic plan or above. Say only the title, municipality and deadline, and invite the customer to register to see the details (maryam_navigate page=register plan=basic).",
@@ -82,7 +82,7 @@ export async function handleOpps(request, env) {
   } catch (e) { /* as above */ }
   const plan = effPlan(m);
   if ((PLAN_LV[plan] || 0) < PLAN_LV[NEED]) {
-    if (m.plan && m.plan !== "visitor" && plan === "visitor") return err(403, "plan_expired", "انتهى اشتراكك — جدّد لتفتح التفاصيل / Your plan has ended — renew to open the details", { register: "register.html#plans", plan_until: m.plan_until || "" });
+    if (m.plan && m.plan !== "visitor" && plan === "visitor") return err(403, "plan_expired", "انتهى اشتراكك — جدّد لتفتح التفاصيل / Your plan has ended — renew to open the details", { register: "register#plans", plan_until: m.plan_until || "" });
     return err(403, "plan", "التفاصيل لمشتركي الباقة الأساسية فأعلى / Details are for the Basic plan or above", reg);
   }
   const url = new URL(request.url);

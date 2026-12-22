@@ -276,7 +276,7 @@ export async function entryOf(env, email) {
 }
 export const mayEnter = async (env, email) => (await entryOf(env, email)) === "ok";
 export const NOT_MEMBER_MSG = "هذا البريد ليس عضواً في المنصة بعد. سجّل شركتك واختر باقتك وادفع الرسوم، ويُفتح حسابك بعد تأكيد الدفع (إن كنت دفعت بالفعل فسيُفتح فور تأكيد الفريق لوصول المبلغ، ويصلك بريد بذلك). / This e-mail is not a member yet: register your company, choose a package and pay; your account opens after payment (if you have already paid, it opens as soon as the team confirms the amount, and you receive an e-mail).";
-const NOT_REG = () => err(403, "not_registered", NOT_MEMBER_MSG, { register_url: "/register.html" });
+const NOT_REG = () => err(403, "not_registered", NOT_MEMBER_MSG, { register_url: "/register" });
 const PAUSED = () => err(403, "paused", "هذا الحساب موقوف مؤقتاً من إدارة المنصة. تواصل مع فريق المنصة. / This account is paused by the platform's management. Please contact the platform team.");
 
 async function requestCode(req, env) {

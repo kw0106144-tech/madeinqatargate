@@ -310,6 +310,14 @@ def check_sources(out, errors):
                       % (len(hits), ' | '.join('%s %s %s' % h for h in hits[:10])))
     print('check: tender / award sources readable in the data: %d' % len(hits))
 check_sources(out, errors)
+# no page address shows a file extension (khaled 2026-12-22, a standing rule): deploy/clean_urls.py cleaned the links of this build
+_pg = {f[:-5] for f in os.listdir(out) if f.endswith('.html')}
+_ext = re.compile(r'(?:href|action)=\\?["\'](?:https://(?:www\.)?madeinqatar\.qa)?/?([a-z0-9-]+)\.html?(?=[#?"\'\\])')
+for r, _, fs in os.walk(out):
+    for f in fs:
+        if f.endswith(('.html', '.js')):
+            for m in _ext.finditer(open(os.path.join(r, f), encoding='utf-8', errors='replace').read()):
+                if m.group(1) in _pg: errors.append('address with a file extension in %s: %s' % (f, m.group(0))); break
 idx = os.path.join(out, 'index.html')
 if not os.path.exists(idx) or os.path.getsize(idx) < 5000:
     errors.append('index.html is missing or empty')

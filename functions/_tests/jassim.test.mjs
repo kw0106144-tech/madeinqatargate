@@ -58,7 +58,7 @@ test("session: visitor 401, basic member 403 plan, expired partner 403 plan_expi
     assert.equal(r.status, 401); assert.equal(r.data.code, "unauthorized"); assert.equal(r.data.login, true); assert.match(r.data.error, / \/ /);
     const tb = await signIn(env, n, "basic@f.qa", { plan: "basic" });
     r = await S(env, "/session", { body: {}, token: tb });
-    assert.equal(r.status, 403); assert.equal(r.data.code, "plan"); assert.equal(r.data.plans, "register.html#partner");
+    assert.equal(r.status, 403); assert.equal(r.data.code, "plan"); assert.equal(r.data.plans, "register#partner");
     const tp = await signIn(env, n, "old@f.qa", { plan: "partner" });
     await env.DB.prepare("UPDATE members SET plan_until = ? WHERE email = ?").bind(new Date(Date.now() - 864e5).toISOString(), "old@f.qa").run();
     r = await S(env, "/session", { body: {}, token: tp });

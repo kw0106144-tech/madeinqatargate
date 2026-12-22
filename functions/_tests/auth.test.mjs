@@ -278,7 +278,7 @@ test("no account without payment: an address that only sent a registration reque
   const env = env0();
   await env.DB.prepare("INSERT INTO inquiries (email, kind) VALUES (?, 'signup')").bind("unpaid@factory.ae").run();
   const r = await tryVerify(env, "unpaid@factory.ae");
-  assert.equal(r.status, 403); assert.equal(r.data.code, "not_registered"); assert.equal(r.data.register_url, "/register.html");
+  assert.equal(r.status, 403); assert.equal(r.data.code, "not_registered"); assert.equal(r.data.register_url, "/register");
   assert.match(r.data.error, /ادفع/); assert.match(r.data.error, /after payment/);
   assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM members WHERE email = 'unpaid@factory.ae'").first("n"), 0); // no row, no session
   assert.equal(await env.DB.prepare("SELECT COUNT(*) AS n FROM auth_sessions").first("n"), 0);

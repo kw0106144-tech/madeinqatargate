@@ -57,10 +57,10 @@ import { NAMES as N } from "./names.js";
 /* ---------- this platform ---------- */
 export const P = Object.freeze({
   ar: "منصة صنع في قطر", en: "Made in Qatar Gate", helperAr: N.assistant.ar, helperEn: N.assistant.en,   // config/assistants.mjs, THE one place of the assistants' names
-  register: SITE + "/register.html", rfq: SITE + "/contact.html#rfq-form", directory: SITE + "/factories.html", signin: SITE + "/dashboard.html",
+  register: SITE + "/register", rfq: SITE + "/contact#rfq-form", directory: SITE + "/factories", signin: SITE + "/dashboard",
   live: SITE + "/?live=1",                                   // the home page opens the assistant's call screen (data/maryam-call.js «?live=1»)
   own: ["madeinqatar.qa", "madeinqatargate.pages.dev"],      // our own domains (and their subdomains): never answered
-  profile: /^\/company\.html#./,                             // a public profile page of the directory index
+  profile: /^\/company(?:\.html)?#./,                             // a public profile page of the directory index
 });
 export const KIND = "inbox_reply";
 export const LIM = Object.freeze({ scan: 6000, subject: 200, perSenderDays: 7, dailyCap: 100, perCall: 10, maxPerCall: 25, staleMin: 15, maxAgeDays: 3, keepDays: 60 });

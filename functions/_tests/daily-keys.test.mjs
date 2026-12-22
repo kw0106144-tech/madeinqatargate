@@ -1,5 +1,5 @@
 // «Never the same item twice» of the two daily reports (functions/_lib/member-daily.js member_daily_items, functions/_lib/jassim-daily.js
-// jassim_daily_items) must never swallow a NEW item: the news rows of the index have no id and all open /news.html, so a key made of the
+// jassim_daily_items) must never swallow a NEW item: the news rows of the index have no id and all open /news, so a key made of the
 // link was the same for every news item. D1 = node:sqlite with every schema/*.sql; Resend is mocked (never real mail).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,9 +10,9 @@ import { dailyRun, itemKey } from "../_lib/jassim-daily.js";
 import { stopUrl } from "../_lib/mail-center.js";
 import { handleMail } from "../_lib/mail-api.js";
 
-const OLD_NEWS = { title: "توسعة مصنع مقاطع ألمنيوم جديد", about: "خبر", cat: "صناعة", date: "2026-11-28", url: "/news.html" };
-const NEW_NEWS = { title: "افتتاح خط إنتاج ألمنيوم للواجهات", about: "خبر", cat: "صناعة", date: "2026-11-29", url: "/news.html" };
-const TITLE_KEYED = { title: "ترسية توريد ألمنيوم للمدارس", about: "خبر", cat: "مشتريات", date: "2026-11-27", url: "/news.html" };
+const OLD_NEWS = { title: "توسعة مصنع مقاطع ألمنيوم جديد", about: "خبر", cat: "صناعة", date: "2026-11-28", url: "/news" };
+const NEW_NEWS = { title: "افتتاح خط إنتاج ألمنيوم للواجهات", about: "خبر", cat: "صناعة", date: "2026-11-29", url: "/news" };
+const TITLE_KEYED = { title: "ترسية توريد ألمنيوم للمدارس", about: "خبر", cat: "مشتريات", date: "2026-11-27", url: "/news" };
 const base = { built: "2026-11-28", tenders: [], rfqs: [], projects: [], factories: [], products: [], zones: [] };
 setAwards([]);
 
@@ -37,11 +37,11 @@ async function member(env, id, plan) {
 const MORNING = d => Date.UTC(2026, 10, d, 4, 0), TEN = d => Date.UTC(2026, 10, d, 7, 30); // after 06:00 and after 10:00 local time
 
 test("the «already sent» key: an item's own id, else its title + date; never a link many items share", () => {
-  assert.equal(itemKey("tenders", { id: "PWA/1/2026", title: "x", open_url: "/tenders.html" }), "tenders:PWA/1/2026");
-  assert.equal(itemKey("projects", { id: "r001", name: "مشروع", open_url: "/project.html#r001" }), "projects:r001");
-  assert.notEqual(itemKey("news", { id: "", ...OLD_NEWS, open_url: "/news.html" }), itemKey("news", { id: "", ...NEW_NEWS, open_url: "/news.html" }));
+  assert.equal(itemKey("tenders", { id: "PWA/1/2026", title: "x", open_url: "/tenders" }), "tenders:PWA/1/2026");
+  assert.equal(itemKey("projects", { id: "r001", name: "مشروع", open_url: "/project#r001" }), "projects:r001");
+  assert.notEqual(itemKey("news", { id: "", ...OLD_NEWS, open_url: "/news" }), itemKey("news", { id: "", ...NEW_NEWS, open_url: "/news" }));
   assert.equal(itemKey("news", { id: "", ...OLD_NEWS, title: "توسعة  مصنع مقاطع ألمنيوم جديد!" }), itemKey("news", { id: "", ...OLD_NEWS }), "normalised title");
-  assert.notEqual(itemKey("tenders", { id: "", title: "أ", open_url: "/tenders.html" }), itemKey("tenders", { id: "", title: "ب", open_url: "/tenders.html" }));
+  assert.notEqual(itemKey("tenders", { id: "", title: "أ", open_url: "/tenders" }), itemKey("tenders", { id: "", title: "ب", open_url: "/tenders" }));
   assert.equal(itemKey("news", { id: "n3", title: "x", source_url: "https://example.org/a" }), "news:u:https://example.org/a");
 });
 

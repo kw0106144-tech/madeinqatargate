@@ -13,8 +13,8 @@ import { memberDailyRun, setAwards, setSiteData, siteItems, offerCurrent, SECTIO
 
 setIndex({
   tenders: [
-    { id: "G1", title: "توريد مقاطع ألمنيوم للمدارس", buyer: "هيئة الأشغال العامة", market: "qa", place: "الدوحة", sector: "المعادن", kind: "gov", deadline: "2099-12-20", status: "open", url: "/tenders.html#g1" },
-    { id: "S1", title: "توريد ألواح ألمنيوم لمصنع الأسمدة", buyer: "شركة قطر للأسمدة الكيماوية (قافكو)", market: "qa", place: "مسيعيد", sector: "المعادن", kind: "semi-gov", deadline: "2099-12-20", status: "open", url: "/tenders.html#s1" },
+    { id: "G1", title: "توريد مقاطع ألمنيوم للمدارس", buyer: "هيئة الأشغال العامة", market: "qa", place: "الدوحة", sector: "المعادن", kind: "gov", deadline: "2099-12-20", status: "open", url: "/tenders#g1" },
+    { id: "S1", title: "توريد ألواح ألمنيوم لمصنع الأسمدة", buyer: "شركة قطر للأسمدة الكيماوية (قافكو)", market: "qa", place: "مسيعيد", sector: "المعادن", kind: "semi-gov", deadline: "2099-12-20", status: "open", url: "/tenders#s1" },
   ],
   rfqs: [], projects: [], news: [], factories: [], products: [], zones: [],
 });
@@ -78,9 +78,9 @@ test("the report: government and semi-government tenders in their own sections, 
     assert.ok(at("مناقصات حكومية جديدة تطابق نشاطك:") >= 0 && at("مناقصات شبه حكومية (الشركات المملوكة للدولة):") > at("مناقصات حكومية جديدة تطابق نشاطك:"));
     assert.ok(at("توريد مقاطع ألمنيوم للمدارس") > at("مناقصات حكومية جديدة تطابق نشاطك:") && at("توريد مقاطع ألمنيوم للمدارس") < at("مناقصات شبه حكومية"), "the government tender in its section");
     assert.ok(at("توريد ألواح ألمنيوم لمصنع الأسمدة — شركة قطر للأسمدة الكيماوية (قافكو)") > at("مناقصات شبه حكومية"), "the semi-government tender in its own section, with its issuer");
-    assert.match(t, /فعاليات ومعارض قادمة:\n• معرض الألمنيوم والواجهات 2027/); assert.match(t, /\/event\.html#alu-expo-2027/);
+    assert.match(t, /فعاليات ومعارض قادمة:\n• معرض الألمنيوم والواجهات 2027/); assert.match(t, /\/event#alu-expo-2027/);
     assert.match(t, /فيديوهات صناعية جديدة:\n• جولة في مصنع ألمنيوم قطري/);
-    assert.match(t, /عروض المتاجر الحالية:\n• سلم ألمنيوم منزلي — 99 ر\.ق بدلاً من 149 · متجر · حتى 2026-12-30/); assert.match(t, /\/offer\.html#store-alu-ladder/);
+    assert.match(t, /عروض المتاجر الحالية:\n• سلم ألمنيوم منزلي — 99 ر\.ق بدلاً من 149 · متجر · حتى 2026-12-30/); assert.match(t, /\/offer#store-alu-ladder/);
     assert.match(t, /Semi-government tenders \(state-owned companies\):/); assert.match(t, /Upcoming events and exhibitions:/); assert.match(t, /Current retail offers:/);
     for (const x of [/معرض الألمنيوم 2024/, /ألمنيوم قديم/, /طاولة ألمنيوم/, /كرسي ألمنيوم/, /معرض الأغذية/]) assert.doesNotMatch(t, x, "ended, old, stale or not matching: " + x);
     /* the next day: the same items are never sent again */

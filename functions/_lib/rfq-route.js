@@ -19,7 +19,7 @@
      specifications and its delivery time when given, at most 10 lines then «و N أصناف أخرى» — and nothing else: never the buyer's name,
      company, e-mail, phone or exact address, never a budget or a price, never the request's free notes; the buyer's words are scrubbed
      of contacts and money amounts (teaserItems below). Then the line «للاطلاع على طلب عرض السعر كاملاً وإرسال عرضكم للمشتري يرجى التسجيل
-     في المنصة» with the registration link (register.html#basic).
+     في المنصة» with the registration link (register#basic).
      Switch: the Pages variable RFQ_TEASER=off stops them; at most TEASER_DAILY_CAP (default 100) a Qatar day, ROUTE.maxDirectory a request,
      one a day per address. Since 2026-11-29 the members get the request at once and the directory's teasers follow ~10 minutes later from
      functions/_lib/rfq-followup.js (the request's closest directory profiles first, the maker of a named product first), with the buyer's
@@ -151,7 +151,7 @@ export function municipalityIn(city) {
 const ASK = q => line(q.company, 160); // the asking company; a private buyer's own name is not passed on
 export function fullMessage(q, member, stop) {
   const em = EM[q.municipality] || null, city = line(q.city, 100), dl0 = dateOnly(q.deadline), dl = dl0 || (q.closes ? `${line(q.deadline, 60)} (${q.closes})` : line(q.deadline, 60));
-  const det = lines(maskPII(q.message || ""), 2500), dash = SITE + "/dashboard.html#myrfq";
+  const det = lines(maskPII(q.message || ""), 2500), dash = SITE + "/dashboard#myrfq";
   const ar = [`طلب عرض سعر جديد يطابق نشاط ${line(member.company, 160) || "شركتكم"} — رقم الطلب ${q.ref}`, "",
     ...(q.items && q.items.length ? [itemsBlock(q.items, "ar", maskPII)] : [`المنتج المطلوب: ${line(q.product, 200)}`, `الكمية: ${line(q.quantity, 100) || "غير محددة"}`]), `القطاع: ${line(q.sector, 100) || "غير محدد"}`,
     `المدينة / البلدية: ${city || (em ? em[0] : "غير محددة")}`, `آخر موعد: ${dl || "غير محدد"}`, `الجهة الطالبة: ${ASK(q) || "مشترٍ عبر المنصة"}`,
@@ -173,7 +173,7 @@ export function teaserMessage(q, rec, stop, upgrade, reminder) {
   /* the municipality only, never the buyer's address: the form's municipality, else an municipality named in the delivery place, else the country */
   const region = em || municipalityIn(q.city) || ["قطر", "Qatar"];
   const sector = line(q.sector, 80) || line(rec.sector, 80);
-  const reg = SITE + "/register.html#basic";
+  const reg = SITE + "/register#basic";
   const ia = teaserItemsBlock(q, false), ie = teaserItemsBlock(q, true);
   const ar = [...(reminder ? ["تذكير: هذا الطلب ما زال مفتوحاً ولم يصله رد بعد.", ""] : []), `طلب عرض سعر جديد على منصة صنع في قطر قد يهم ${line(rec.company || rec.name, 160) || "شركتكم"}`, "",
     `الطلب: ${title}`, `القطاع: ${sector || "غير محدد"}`, `البلدية: ${region[0]}`, `آخر موعد: ${dl || "غير محدد"}`, ...(ia ? ["", ia] : []), "",
@@ -310,7 +310,7 @@ export async function memberRequests(env, m, plan, nowMs = Date.now()) {
       sector: line(f.sector, 100), municipality: r.municipality || "", deadline: dateOnly(f.deadline) };
     /* a plan without the full request: what the invitation shows (the items with quantity, specifications and delivery time — never the
        buyer, a contact, a price or the free notes) and the upgrade link */
-    if (!full) { const its = teaserItems({ items: f.items, product: f.product || r.subject, quantity: f.quantity }); return { ...base, locked: true, register: "register.html#basic", items: its.slice(0, TEASER.items), items_more: Math.max(0, its.length - TEASER.items) }; }
+    if (!full) { const its = teaserItems({ items: f.items, product: f.product || r.subject, quantity: f.quantity }); return { ...base, locked: true, register: "register#basic", items: its.slice(0, TEASER.items), items_more: Math.max(0, its.length - TEASER.items) }; }
     return { ...base, product: line(f.product || r.subject, 200), quantity: line(f.quantity, 100), city: line(f.city, 100), deadline_text: line(f.deadline, 60),
       details: lines(maskPII(f.message || ""), 2500), items: (Array.isArray(f.items) ? f.items : []).map(it => ({ ...it, ...(it.specs ? { specs: line(maskPII(String(it.specs)), 500) } : {}) })), from: line(f.company || r.company, 160),
       quotes_on: !!on, ...(extra.get(r.inquiry_ref) || {}) };
@@ -329,9 +329,9 @@ export const BUYER_REPLY = Object.freeze({
 export const REGISTER_LINE = Object.freeze({
   ar: "للتعامل المباشر مع المورّدين، واستلام عروض أسعار أكثر، ومتابعة المناقصات، يرجى التسجيل في المنصة:",
   en: "For direct dealing with suppliers, more quotes and following tenders, please register on the platform:" });
-export const REGISTER_URL = SITE + "/register.html";
+export const REGISTER_URL = SITE + "/register";
 export async function replyRequest(env, m, plan, body, nowMs = Date.now()) {
-  if ((PLAN_LV[plan] || 0) < PLAN_LV[FULL_FROM]) throw new ApiError(403, "plan", "الرد على طلبات المشترين لمشتركي الباقة الأساسية فأعلى / Answering buyer requests is for the Basic plan or above", { register: "register.html#basic" });
+  if ((PLAN_LV[plan] || 0) < PLAN_LV[FULL_FROM]) throw new ApiError(403, "plan", "الرد على طلبات المشترين لمشتركي الباقة الأساسية فأعلى / Answering buyer requests is for the Basic plan or above", { register: "register#basic" });
   const ref = line(body && body.ref, 40), msg = lines(body && body.message, ROUTE.replyMax + 1);
   if (!/^MQA-\d{4}-\d{6,}$/.test(ref)) throw new ApiError(400, "bad_ref", "رقم الطلب غير صحيح / Invalid request reference");
   if (msg.length < 10) throw new ApiError(400, "message_required", "اكتب ردّك (10 أحرف على الأقل) / Write your answer (at least 10 characters)");

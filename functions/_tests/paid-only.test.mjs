@@ -76,7 +76,7 @@ test("a malformed claim is dropped, never an error; a registration without a cla
     assert.equal(v.fields.claim, undefined, bad);
   }
   assert.equal(validate(signupBody()).fields.claim, undefined);
-  assert.equal(validate(signupBody({}, { claim: "/company.html#x-acme" })).fields.claim, "/company.html#x-acme");
+  assert.equal(validate(signupBody({}, { claim: "/company#x-acme" })).fields.claim, "/company#x-acme");
   const tm = teamMessage({ TEAM_EMAIL: "t@example.com" }, validate(signupBody()), { ref: "REF-2026-000001" });
   assert.ok(!/Claims directory profile/.test(tm.text));
 });

@@ -4,7 +4,7 @@
    registered the next day never saw the request. Now (POST /api/mail/followup-run, .github/workflows/rfq-followup.yml every 15 minutes;
    also a small run after each new request):
    1. the request's closest profiles in the platform's directory (the build's index, functions/_gen/maryam-index.js), the MAKER of a
-      product it names first (a market product → its company, data/oldprod.js MIGP2F; a «company.html#N» the market basket wrote);
+      product it names first (a market product → its company, data/oldprod.js MIGP2F; a «company#N» the market basket wrote);
    2. ~10 minutes after it arrived (so a spam request can be seen first) and only while it is open (its closing date after today — a
       request that closes today is closed: functions/_lib/open.js — at most 30 days, no member's answer yet), the directory teaser
       (rfq-route.js teaserMessage: title, sector, municipality, closing date, the requested items with quantity, specifications and delivery
@@ -47,7 +47,7 @@ const noTable = e => /no such table|no such column/i.test(String((e && e.message
 const nowIso = () => new Date().toISOString();
 const ago = (nowMs, ms) => new Date(nowMs - ms).toISOString();
 const MIN = 60e3, HOUR = 3600e3, DAY = 864e5;
-export const trackUrl = ref => `${SITE}/track.html#${ref}`;
+export const trackUrl = ref => `${SITE}/track#${ref}`;
 
 /* ---------- 1) the directory: the closest public profiles, the maker of a named product first ---------- */
 let TOK = null, TOK_OF = null;
@@ -62,7 +62,7 @@ function facRows(idx) {
 export function makerUrls(idx, q) {
   const out = [], add = u => { if (u && !out.includes(u)) out.push(u); };
   const text = String(q.product || "") + "\n" + itemNames(q.items) + "\n" + String(q.message || "");
-  for (const m of text.matchAll(/company\.html#(x-[A-Za-z0-9%_.~-]+|\d+)/g)) add("/company.html#" + m[1]);
+  for (const m of text.matchAll(/company(?:\.html)?#(x-[A-Za-z0-9%_.~-]+|\d+)/g)) add("/company#" + m[1]);
   const pn = norm(q.product || ""), all = norm(text);
   if (pn) for (const p of idx.products || []) {
     if (!p || !p.maker) continue;
@@ -81,7 +81,7 @@ export function closestFactories(idx, q, max = FOLLOW.candidates) {
   const out = [];
   for (const r of facRows(idx)) {
     const path = String(r.f.url || "");
-    if (!/^\/company\.html#./.test(path)) continue;
+    if (!/^\/company(?:\.html)?#./.test(path)) continue;
     const hit = t => { if (r.toks.includes(t)) return 1; if (t.length >= 4) for (const x of r.toks) if (x.length >= 4 && (x.startsWith(t) || t.startsWith(x))) return 0.75; return 0; };
     let sc = 0;
     for (const t of main) sc += 2 * hit(t);

@@ -75,7 +75,7 @@ async function note(env, inv, action, detail) {
   try { await env.DB.prepare("INSERT INTO pay_audit (invoice_id, action, actor, detail, ip_hash, created_at) VALUES (?, ?, 'system', ?, '', ?)").bind(inv.id, action, line(detail, 500), now()).run(); } catch (e) { /* best effort */ }
 }
 
-/* the registration claimed a directory profile («هل هذه منشأتك؟» → /register.html?claim=…): the member's admin row gets a line for the
+/* the registration claimed a directory profile («هل هذه منشأتك؟» → /register?claim=…): the member's admin row gets a line for the
    team to verify (never the public profile link itself: the team sets «رابط ملفه في الدليل» once it has checked the claim). Once. */
 export const claimLine = (ref, name) => `مطالبة بملف في الدليل (يتحقق منها الفريق قبل ربطه): ${ref}${name ? " — " + name : ""} / Claims directory profile (the team verifies before linking it)`;
 export async function recordClaim(env, inv) {

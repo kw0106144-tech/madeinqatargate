@@ -77,9 +77,9 @@ function mockResend() {
 
 test("browsers, the owner's app, search engines, AI search crawlers and link previews are served (crawlers even without Accept-Language)", async () => {
   _resetShield(() => T); const env = envOf();
-  for (const ua of BROWSERS) assert.equal((await hit(env, "/factories.html", { ua, headers: { "Sec-Fetch-Mode": "navigate" } })).status, 200, ua);
+  for (const ua of BROWSERS) assert.equal((await hit(env, "/factories", { ua, headers: { "Sec-Fetch-Mode": "navigate" } })).status, 200, ua);
   for (const ua of CRAWLERS) {
-    assert.equal((await hit(env, "/factories.html", { ua, lang: "" })).status, 200, ua);
+    assert.equal((await hit(env, "/factories", { ua, lang: "" })).status, 200, ua);
     assert.ok(welcome(ua), "welcome: " + ua);
   }
   assert.equal(env.DB.rows("SELECT * FROM guard_hits").length, 0, "nothing counted");
@@ -88,14 +88,14 @@ test("browsers, the owner's app, search engines, AI search crawlers and link pre
 test("site copiers, scraping libraries, headless browsers, curl without Accept-Language and a fake Chrome get 403 on pages, counted by name", async () => {
   _resetShield(() => T); const env = envOf();
   let i = 0;   // one network each: what is stored is at most 20 blocked requests of a network an hour
-  for (const ua of COPIERS) assert.equal((await hit(env, "/company.html", { ua, ip: "198.51.100." + (100 + i++) })).status, 403, ua);
-  for (const ua of HEADLESS) assert.equal((await hit(env, "/company.html", { ua, ip: "198.51.100." + (100 + i++) })).status, 403, ua);
+  for (const ua of COPIERS) assert.equal((await hit(env, "/company", { ua, ip: "198.51.100." + (100 + i++) })).status, 403, ua);
+  for (const ua of HEADLESS) assert.equal((await hit(env, "/company", { ua, ip: "198.51.100." + (100 + i++) })).status, 403, ua);
   assert.equal((await hit(env, "/", { ua: "curl/8.5.0", lang: "", ip: "198.51.100.99" })).status, 403, "curl without Accept-Language");
   assert.equal((await hit(env, "/", { ua: "curl/8.5.0" })).status, 200, "the deploy's smoke test sends Accept-Language");
-  const fake = await hit(env, "/tenders.html", { ua: BROWSERS[0], lang: "" });
+  const fake = await hit(env, "/tenders", { ua: BROWSERS[0], lang: "" });
   assert.equal(fake.status, 403, "a Chrome without Accept-Language and Sec-Fetch-Mode is not a browser");
   assert.equal(fake.headers.get("X-Robots-Tag"), "noindex, nofollow"); assert.equal(fake.headers.get("X-Content-Type-Options"), "nosniff");
-  assert.equal((await hit(env, "/tenders.html", { ua: BROWSERS[0], lang: "", headers: { "Sec-Fetch-Mode": "navigate" } })).status, 200, "Sec-Fetch-Mode alone is enough");
+  assert.equal((await hit(env, "/tenders", { ua: BROWSERS[0], lang: "", headers: { "Sec-Fetch-Mode": "navigate" } })).status, 200, "Sec-Fetch-Mode alone is enough");
   const rows = env.DB.rows("SELECT kind, ua FROM guard_hits");
   for (const n of ["HTTrack", "python-requests", "AhrefsBot", "Bytespider", "curl"]) assert.ok(rows.some(r => r.kind === "copier" && r.ua === n), n + " named in the digest, not an Android / Safari family");
   assert.ok(rows.some(r => r.kind === "headless" && r.ua === "HeadlessChrome"));
@@ -127,16 +127,16 @@ test("/api/: Anam's tool calls, the GitHub daily runs and the payment webhooks p
 
 test("bulk page crawling: a browser network gets 429 past LIMITS.page a minute; a claimed crawler past LIMITS.bot; a verified one never", async () => {
   _resetShield(() => T); const env = envOf();
-  let r; for (let i = 0; i <= LIMITS.page; i++) r = await hit(env, "/company.html?i=" + i, { ip: "198.51.100.30" });
+  let r; for (let i = 0; i <= LIMITS.page; i++) r = await hit(env, "/company?i=" + i, { ip: "198.51.100.30" });
   assert.equal(r.status, 429); assert.ok(+r.headers.get("Retry-After") > 0); assert.equal(r.headers.get("Cache-Control"), "no-store");
   assert.match(await r.text(), /استنّى دقيقة[\s\S]*Please wait a minute/);
-  assert.equal((await hit(env, "/company.html", { ip: "198.51.100.31" })).status, 200, "another network");
+  assert.equal((await hit(env, "/company", { ip: "198.51.100.31" })).status, 200, "another network");
   const gb = CRAWLERS[0];
-  for (let i = 0; i < LIMITS.page + 10; i++) r = await hit(env, "/company.html", { ua: gb, lang: "", ip: "66.249.66.1" });
+  for (let i = 0; i < LIMITS.page + 10; i++) r = await hit(env, "/company", { ua: gb, lang: "", ip: "66.249.66.1" });
   assert.equal(r.status, 200, "Googlebot (by name) is not held to the browsers' limit");
-  for (let i = 0; i < LIMITS.bot + 10; i++) r = await hit(env, "/company.html", { ua: gb, lang: "", ip: "66.249.66.2", asn: 15169 });
+  for (let i = 0; i < LIMITS.bot + 10; i++) r = await hit(env, "/company", { ua: gb, lang: "", ip: "66.249.66.2", asn: 15169 });
   assert.equal(r.status, 200, "Googlebot from Google's own network: no limit at all");
-  for (let i = 0; i <= LIMITS.bot; i++) r = await hit(env, "/company.html", { ua: gb, lang: "", ip: "203.0.113.99", asn: 16509 });
+  for (let i = 0; i <= LIMITS.bot; i++) r = await hit(env, "/company", { ua: gb, lang: "", ip: "203.0.113.99", asn: 16509 });
   assert.equal(r.status, 429, "a «Googlebot» from a cloud network is slowed past the crawler limit");
   assert.equal(welcome(gb, 16509), "claimed"); assert.equal(welcome(gb, 15169), "verified"); assert.equal(welcome(BROWSERS[0]), "");
   assert.equal(welcome(CRAWLERS[3], 8075), "verified", "Bingbot from Microsoft's network");
@@ -149,7 +149,7 @@ test("probes for secret files and exploits → 403 counted; old WordPress addres
     assert.equal((await hit(env, p)).status, 403, p);
     assert.ok(PROBE.test(p), p);
   }
-  for (const p of ["/factories.html", "/company.html", "/media/catalogue.zip", "/.well-known/assetlinks.json", "/llms.txt", "/vendors.html"]) assert.ok(!PROBE.test(p) || p.startsWith("/media/"), p);
+  for (const p of ["/factories", "/company", "/media/catalogue.zip", "/.well-known/assetlinks.json", "/llms.txt", "/vendors.html"]) assert.ok(!PROBE.test(p) || p.startsWith("/media/"), p);
   assert.equal((await hit(env, "/media/catalogue.zip", { next: () => new Response("zip") })).status, 200);
   assert.ok(env.DB.rows("SELECT * FROM guard_hits WHERE kind = 'probe'").length > 0);
   const n0 = env.DB.rows("SELECT * FROM guard_hits").length;
@@ -165,12 +165,12 @@ test("probes for secret files and exploits → 403 counted; old WordPress addres
 
 test("private pages are never cached and never indexed; pages keep the security headers", async () => {
   _resetShield(() => T); const env = envOf();
-  for (const p of ["/dashboard.html", "/advisor.html", "/pay.html", "/pay-admin.html"]) {
+  for (const p of ["/dashboard", "/advisor", "/pay", "/pay-admin"]) {
     const r = await hit(env, p);
     assert.equal(r.headers.get("Cache-Control"), "no-store", p); assert.equal(r.headers.get("X-Robots-Tag"), "noindex, nofollow", p);
   }
-  assert.equal((await hit(env, "/pay.html")).headers.get("Referrer-Policy"), "no-referrer");
-  const r = await hit(env, "/factories.html");
+  assert.equal((await hit(env, "/pay")).headers.get("Referrer-Policy"), "no-referrer");
+  const r = await hit(env, "/factories");
   assert.match(r.headers.get("Content-Security-Policy"), /frame-ancestors 'self'/);
   assert.equal(r.headers.get("Cross-Origin-Opener-Policy"), "same-origin-allow-popups");
   assert.match(r.headers.get("Permissions-Policy"), /camera=\(\).*browsing-topics=\(\)/);

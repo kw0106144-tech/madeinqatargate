@@ -36,10 +36,10 @@ window.MIGSEOCFG = {
   if (C.x_pixel) { js("https://static.ads-twitter.com/uwt.js"); }
   if (C.hotjar) { window.hj = window.hj || function () { (hj.q = hj.q || []).push(arguments); }; window._hjSettings = { hjid: C.hotjar, hjsv: 6 }; js("https://static.hotjar.com/c/hotjar-" + C.hotjar + ".js?sv=6"); }
   window.MIGTRACK = function (name, params) { try { if (window.gtag) gtag("event", name, params || {}); if (window.dataLayer) dataLayer.push(Object.assign({ event: name }, params || {})); if (window.fbq) fbq("trackCustom", name, params || {}); if (window.snaptr) snaptr("track", "CUSTOM_EVENT_1"); } catch (e) {} };
-  document.addEventListener("click", function (e) { var a = e.target.closest("a,button"); if (!a) return; var t = (a.textContent || "").trim().slice(0, 40), h = a.getAttribute("href") || ""; if (/register\.html/.test(h) || /سجّل|التسجيل/.test(t)) MIGTRACK("sign_up_click", { label: t }); else if (/wa\.me/.test(h)) MIGTRACK("whatsapp_click"); else if (/طلب سعر|عرض سعر|RFQ/.test(t)) MIGTRACK("rfq_click", { label: t }); else if (/tender|procure|esupply/i.test(h)) MIGTRACK("tender_source_click"); });
+  document.addEventListener("click", function (e) { var a = e.target.closest("a,button"); if (!a) return; var t = (a.textContent || "").trim().slice(0, 40), h = a.getAttribute("href") || ""; if (/(^|\/)register(\.html)?([#?]|$)/.test(h) || /سجّل|التسجيل/.test(t)) MIGTRACK("sign_up_click", { label: t }); else if (/wa\.me/.test(h)) MIGTRACK("whatsapp_click"); else if (/طلب سعر|عرض سعر|RFQ/.test(t)) MIGTRACK("rfq_click", { label: t }); else if (/tender|procure|esupply/i.test(h)) MIGTRACK("tender_source_click"); });
 
   /* ---- section structured data ---- */
-  var SITE = "https://madeinqatar.qa/", page = (location.pathname.split("/").pop() || "home.html").replace(".html", ""), LD = [];
+  var SITE = "https://madeinqatar.qa/", page = (location.pathname.split("/").pop() || "home").replace(".html", ""), LD = [];
   function abs(u) { return !u ? undefined : /^https?:/.test(u) ? u : SITE + u.replace(/^\.?\//, ""); }
   function txt(el, s) { var x = el.querySelector(s); return x ? x.textContent.trim() : ""; }
   function list(name, items) { if (items.length) LD.push({ "@context": "https://schema.org", "@type": "ItemList", "name": name, "numberOfItems": items.length, "itemListElement": items.slice(0, 50).map(function (it, i) { it.position = i + 1; return it; }) }); }

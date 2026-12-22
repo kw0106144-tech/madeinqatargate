@@ -2,7 +2,7 @@
    على عرض السعر بيوصل لإيميل المنصة والفريق بينقله بإيده. أبني نقل تلقائي؟»; schema/relay.sql).
    - One THREAD per request and supplier: a registered member who answered the request from his dashboard («طلبات واردة لي», a written
      answer or a quote: rfq-route.js replyRequest) — or who holds its purchase order.
-   - WEB: the buyer writes under each quote on his tracking page (track.html#<ref>&t=<sig>, the signed link of his own e-mails:
+   - WEB: the buyer writes under each quote on his tracking page (track#<ref>&t=<sig>, the signed link of his own e-mails:
      POST /api/inquiries/<ref>/messages {t, thread, text}, functions/_lib/orders.js); the supplier writes under the request on his
      dashboard («طلبات واردة لي» and «أوامر الشراء»: POST /api/me/requests/message {ref, text}, functions/_lib/mail-api.js). Both pages show
      the thread (GET …/orders and GET /api/me/requests | /api/me/orders carry it).
@@ -201,7 +201,7 @@ export async function postMessage(env, { thread, inq, side, text, via = "web", s
 const NOTE = Object.freeze({
   ar: "لا تكتب بيانات تواصل (رقم هاتف أو واتساب، بريد إلكتروني، رابط أو حساب تواصل اجتماعي): الرسالة التي فيها بيانات تواصل لا تُنقل.",
   en: "Do not write contact details (a phone or WhatsApp number, an e-mail address, a link or a social handle): a message that carries them is not passed on." });
-const DASH_RQ = `${SITE}/dashboard.html#myrfq`;
+const DASH_RQ = `${SITE}/dashboard#myrfq`;
 async function notifyOther(env, { thread, inq, side, text, id }) {
   if (!mailOn(env)) return false;
   const ref = inq.ref, about = aboutOf(inq), sup = await supplierName(env, ref, thread.member_id);
@@ -254,7 +254,7 @@ export async function memberMessage(env, m, plan, b, nowMs = Date.now()) {
   if (!/^[A-Z]{2,6}-\d{4}-\d{6,}$/.test(ref)) throw err(400, "bad_ref", "رقم الطلب غير صحيح / Invalid request reference");
   const may = await memberMay(env, m, plan, ref);
   if (!may.ok) {
-    if (may.code === "plan") throw err(403, "plan", "مراسلة المشترين لمشتركي الباقة الأساسية فأعلى / Writing to buyers is for the Basic plan or above", { register: "register.html#basic" });
+    if (may.code === "plan") throw err(403, "plan", "مراسلة المشترين لمشتركي الباقة الأساسية فأعلى / Writing to buyers is for the Basic plan or above", { register: "register#basic" });
     if (may.code === "answer_first") throw err(409, "answer_first", "أرسل ردّك أو عرض سعرك على الطلب أولاً، ثم تستطيع مراسلة المشتري / Send your answer or quote first, then you can write to the buyer");
     if (may.code === "closed") throw err(409, "closed", "هذا الطلب مغلق / this request is closed");
     throw err(404, "not_found", "هذا الطلب لم يصلك / This request was not sent to you");

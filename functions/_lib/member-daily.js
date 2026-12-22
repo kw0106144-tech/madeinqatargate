@@ -79,13 +79,13 @@ export function offerCurrent(o, day) {
 export function siteItems(sd, day) {
   const back = new Date(Date.parse(day + "T00:00:00Z") - MDAILY.videoDays * 864e5).toISOString().slice(0, 10);
   const events = (sd.events || []).filter(e => e && ISO.test(String(e.start_date || "")) && String(e.end_date || e.start_date) >= day)
-    .map(e => ({ id: "ev:" + (e.id || e.name_ar), title: e.name_ar || e.name_en || "", place: e.city || EM[e.region_code] || "", sector: e.sector_ar || "", about: e.about_ar || "", date: e.start_date, open_url: "/event.html#" + encodeURIComponent(e.id || "") }))
+    .map(e => ({ id: "ev:" + (e.id || e.name_ar), title: e.name_ar || e.name_en || "", place: e.city || EM[e.region_code] || "", sector: e.sector_ar || "", about: e.about_ar || "", date: e.start_date, open_url: "/event#" + encodeURIComponent(e.id || "") }))
     .filter(e => e.title && e.id !== "ev:");
   const videos = (sd.videos || []).filter(v => v && v.id && ISO.test(String(v.date || "")) && v.date >= back && v.date <= day)
-    .map(v => ({ id: "vid:" + v.id, title: v.title_ar || v.title_original || "", about: v.category_ar || "", channel: v.channel || "", date: v.date, open_url: "/videos.html" }))
+    .map(v => ({ id: "vid:" + v.id, title: v.title_ar || v.title_original || "", about: v.category_ar || "", channel: v.channel || "", date: v.date, open_url: "/videos" }))
     .filter(v => v.title);
   const offers = (sd.offers || []).filter(o => o && o.id && offerCurrent(o, day))
-    .map(o => ({ id: "off:" + o.id, title: (o.product_ar || "") + (o.price_aed ? " — " + o.price_aed + " ر.ق" + (o.old_price_aed ? " بدلاً من " + o.old_price_aed : "") : ""), brand: o.brand || "", about: o.category_ar || "", store: o.store_ar || "", place: o.store_ar || "", ...(o.valid_to ? { date: "حتى " + o.valid_to } : {}), open_url: "/offer.html#" + encodeURIComponent(o.id) }))
+    .map(o => ({ id: "off:" + o.id, title: (o.product_ar || "") + (o.price_aed ? " — " + o.price_aed + " ر.ق" + (o.old_price_aed ? " بدلاً من " + o.old_price_aed : "") : ""), brand: o.brand || "", about: o.category_ar || "", store: o.store_ar || "", place: o.store_ar || "", ...(o.valid_to ? { date: "حتى " + o.valid_to } : {}), open_url: "/offer#" + encodeURIComponent(o.id) }))
     .filter(o => o.title);
   return { events, videos, offers };
 }
@@ -111,7 +111,7 @@ export async function memberPicks(env, origin, m, nowMs, seen) {
   take("news", news.filter(n => !n.members_only), MDAILY.perSection.news);
   /* contract awards */
   const aws = await awards(env, origin), det = full ? ((await oppsData()) || { d: {} }).d.aw || {} : {};
-  take("awards", aws.map(a => ({ id: a.key, title: a.title, place: a.place, date: a.date, ...(full && det[a.key] ? { winner: det[a.key].winner_ar || "", entity: det[a.key].awarding_entity_ar || "" } : { members_only: !full }), open_url: "/winners.html" })),
+  take("awards", aws.map(a => ({ id: a.key, title: a.title, place: a.place, date: a.date, ...(full && det[a.key] ? { winner: det[a.key].winner_ar || "", entity: det[a.key].awarding_entity_ar || "" } : { members_only: !full }), open_url: "/winners" })),
     MDAILY.perSection.awards);
   /* the upcoming events and exhibitions, the new videos and the current retail offers (public items: the same for every plan) */
   const si = siteItems(await siteData(env, origin), qaDay(nowMs));
@@ -160,10 +160,10 @@ export function memberDailyLines(m, picked, act, hide) {
     if (act.pending.length) {
       A.push(`• طلبات تنتظر ردّكم: ${act.pending.length}`); E.push(`• Requests waiting for your answer: ${act.pending.length}`);
       for (const p of act.pending) { A.push(`  - ${p.ref}: ${p.title}`); E.push(`  - ${p.ref}: ${p.title}`); }
-      A.push(`  ردّوا من لوحة المصنع: ${SITE}/dashboard.html#myrfq`); E.push(`  Answer from your dashboard: ${SITE}/dashboard.html#myrfq`);
+      A.push(`  ردّوا من لوحة المصنع: ${SITE}/dashboard#myrfq`); E.push(`  Answer from your dashboard: ${SITE}/dashboard#myrfq`);
     }
   }
-  if (!full && n) { A.push("\nتفاصيل الفرص (الجهة الطارحة والمستندات والقيمة) لمشتركي الباقة الأساسية فأعلى: " + SITE + "/register.html#basic"); E.push("\nThe details of the opportunities (issuing entity, documents, value) are for the Basic plan or above: " + SITE + "/register.html#basic"); }
+  if (!full && n) { A.push("\nتفاصيل الفرص (الجهة الطارحة والمستندات والقيمة) لمشتركي الباقة الأساسية فأعلى: " + SITE + "/register#basic"); E.push("\nThe details of the opportunities (issuing entity, documents, value) are for the Basic plan or above: " + SITE + "/register#basic"); }
   return { n, ar: A, en: E, groups };
 }
 
@@ -176,7 +176,7 @@ export function composeMemberDaily(m, picked, act, stop, day) {
   const subject = n ? `تقريركم اليومي: ${n} جديد يطابق نشاطكم · ${day}` : `تقريركم اليومي: نشاطكم على المنصة · ${day}`;
   return { n, subject, ...bilingual({ lang: "ar", ar: A.join("\n"), en: E.join("\n"), stop,
     footAr: "منصة صنع في قطر — التقرير اليومي لأعضاء المنصة المسجّلين.", footEn: "Made in Qatar Gate — the daily report of the platform's registered members.",
-    button: { url: SITE + "/dashboard.html", ar: "افتح لوحة المصنع", en: "Open your dashboard" } }) };
+    button: { url: SITE + "/dashboard", ar: "افتح لوحة المصنع", en: "Open your dashboard" } }) };
 }
 
 /* the members the morning report serves (jassim-daily.js dailyRun: a partner plan in force, his «إيقاف» of Jassim's report not pressed) */

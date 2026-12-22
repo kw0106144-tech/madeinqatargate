@@ -59,9 +59,9 @@ test("the full order path: dashboard quote → buyer accepts → PO to both → 
     /* the buyer's receipt carries his signed tracking link */
     const t = await trackSig(env, ref);
     const receipt = n.to("buyer@buyer-co.ae")[0];
-    assert.ok(receipt.text.includes(`track.html#${ref}&t=${t}`), "signed tracking link in the receipt");
+    assert.ok(receipt.text.includes(`track#${ref}&t=${t}`), "signed tracking link in the receipt");
     /* the factories' e-mails carry the dashboard link only (no buyer contact) */
-    for (const m of n.to("basic@alu-member.ae")) { assert.match(m.text, /dashboard\.html#myrfq/); assert.doesNotMatch(m.text, /buyer@buyer-co|123 4567/); }
+    for (const m of n.to("basic@alu-member.ae")) { assert.match(m.text, /dashboard#myrfq/); assert.doesNotMatch(m.text, /buyer@buyer-co|123 4567/); }
     /* two quotes from the dashboards */
     const ta = await signIn(env, n, "basic@alu-member.ae"), tb = await signIn(env, n, "premium@alu-two.ae");
     const list = await (await handleMeRequests(rq("/api/me/requests", { token: ta }), env)).json();
@@ -175,7 +175,7 @@ test("/admin: refused without a session and for a non-admin; the owner adds, edi
     /* a plan by hand needs its reason (the receipt / invoice number or the management's decision) */
     const nr = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", plan: "premium", until } }), env));
     assert.equal(nr.status, 400); assert.equal(nr.j.code, "reason_required");
-    const add = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", phone: "+974 4 222 3333", sector: "البلاستيك", region: "RAY", products: "أنابيب PVC", profile_url: "/company.html#12", plan: "premium", until, reason: "إيصال تحويل TR-778" } }), env));
+    const add = await J(await handleAdmin(rq("/api/me/admin/members", { method: "POST", token: ti, body: { email: "New@Factory.ae", company: "مصنع جديد", phone: "+974 4 222 3333", sector: "البلاستيك", region: "RAY", products: "أنابيب PVC", profile_url: "/company#12", plan: "premium", until, reason: "إيصال تحويل TR-778" } }), env));
     assert.equal(add.status, 201); assert.equal(add.j.member.plan, "premium"); assert.equal(add.j.member.region, "RAY"); assert.equal(add.j.member.added_by, "info@madeinqatar.qa");
     const tn = await signIn(env, n, "new@factory.ae"); assert.ok(tn, "the added member signs in with the code");
     const id = add.j.member.id;
