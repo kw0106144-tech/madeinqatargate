@@ -59,17 +59,20 @@ test("publishable: an official tender with a future closing date; never an aggre
 });
 
 test("publish: stored once (same link, same title), skipped when the platform has it, a daily cap; read back and merged into the lookup", async () => {
+  /* the lookup below reads the store on the real clock, so this test runs on today's clock with closing dates 31-35 days ahead:
+     every lot reads "open" whatever day the suite runs (a fixed 2026-12-2n date closed lot 1 on 2026-12-22) */
+  const T0 = Date.now(), DLn = n => new Date(T0 + (30 + n) * 864e5).toISOString().slice(0, 10);
   O.forgetWebOpps();
   const e = env();
-  const mk = (n, extra = "") => O.publishable(R("Tender: supply of aluminium extrusions lot " + n + extra, "https://esupply.dubai.gov.ae/notice/" + n, "Closing date: 2026-12-2" + n), { type: "tender", official: true }, { nowMs: NOW, market: WS.WS_MARKETS.qa, product: "ألمنيوم" });
-  let r = await O.publish(e, [mk(1), mk(1), mk(2)], { nowMs: NOW });
+  const mk = (n, extra = "") => O.publishable(R("Tender: supply of aluminium extrusions lot " + n + extra, "https://esupply.dubai.gov.ae/notice/" + n, "Closing date: " + DLn(n)), { type: "tender", official: true }, { nowMs: T0, market: WS.WS_MARKETS.qa, product: "ألمنيوم" });
+  let r = await O.publish(e, [mk(1), mk(1), mk(2)], { nowMs: T0 });
   assert.equal(r.published, 2); assert.equal(r.on.size, 2);
-  r = await O.publish(e, [mk(1)], { nowMs: NOW });
+  r = await O.publish(e, [mk(1)], { nowMs: T0 });
   assert.equal(r.published, 0); assert.ok(r.on.has("https://esupply.dubai.gov.ae/notice/1"), "a duplicate is on the platform already");
-  r = await O.publish(e, [mk(3)], { nowMs: NOW, known: (k, t) => k === "tenders" && /lot 3/.test(t) });
+  r = await O.publish(e, [mk(3)], { nowMs: T0, known: (k, t) => k === "tenders" && /lot 3/.test(t) });
   assert.equal(r.published, 0);
   O.forgetWebOpps();
-  const rows = await O.webOpps(e, NOW);
+  const rows = await O.webOpps(e, T0);
   assert.equal(rows.length, 2);
   /* a visitor's search: the teaser + the members-only hint, never the link or the issuing site */
   const v = await lookup(e, "https://madeinqatargate.pages.dev", { section: "tenders", query: "aluminium extrusions" }, { full: false });
@@ -79,10 +82,10 @@ test("publish: stored once (same link, same title), skipped when the platform ha
   const f = await lookup(e, "https://madeinqatargate.pages.dev", { section: "tenders", query: "aluminium extrusions" }, { full: true });
   assert.equal(f.results[0].buyer, "esupply.dubai.gov.ae");
   /* no database: nothing published, nothing read, no error */
-  assert.equal((await O.publish({}, [mk(4)], { nowMs: NOW })).published, 0);
-  assert.deepEqual(await O.webOpps({}, NOW), []);
+  assert.equal((await O.publish({}, [mk(4)], { nowMs: T0 })).published, 0);
+  assert.deepEqual(await O.webOpps({}, T0), []);
   /* the table not applied yet: fail soft */
-  assert.equal((await O.publish({ DB: d1() }, [mk(5)], { nowMs: NOW })).published, 0);
+  assert.equal((await O.publish({ DB: d1() }, [mk(5)], { nowMs: T0 })).published, 0);
 });
 
 test("the daily cap: at most DAILY_CAP a day", async () => {
@@ -199,17 +202,19 @@ test("buyers and news are stored once, a buyer the directory already lists is sk
   O.forgetWebOpps();
   setIndex({ ...INDEX, factories: [{ id: "x1", name: "الغرير للإنشاءات", en: "Al Ghurair Construction Aluminium L.L.C", sector: "مقاولات", place: "الدوحة", kind: "member", url: "/company.html#1" }], news: [{ title: "Qatar aluminium extrusions exports grow", about: "", date: "2026-11-26", cat: "", url: "/news.html" }] });
   try {
+    /* the lookup reads the store on the real clock (news are shown for NEWS_SHOW_DAYS): today's clock, news dated yesterday */
+    const T0 = Date.now(), Y = new Date(T0 - 864e5).toISOString().slice(0, 10);
     const e = env();
     const known = await (await import("../_lib/lookup.js")).knownTitles(e, "https://madeinqatargate.pages.dev");
-    const pb = (title, url, snippet) => O.publishable(RD(title, url, snippet), { type: "buyer", official: false }, { nowMs: NOW, market: WS.WS_MARKETS.qa, industries: "مقاولات" });
-    const pn = (title, url) => O.publishable(RD(title, url, "News about aluminium extrusions."), { type: "news", official: false }, { nowMs: NOW, market: WS.WS_MARKETS.qa });
+    const pb = (title, url, snippet) => O.publishable(RD(title, url, snippet, Y), { type: "buyer", official: false }, { nowMs: T0, market: WS.WS_MARKETS.qa, industries: "مقاولات" });
+    const pn = (title, url) => O.publishable(RD(title, url, "News about aluminium extrusions.", Y), { type: "news", official: false }, { nowMs: T0, market: WS.WS_MARKETS.qa });
     const recs = [pb("Al Ghurair Construction Aluminium LLC | Home", "https://www.alghurairconstruction.com/", "Contractor."), // in the directory already
       pb("Arabian Construction Co | Home", "https://www.arabianconstructionco.com/", "A construction group."),
       pb("Arabian Construction Co | About", "https://www.arabianconstructionco.com/about/", "A construction group."), // the same company again
       pn("Qatar aluminium extrusions exports grow", "https://www.qna.org.qa/en/article/abc123"), // the platform's news has it
       pn("Doha Municipality sets an aluminium extrusions standard", "https://www.dm.gov.ae/news/aluminium-standard")];
     assert.ok(recs.every(Boolean));
-    const r = await O.publish(e, recs, { nowMs: NOW, known });
+    const r = await O.publish(e, recs, { nowMs: T0, known });
     assert.equal(r.published, 2, JSON.stringify(r));
     O.forgetWebOpps();
     const v = await lookup(e, "https://madeinqatargate.pages.dev", { section: "buyers", query: "مقاولات" }, { full: false });
