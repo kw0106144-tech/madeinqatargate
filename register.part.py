@@ -225,7 +225,7 @@ function valid(n) {
   return !bad.length;
 }
 /* the real registration: POST /api/inquiries (functions/api/inquiries) → the reference + the invoice issued by the server
-   (fee from the server's plan table, no VAT in Qatar today, QAR) → «ادفع الآن» on pay.html. Field ids and the wizard stay as they are (@@ASSISTANT_EN@@ fills
+   (fee from the server's plan table, no VAT in Qatar today, QAR) → «ادفع الآن» on the pay page. Field ids and the wizard stay as they are (@@ASSISTANT_EN@@ fills
    them and clicks #next). No card data and no files are sent. */
 var IDEM = (function () { var a = new Uint8Array(18), s = "", i; try { (window.crypto || window.msCrypto).getRandomValues(a); } catch (e) { for (i = 0; i < 18; i++) a[i] = Math.floor(Math.random() * 256); } for (i = 0; i < a.length; i++) s += "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_".charAt(a[i] % 64); return "r" + s; })();
 var FIELD_STEP = { company: 1, manager: 1, tel: 1, pob: 1, municipality: 1, address: 1, licence_no: 1, industrial_licence: 1, trn: 1, website: 1, email: 1, activity: 2, products: 2, categories: 2, officer_name: 4, officer_mobile: 4, officer_email: 4, terms: 4 };

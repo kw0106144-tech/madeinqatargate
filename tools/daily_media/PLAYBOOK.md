@@ -1,5 +1,10 @@
 # «التحديث اليومي» — the daily content update of madeinqatar.qa
 
+**Page addresses (khaled, 2026-12-22: «مش عايز ولا منصة ولا صفحة فيها index.html»):** never write `.html`, `.htm` or `index.html`
+in an address of THIS site: not in data, pages, scripts, messages or reports (write `/tenders`, `/event#ev12`, `/`).
+`deploy/clean_urls.py` rewrites the build and `deploy/check.py` refuses a page that links one; never switch them off.
+Only the source addresses of other companies' sites keep their own ending.
+
 Every day a scheduled Claude session adds the NEW real items of the last days to the site, then pushes to `main`
 (`deploy-site` publishes it). Seven kinds of content and the retail offers (section «العروض / Offers») (procurement every day for the local, Gulf and international markets: section «Procurement»), plus the daily market closes (section «Market prices» below):
 
@@ -8,7 +13,7 @@ Every day a scheduled Claude session adds the NEW real items of the last days to
 | Industry news | `data/real.js` → `REAL.news` | `/news/`, home page, Maryam / Jassim search |
 | Procurement news (contract awards) | `data/real.js` → `REAL.awards` (and news items with category «مشتريات») | `/winners/`, `/news/` |
 | Project news (new projects with their latest news) | `data/projects.js` → `MIG.PROJECTS_REAL` | `/projects/`, `/project-news/` |
-| Exhibitions & events in Qatar | `data/real.js` → `REAL.events` | `/events/`, `/event.html#evN` |
+| Exhibitions & events in Qatar | `data/real.js` → `REAL.events` | `/events/`, `/event#evN` |
 | Videos | `data/videos.js` → `MIGVIDS` (+ `img/yt/<id>.jpg`) | `/videos/` |
 | Tenders & RFQs open now (this country) | `data/real.js` → `REAL.tenders` | `/tenders/`, `/rfqs/`, home «المرصد الصناعي» (tenders by municipality, open opportunities by sector), Maryam / Jassim search |
 | International tenders (GCC, Arab, Africa, Asia, Europe) | `data/real.js` → `REAL.tenders_intl` | `/tenders/` (markets), home counters |
@@ -193,7 +198,7 @@ step 6 once qe.com.qa opens.
    step 6 above apply. After the deploy, look at the home ticker and `/bourse/` (and `?lang=en`): the date shown is the new one.
 
 ## العروض / Offers (every day — the owner's review of 2026-12-05: «آخر عروض التجزئة: احذف المنتهي وأضف الحالي الموثّق»)
-The retail offers of the stores (`data/offers.js` → `/offers.html`, `/offer.html#id`, `/outlets.html`, home «آخر العروض») go stale within
+The retail offers of the stores (`data/offers.js` → `/offers`, `/offer#id`, `/outlets`, home «آخر العروض») go stale within
 days: a leaflet runs one or two weeks, and an online price changes without notice. Every daily update therefore (1) re-checks every
 offer the data still holds, (2) adds the stores' new offers, and (3) lets the script remove what has ended. **Never invent or
 estimate a price, a «was» price, a discount or a date; never keep an offer you could not open today.** Prices are in QAR (the keys keep
@@ -246,7 +251,7 @@ person's name in a text; the same offer twice in the input. The same `id`, or th
 the stores in `MIGOUTLETS`; and prints `offers` (new), `offers_refreshed`, `offers_pruned` in its summary line. The pages never show an
 ended offer even when a day is missed: `MIGOFFOK` (site.py) applies the same date rules in the browser.
 
-After the deploy: open `/offers.html` and `/outlets.html` (and `?lang=en`): the new offers are there with their dates, and no ended offer.
+After the deploy: open `/offers` and `/outlets` (and `?lang=en`): the new offers are there with their dates, and no ended offer.
 
 ## The factory directory (data/factories.js MIGFAC) — sources that worked (2026-11-28, 325 researched rows)
 Not part of the daily update; recorded here so a later research run can reuse them. Every row keeps its source URL and the label
