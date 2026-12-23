@@ -9,6 +9,7 @@ import { D1 } from "../../functions/_tests/pay-helpers.mjs";
 import { inboxRun, messageOf } from "../../functions/_lib/inbox-auto.js";
 import { setIndex } from "../../functions/_lib/lookup.js";
 import { threadToken } from "../../functions/_lib/relay.js";
+import { SITE as LINKS } from "../../functions/_lib/mail-center.js"; // the address the site puts in its answers today
 
 setIndex({ factories: [], products: [], tenders: [], rfqs: [], projects: [], news: [], zones: [] });
 const INBOX = "inbox@reply.madeinqatar.qa", SITE = "https://madeinqatar.qa", MAILBOX = "info@madeinqatar.qa";
@@ -131,7 +132,7 @@ test("the two halves together: the Worker's row is answered ONCE by the site, wi
     const s = n.mail.find(m => !alerts.includes(m));
     assert.deepEqual(s.to, ["gulfalu2010@gmail.com"], "the writer: a Reply-To on a free-mail domain is another person's mailbox");
     assert.equal(s.reply_to, MAILBOX);
-    assert.ok(s.text.includes(SITE + "/register") && s.text.includes(SITE + "/?live=1"));
+    assert.ok(s.text.includes(LINKS + "/register") && s.text.includes(LINKS + "/?live=1"));
     assert.equal(s.headers["In-Reply-To"], "<orig-123@sender.example>"); assert.equal(s.headers["Auto-Submitted"], "auto-replied");
     assert.equal(env.DB.rows("SELECT COUNT(*) AS n FROM inbox_queue WHERE body != '' OR from_addr != '' OR subject != ''")[0].n, 0, "nothing personal stays");
   } finally { n.restore(); }
@@ -166,7 +167,7 @@ test("a relayed copy (the mail server sends it again through Resend): EVERY Auth
     assert.equal(n.mail.length, 1);
     assert.deepEqual(n.mail[0].to, ["buyer@customer-co.example"], "the customer in Reply-To, although the copy carries Feedback-ID");
     assert.equal(n.mail[0].reply_to, MAILBOX);
-    assert.ok(n.mail[0].text.includes(SITE + "/register") && n.mail[0].text.includes(SITE + "/?live=1"));
+    assert.ok(n.mail[0].text.includes(LINKS + "/register") && n.mail[0].text.includes(LINKS + "/?live=1"));
     assert.equal(env.DB.rows("SELECT COUNT(*) AS n FROM inbox_queue WHERE body != '' OR from_addr != '' OR reply_to != '' OR headers != ''")[0].n, 0, "nothing personal stays");
   } finally { n.restore(); }
 });
