@@ -62,15 +62,21 @@ if printf '%s' "$DBID" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
   echo "D1 $D1_NAME database id: $DBID"; echo "- database id: \`$DBID\`" >> "$SUM"
   D1_OK=1
   # a backup before any schema or seed is applied (owner 2026-12-12): D1 Time Travel's restore point is printed in the summary, and when
-  # D1_BACKUP_DIR is set (the production workflow) a full SQL export is written there for the workflow to keep as a private artifact
+  # D1_BACKUP_DIR is set (the production workflow) a full SQL export is written there, locked, for the workflow to keep
   if $WR d1 time-travel info "$D1_NAME" > "$TMP/tt.log" 2>&1; then
     BM="$(grep -Eo '[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{5}-[0-9a-f]{32}' "$TMP/tt.log" | head -1)"
     echo "- restore point before this deploy (D1 Time Travel bookmark): \`${BM:-see the log}\`" >> "$SUM"
   else echo "- D1 Time Travel info failed (the export below is the backup)" >> "$SUM"; fi
   if [ -n "${D1_BACKUP_DIR:-}" ]; then
     mkdir -p "$D1_BACKUP_DIR"
-    if $WR d1 export "$D1_NAME" --remote --output "$D1_BACKUP_DIR/$D1_NAME-$(date -u +%Y%m%dT%H%M%SZ).sql" > "$TMP/export.log" 2>&1; then
-      echo "- full SQL backup exported before the schema step" >> "$SUM"
+    # the export itself stays in $TMP; only the copy locked with the owner's public key is kept (khaled 2026-12-23, deploy/backup_lock.mjs)
+    if $WR d1 export "$D1_NAME" --remote --output "$TMP/backup.sql" > "$TMP/export.log" 2>&1; then
+      WR="$WR" python3 -I deploy/backup_check.py "$TMP/backup.sql" "$D1_NAME" || echo "backup check: NOT whole, look at the export"
+      if ! node deploy/backup_lock.mjs lock "$TMP/backup.sql" "$D1_BACKUP_DIR/$D1_NAME-$(date -u +%Y%m%dT%H%M%SZ).sql.locked" tools/sources/lock.pub; then
+        rm -f "$TMP/backup.sql"; echo "the backup could not be locked: stopping before the schema step"
+        echo "- **backup not locked**: nothing was applied or uploaded" >> "$SUM"; exit 1
+      fi
+      echo "- full SQL backup exported and locked before the schema step" >> "$SUM"
     else
       echo "D1 export FAILED: stopping before the schema step"; tail -8 "$TMP/export.log"
       echo "- **backup failed**: nothing was applied or uploaded" >> "$SUM"; exit 1
