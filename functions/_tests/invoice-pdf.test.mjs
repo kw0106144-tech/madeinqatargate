@@ -60,7 +60,7 @@ function pdfTexts(bytes) {
 }
 const has = (t, x) => t.some(s => s === x || s.includes(x));
 /* the other platforms' invoice values (Saudi: efc507f of the Saudi repository; UAE: the platform this one was copied from) */
-const FOREIGN = /madeinsaudigate|ksatenders|اتحاد الخليج|Gulf Union|314192111100003|7051473424|SA6430400108095796350010|0108095796350010|ARNBSARI|البنك العربي الوطني|الرياض|Riyadh|ZATCA|زاتكا|ريال سعودي|SAR\b|dubai|دبي|ADCB|AE86|ETENDER|madeinuaegate|الإمارات|U\.?A\.?E\b|AED|104120863600003|درهم/i;
+const FOREIGN = /madeinsaudigate|madesaudi|ksatenders|اتحاد الخليج|Gulf Union|314192111100003|7051473424|SA6430400108095796350010|0108095796350010|ARNBSARI|البنك العربي الوطني|الرياض|Riyadh|ZATCA|زاتكا|ريال سعودي|SAR\b|dubai|دبي|ADCB|AE86|ETENDER|madeinuaegate|الإمارات|U\.?A\.?E\b|AED|104120863600003|درهم/i;
 const TAXWORDS = /ضريب|VAT|TRN|tax/i;
 
 test("Arabic shaping: contextual forms, lam-alef, right-to-left order with Latin and numbers kept", () => {
