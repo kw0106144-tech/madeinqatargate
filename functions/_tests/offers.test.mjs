@@ -69,7 +69,7 @@ function run(offers, files = {}, outlets) {
   const w = (n, t) => fs.writeFileSync(path.join(repo, "data", n), t);
   w("real.js", '/* test */\nwindow.REAL={"news":[],"events":[],"market":[],"awards":[],"tenders":[],"tenders_intl":[]};\n');
   w("videos.js", "/* test */\nwindow.MIGVIDS=[];\n");
-  w("projects.js", '/* test */\nwindow.MIG = window.MIG || {};\nMIG.SECTORS = ["صناعي"];\nMIG.PROJECTS_REAL = ' + JSON.stringify([["r001", "مشروع", "الدوحة", "الدوحة", "صناعي", 1, null, "", "", "", "", "", 0, [], [], "https://example.org/p", "img/x.jpg"]]) + ";\n");
+  w("projects.js", '/* test */\nwindow.MIG = window.MIG || {};\nMIG.SECTORS = ["صناعي"];\nMIG.PROJECTS_REAL = ' + JSON.stringify([["r001", "مشروع", "الدوحة", "الدوحة", "صناعي", 1, null, "", "", "", "", "", 0, [], [], "", "img/x.jpg"]]) + ";\n");
   w("i18n-en.js", "/* test */\nwindow.I18N_EN={};\n");
   w("offers.js", "/* test offers */\nwindow.MIGOFFERS=" + JSON.stringify(offers) + ";\n" + (outlets ? "window.MIGOUTLETS=" + JSON.stringify(outlets) + ";\n" : ""));
   for (const o of offers) if (o.img) fs.writeFileSync(path.join(repo, o.img), "jpg");

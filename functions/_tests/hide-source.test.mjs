@@ -14,13 +14,13 @@ test("source keys of tenders are dropped, the rest stays; RFQs keep their source
     tend: { A: { 4: "entity", 11: "https://portal.example/notice", _t: 1 } },
     rfq: { B: { 3: "x", 8: "https://x.example" } },
     rt: { C: { entity_ar: "جهة", source_url: "https://s.example", detail_url: "https://d.example", via: "z" }, E: { entity_ar: "مشتر", source_url: "https://r.example", _r: 1 } },
-    pr: { D: { source_url: "https://p.example" } },
+    pr: { D: { 7: "owner", 15: "https://p.example/news", 17: "contacts" } },
   });
   assert.deepEqual(d.tend.A, { 4: "entity", _t: 1 });
   assert.deepEqual(d.rfq.B, { 3: "x", 8: "https://x.example" }, "an RFQ keeps its link (khaled 2026-12-17)");
   assert.deepEqual(d.rt.C, { entity_ar: "جهة" });
   assert.equal(d.rt.E.source_url, "https://r.example", "a radar row filed as an RFQ keeps its link");
-  assert.equal(d.pr.D.source_url, "https://p.example");
+  assert.deepEqual(d.pr.D, { 7: "owner", 17: "contacts" }, "a project's source (column 15) is hidden from everyone");
 });
 
 test("web tenders lose their url and source site; RFQs and news keep them", () => {

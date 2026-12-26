@@ -66,6 +66,7 @@ pj = {'name_ar': 'مشروع اختبار صناعي', 'name_en': 'Test industri
       'source_url': 'https://example.org/project-1'}
 r = run({'new-projects.json': [pj]})
 check('first project into an empty list: r001', r['rc'] == 0 and [p[0] for p in r['P']] == ['r001'], r['stdout'])
+check('project source locked: no link in the row, one line in the vault', r['rc'] == 0 and r['P'][0][15] == '' and len(r['vault']) == 1, r['stdout'])
 
 # 3. videos: the fixed categories are allowed although MIGVIDS is empty; another category is refused
 def pic(repo):

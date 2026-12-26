@@ -11,10 +11,11 @@
 /* a field of a tender / RFQ record that names or links its source */
 export const SOURCE_FIELD = /source|url|link|official|^via$|^portal$|^origin$/i;
 /* the columns of the array lists: data/oldtend.js MIGTEND 11 = the official link; data/oldrfq.js MIGRFQ 8 = the link */
-export const SOURCE_COL = Object.freeze({ tend: [11] });
+/* pr 15 = a project's source («الخبر الأصلي»): hidden from everyone, members included, as on the UAE site since 2026-12-20 */
+export const SOURCE_COL = Object.freeze({ tend: [11], pr: [15] });
 /* the kinds of /api/opps that are tenders or RFQs (aw = awards, pr = projects, nw = news are not) */
 /* tenders (tend, rt, ri), RFQs (rfq) and the awards of tenders (aw: a tender's result, its notice is the tender's source) */
-export const SOURCE_KINDS = Object.freeze(["tend", "rt", "ri", "aw"]);
+export const SOURCE_KINDS = Object.freeze(["tend", "rt", "ri", "aw", "pr"]);
 /* the web opportunities (functions/_lib/webopps.js) that are tenders or RFQs: their issuing site and link are the source */
 export const WEB_SOURCE_KINDS = Object.freeze(["tenders", "tender"]);
 
