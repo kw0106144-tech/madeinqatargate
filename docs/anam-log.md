@@ -36,3 +36,15 @@ The knowledge-base files of commit fd1979e (the creator Q&A «د. محمد حم�
 | Jassim | `1f3fb742-86a9-4215-b8e2-57184bae762f` (tool «Knowledge») | `fa89f006-aaa7-4f39-be81-b656decd0729` «jassim-knowledge-base-v2.md.txt», 17,224 bytes, sha256 `bd66fc329391e64786ca75e6dca9ff8f81f9ae8d19a229dcfb79742c666a4d17` | `954506ab-6775-481f-b5f5-f5fffdc0b48f` «jassim-knowledge-base-v2.md.txt», 19,000 bytes, sha256 `ebe515de3095d901dc4d44b5b664ad488c05f179a364758b6903ebda8f407410` | 2026-12-03T14:38:52Z | `docs/jassim/knowledge-base.md` → `docs/anam-archive/2026-12-03/jassim-knowledge-base-v2.md` |
 
 Rollback: upload the archived file as text into the same folder with the old document's name (check the name after upload: Anam appends «.md» to a title that does not end in .md; rename it back), wait for READY, then delete the new document. Not changed: system prompts, voices, avatars, LLMs, tools, other folders. Anam appended «.md» to both titles (`….md.txt.md`); both were renamed back to the live name (`….md.txt`). The archived copies are saved with a `.md` ending; their original Anam name was `….md.txt`. The new text also carries the site address https://madeinqatargate.pages.dev of commit fd1979e.
+
+## 2026-12-26 — What is new on the platform, and the quote form's name / mobile / e-mail
+
+The quote form cannot be sent without a name, a mobile and an e-mail, but `*_fill_rfq` had no parameters for them: a visitor needed four tries on Dec 25. The tool now takes name, phone, email and company, and `*_fill_contact` takes email. The prompts say to collect them and to resend every value.
+The prompts also carry the features added in December.
+
+| Persona (id) | updatedAt before → after | systemPrompt length before → after |
+|---|---|---|
+| Maryam (`c9ac062e-ee98-4d6b-b6eb-9919c63abaed`) | 2026-12-13T14:38:31.466Z → 2026-12-26T14:26:59.495Z | 38,201 → 39,685 |
+| Jassim (`cdc31960-3491-4669-9c57-6ed232933491`) | 2026-12-13T15:11:05.189Z → 2026-12-26T14:27:55.349Z | 20,521 → 21,574 |
+
+Checked: the lengths Anam reports equal the files. Rollback: send the previous commit's docs/<persona>/system-prompt.md as systemPrompt. Not changed: voices, avatars, LLMs, greetings.
