@@ -106,6 +106,7 @@ opts("#sc", REG.agencies.map(function (a) { return a[2]; })); $("#rg").innerHTML
 function render() {
   var q = $("#q").value.trim(), sc = $("#sc").value, rg = $("#rg").value;
   var l = REG.agencies.filter(function (a) { return (!sc || a[2] === sc) && (!rg || MIGREG.of(a[3]) === rg) && (!q || (a[1] + a[2]).indexOf(q) > -1); });
+  l = l.filter(function (a) { return a[5]; }).concat(l.filter(function (a) { return !a[5]; }));  /* entities with a supplier registration note first */
   $("#grid").innerHTML = l.map(function (a, i) { var t = A[a[0]] || { n: 0, v: 0 }; return '<a class="cc cin" style="animation-delay:' + i * 50 + 'ms" href="entity.html#' + a[0] + '"><div class="top"><span class="av">🏛️</span><div><b>' + a[1] + '</b><br><small class="muted">' + a[4] + ' · 📍 ' + a[3] + '</small></div></div><span class="chip chip-gray" style="align-self:flex-start">' + a[2] + '</span><small class="muted">' + (t.n ? '<b class="num">' + t.n + '</b> ترسية · ' + aed(t.v) : 'لا ترسيات مسجلة بعد') + '</small>' + (a[5] ? '<span class="chip chip-green" style="align-self:flex-start">' + (a[5][2] ? '🤝 برنامج شراكة' : '📝 تسجيل الموردين') + '</span>' : '') + '<span style="color:var(--green);font-weight:700;font-size:.86rem">منافسات وترسيات الجهة ←</span></a>'; }).join("") || '<div class="card2">لا توجد نتائج.</div>';
 }
 $("#q").addEventListener("input", render); ["#sc", "#rg"].forEach(function (id) { $(id).addEventListener("change", render); });
