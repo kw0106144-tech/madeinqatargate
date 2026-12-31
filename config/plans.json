@@ -1,11 +1,11 @@
 {
-  "_note": "THE one source of the five packages (owner decision 2026-11-27: the official sheet «Reg-form&pricelist» is the reference; «جاسم» only in the two partner packages). register.part.py renders the page from it; functions/_tests/plans.test.mjs fails when data/plan.js, functions/_lib/inquiries.js, register.part.py or @@ASSISTANT_EN@@'s documents (docs/maryam/*.md) disagree with it. Fees are yearly in QAR (Qatari riyals). Qatar has no VAT today: the invoice carries no VAT line (functions/_lib/inquiries.js VAT_BP = 0 keeps the code able to add one). Prices: the UAE numbers in QAR, pending the owner's confirmation (docs/OWNER-TODO.md).",
+  "_note": "THE one source of the five packages (owner decision 2026-11-27: the official sheet «Reg-form&pricelist» is the reference; «جاسم» only in the two partner packages). register.part.py renders the page from it; functions/_tests/plans.test.mjs fails when data/plan.js, functions/_lib/inquiries.js, register.part.py or @@ASSISTANT_EN@@'s documents (docs/maryam/*.md) disagree with it. Fees are yearly in QAR (Qatari riyals). Qatar has no VAT today: the invoice carries no VAT line (functions/_lib/inquiries.js VAT_BP = 0 keeps the code able to add one). Prices: the UAE numbers in QAR, pending the owner's confirmation (docs/OWNER-TODO.md). \"partners\" = the «شراكات صناعية» posts a month (functions/_lib/partners.js PARTNER_POSTS; not a line of the plans page).",
   "vat_note_ar": "ريال قطري سنوياً",
   "vat_note_en": "QAR a year",
   "gates": { "tenders": 2, "rfq": 2, "products": 2, "awards": 2, "winners": 2, "projects": 2, "procurement": 2, "leads": 2, "radar": 4, "intl": 3, "export": 4 },
   "plans": [
     {
-      "key": "profile", "lv": 1, "fee": 4000, "products": 0, "markets": [], "jassim": false,
+      "key": "profile", "lv": 1, "fee": 4000, "products": 0, "markets": [], "jassim": false, "partners": 0,
       "ar": "تسجيل بيانات الشركة فقط", "en": "Company data only",
       "for_ar": "بروفايل للشركة فقط: ظهور الشركة في الدليل وفي نتائج البحث (الاسم والشعار ونبذة تعريفية وبيانات التواصل الرسمية)",
       "for_en": "A company profile only: the company in the directory and in search results (name, logo, short description and official contact details)",
@@ -16,7 +16,7 @@
       "not_ar": [], "not_en": []
     },
     {
-      "key": "basic", "lv": 2, "fee": 10000, "products": 20, "markets": ["local", "gulf", "arab"], "jassim": false,
+      "key": "basic", "lv": 2, "fee": 10000, "products": 20, "markets": ["local", "gulf", "arab"], "jassim": false, "partners": 2,
       "ar": "الباقة الأساسية", "en": "Basic",
       "for_ar": "للمصانع الصغيرة والمتوسطة لعرض المنتجات واستقبال الطلبات في سوق قطر والخليج",
       "for_en": "For small and medium factories to show their products and receive requests in Qatar and GCC market",
@@ -28,7 +28,7 @@
       "not_ar": ["فرص أفريقيا وآسيا وأوروبا", "مستشار الأعمال الذكي «@@ADVISOR_AR@@»"], "not_en": ["Africa, Asia and Europe opportunities", "«@@ADVISOR_EN@@», the smart business advisor"]
     },
     {
-      "key": "premium", "lv": 3, "fee": 25000, "products": 80, "markets": ["local", "gulf", "arab", "africa", "asia", "europe"], "jassim": false,
+      "key": "premium", "lv": 3, "fee": 25000, "products": 80, "markets": ["local", "gulf", "arab", "africa", "asia", "europe"], "jassim": false, "partners": 5,
       "ar": "الباقة المميزة", "en": "Premium",
       "for_ar": "للمصانع ذات حضور أقوى في الأسواق الخليجية والدول العربية",
       "for_en": "For factories with a stronger presence in the GCC and Arab markets",
@@ -40,7 +40,7 @@
       "not_ar": ["مستشار الأعمال الذكي «@@ADVISOR_AR@@»", "دليل المصدّرين على المنصة"], "not_en": ["«@@ADVISOR_EN@@», the smart business advisor", "The platform's exporters directory"]
     },
     {
-      "key": "partner", "lv": 4, "fee": 50000, "products": 200, "markets": ["local", "gulf", "arab", "africa", "asia", "europe", "world"], "jassim": true,
+      "key": "partner", "lv": 4, "fee": 50000, "products": 200, "markets": ["local", "gulf", "arab", "africa", "asia", "europe", "world"], "jassim": true, "partners": 15,
       "ar": "باقة الشريك الأساسي", "en": "Core Partner",
       "for_ar": "للشركات الكبرى المستعدة للتوسع إقليمياً",
       "for_en": "For large companies ready to expand regionally",
@@ -52,7 +52,7 @@
       "not_ar": ["منتجات غير محدودة وبانر حصري في كل الصفحات"], "not_en": ["Unlimited products and an exclusive banner on every page"]
     },
     {
-      "key": "strategic", "lv": 5, "fee": 100000, "products": null, "markets": ["local", "gulf", "arab", "africa", "asia", "europe", "world"], "jassim": true,
+      "key": "strategic", "lv": 5, "fee": 100000, "products": null, "markets": ["local", "gulf", "arab", "africa", "asia", "europe", "world"], "jassim": true, "partners": 50,
       "ar": "باقة الشريك الاستراتيجي", "en": "Strategic Partner",
       "for_ar": "للشركات القابضة والمصدّرين الكبار",
       "for_en": "For holding companies and major exporters",

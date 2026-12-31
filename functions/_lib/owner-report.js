@@ -24,7 +24,7 @@ const SEC = { tenders: ["المناقصات", "Tenders"], rfqs: ["طلبات ع�
   awards: ["ترسيات العقود", "Contract awards"], factories: ["الشركات في الدليل", "Directory companies"], products: ["المنتجات", "Products"] };
 const KIND_AR = { rfq_full: "طلب مشترٍ كامل لعضو", rfq_teaser: "دعوة لطلب (الأصناف والكميات + رابط التسجيل)", rfq_reminder: "تذكير بطلب مفتوح (الأصناف والكميات + رابط التسجيل)", rfq_buyer_list: "أقرب الشركات لمشترٍ + رابط المتابعة", rfq_team_list: "متابعة طلب للفريق (من وصله الإشعار)", rfq_reply: "رد عضو على مشترٍ", order_mail: "الطلبيات وأوامر الشراء", member_daily: "التقرير اليومي لعضو",
   jassim_daily: ("تقرير " + N.advisor.ar + " اليومي + PDF"), jassim_mail: ("إيميل " + N.advisor.ar + " نيابة عن عضو"), inquiry: "تأكيد طلب / فاتورة", signin_code: "رمز الدخول", bank_proof: "إيصال تحويل للفريق",
-  activation: "تفعيل حساب", transfer_rejected: "تحويل لم يتأكد", guard_alert: "تنبيه حماية الموقع", inbox_reply: "رد تلقائي على بريد المنصة", alert: "تنبيه فوري للمالك", owner_report: "تقرير المالك", other: "أخرى" };
+  activation: "تفعيل حساب", transfer_rejected: "تحويل لم يتأكد", guard_alert: "تنبيه حماية الموقع", inbox_reply: "رد تلقائي على بريد المنصة", alert: "تنبيه فوري للمالك", partners: "شراكات صناعية (إشعارات الإعلانات وطلبات الانضمام)", owner_report: "تقرير المالك", other: "أخرى" };
 
 /* the platform's data (the build's index, functions/_gen/maryam-index.js; tests set their own) */
 let IDX;

@@ -38,6 +38,7 @@ exec(open(B + 'gccbranches.part.py', encoding='utf-8').read())  # gcc-branches.h
 exec(open(B + 'assistants.part.py', encoding='utf-8').read())  # maryam.html, jassim.html: the assistants' public information pages
 exec(open(B + 'master-taxonomy.part.py', encoding='utf-8').read())  # master-taxonomy.html: the unified Made in taxonomy, live since khaled's approval of 2026-12-12 23:39 Cairo
 exec(open(B + 'seo.part.py', encoding='utf-8').read())
+exec(open(B + 'partners.part.py', encoding='utf-8').read())  # partners.html: «شراكات صناعية», the members' partnerships board (functions/_lib/partners.js; after seo.part.py: it adds its SEO entry)
 exec(open(B + 'profiles.part.py', encoding='utf-8').read())  # company-<slug>.html: one static page per directory company (build_profiles below)
 exec(open(B + 'records-index.part.py', encoding='utf-8').read())  # /tax-records.js: the published records by master-taxonomy node (build_tax_records below)
 
