@@ -17,6 +17,7 @@
        (auth.js activatePlan, the same entry point the paid invoice uses; pay_audit «تفعيل يدوي من الإدارة»)
      members/<id>/pause {paused: true|false}                                                                → pause (no sign-in, no requests) / resume
      content {coll, key, op, data} → a draft site edit · content/<id>/publish · content/<id>/revert (functions/_lib/content.js)
+     partners/<id> {status: live | rejected | closed, note} · partners/switch {on} → «شراكات صناعية» (functions/_lib/partners.js; GET partners?status=)
    Nothing here deletes a member, an invoice or a request. Never logs an address or a body. */
 import { ApiError, json, errOut, needDb, readJson, sameOrigin, line, lines, now, iso, rateOk, ipHash } from "./db.js";
 import { authMember, bearer, secretOf, isAdminEmail, activatePlan, effPlan, PLANS, isEmail, renewSession } from "./auth.js";
@@ -29,6 +30,7 @@ import { DIRECTORY_CONTACTS } from "./dir-contacts.js";
 import { dirIndex } from "./lookup.js";
 import { reviewKey, reviewUrl } from "./pay-bank.js";
 import { schema as contentSchema, listEdits, saveDraft, setStatus, compileOverlay } from "./content.js";
+import { partnersAdmin } from "./partners.js";
 
 export const ADM = Object.freeze({ readsPerHour: 900, writesPerHour: 150, rows: 2000 });
 export const REGIONS = EMIRATES;
@@ -85,10 +87,13 @@ export async function handleAdmin(request, env) {
       if (p === "/audit") return json(200, await auditList(env));
       if (p === "/content/schema") return json(200, contentSchema());
       if (p === "/content") return json(200, { ...(await listEdits(env, line(url.searchParams.get("coll"), 20))), live: await compileOverlay(env) });
+      if (p === "/partners") return json(200, await partnersAdmin(env, { actor, ih, audit }, "GET", p, url));
       throw err(404, "not_found", "غير موجود / not found");
     }
     const b = await readJson(request, 16384);
     if (p === "/members") return json(201, await addMember(env, actor, b, ih));
+    /* «شراكات صناعية» (functions/_lib/partners.js): publish / reject / close a post, the owner's switch — audited there */
+    if (p.startsWith("/partners/")) { const r = await partnersAdmin(env, { actor, ih, audit }, "POST", p, url, b); if (r) return json(200, r); }
     /* site edits (functions/_lib/content.js): a draft, then «نشر» / «تراجع» */
     if (p === "/content") { const e = await saveDraft(env, actor, b); await audit(env, actor, "content_draft", `${e.coll} ${e.key}`, null, e, ih); return json(201, { ok: true, edit: e }); }
     let c = /^\/content\/(\d{1,12})\/(publish|revert)$/.exec(p);

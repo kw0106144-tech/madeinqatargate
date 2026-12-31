@@ -101,6 +101,7 @@ PAGES['opportunity'] = ('كل الفرص المفتوحة – صنع في قطر
 ''', '''
 <div id="ohero"></div>
 <main class="wrap pbody2" id="top"><div class="odet" id="odet"></div></main>
+<script src="data/partners-on.js"></script>
 ''', OPPS_JS + '''
 var DESC = { "مواد البناء": ["شهادة مطابقة للمواصفات القياسية القطرية أو ما يعادلها", "جدول توريد على دفعات حسب تقدم المشروع"], "الصناعات الغذائية": ["شهادة سلامة غذاء (ISO 22000 أو ما يعادلها)", "تسجيل المنتج لدى الجهة الرقابية المختصة في قطر", "صلاحية متبقية لا تقل عن 70% عند التسليم", "بطاقة بيانات باللغتين العربية والإنجليزية"], "البلاستيك والمطاط": ["شهادة مطابقة للمواصفة المطلوبة", "تقرير اختبار من مختبر معتمد", "عينة قبل الإنتاج الكمي"], "الكهرباء والكابلات": ["Datasheet لكل بند", "شهادات اختبار النوع (Type Test)", "شهادة المنشأ"], "المعادن والألمنيوم": ["شهادة المطحنة (MTC)", "مطابقة الدرجة المطلوبة", "تقرير فحص الأبعاد"], "الزجاج": ["شهادة مطابقة السماكة والمقاس", "اختبار الأمان للزجاج المقسّى", "خطة تعبئة ونقل آمنة"], "البتروكيماويات": ["شهادة تحليل (COA) لكل دفعة", "صحيفة بيانات السلامة (SDS)", "شروط الشحن (Incoterms)"], "الأدوية والطبي": ["تسجيل المنتج لدى وزارة الصحة العامة", "شهادة GMP", "سلسلة تبريد موثقة عند الحاجة"], "الأثاث": ["عينة معتمدة لكل صنف", "ضمان لا يقل عن سنتين", "التركيب في الموقع"] };
 function closeOf(t) { var x = new Date(); x.setDate(x.getDate() + t[7]); x.setHours(15, 0, 0, 0); return x; }
@@ -136,11 +137,14 @@ function show() {
     '<div class="card2 cin" id="offer" style="animation-delay:.24s"><h2>التقديم على هذه الفرصة</h2><p>' + (t[9] ? 'تحميل الكراسة والمستندات وتقديم العروض يتم لدى الجهة الطارحة عبر إعلانها الرسمي ووفق شروطها.' : 'كل تفاصيل الطرح والمستندات ومواعيده هنا على المنصة. فريق المنصة يساعدك في تجهيز عرضك وتقديمه.') + '</p><div style="display:flex;gap:8px;flex-wrap:wrap">' + (t[9] ? '<a class="btn btn-green" href="' + t[9] + '" target="_blank" rel="noopener">افتح الإعلان الرسمي ↗</a><a class="btn btn-line" href="contact.html">استفسر من فريق المنصة</a>' : '<a class="btn btn-green" href="contact.html">استفسر من فريق المنصة</a>') + '</div></div>' +
     '</div>' +
     '<aside class="side2"><div class="card2"><h2>الوقت المتبقي</h2><div class="cdown" id="cd"><div><b>0</b><span>يوم</span></div><div><b>0</b><span>ساعة</span></div><div><b>0</b><span>دقيقة</span></div><div><b>0</b><span>ثانية</span></div></div><a class="btn btn-gold" href="#offer">كيف أقدّم؟</a></div>' +
+    /* «شراكات صناعية» (partners.html): an OPEN opportunity only, shown by data/partners-on.js only while the owner's switch is on */
+    (isO ? '<div class="card2" data-pt-on hidden><h2>🤝 ابحث عن شريك لهذه الفرصة</h2><p class="muted">فيها بنود لا تنتجها؟ انشر إعلان «تحالف لدخول مناقصة» في «شراكات صناعية»، ويطلب الانضمام مصنع عضو يغطيها.</p><a class="btn btn-green" href="/partners?tender=' + encodeURIComponent("/opportunity#" + (window.MIGOPPKEY ? MIGOPPKEY(t[0]) : t[0].toLowerCase())) + '#new">انشر إعلان تحالف</a></div>' : '') +
     '<div class="card2"><h2>الجهة الطارحة</h2><b>' + t[3] + '</b><span class="muted">📍 ' + t[4] + ' · السوق ' + t[5] + '</span><span class="muted">' + (t[9] ? "التفاصيل الملزمة في الإعلان الرسمي لدى الجهة" : gov ? "جهة حكومية" : "مشترٍ على المنصة") + '</span><a class="btn btn-line btn-sm" href="dashboard.html#' + (gov ? "tenders" : "rfq") + '">كل طلبات الجهة</a></div>' +
     '<div class="card2"><h2>فرص مشابهة</h2><div class="sim" style="display:flex;flex-direction:column;gap:8px">' + (sim.length ? sim.map(function (o) { return '<a href="#' + o[0].toLowerCase() + '"><b>' + o[2] + '</b><br><small class="muted">' + o[5] + ' · ' + closeIn(o) + '</small></a>'; }).join("") : '<span class="muted">لا توجد فرص مشابهة حالياً.</span>') + '</div></div></aside>';
   clearInterval(cdT);
   function tick() { var ms = end ? Math.max(0, end - Date.now()) : 0, b = $$("#cd b"); b[0].textContent = Math.floor(ms / 864e5); b[1].textContent = Math.floor(ms % 864e5 / 36e5); b[2].textContent = Math.floor(ms % 36e5 / 6e4); b[3].textContent = Math.floor(ms % 6e4 / 1e3); }
   tick(); cdT = setInterval(tick, 1000);
+  if (window.MIGPARTNERS) MIGPARTNERS.reveal($("#odet"));
   $("#shareO").onclick = function () { var u = location.href; try { navigator.clipboard.writeText(u).then(function () { toast("تم نسخ رابط الفرصة"); }, function () { toast(u); }); } catch (x) { toast(u); } };
   window.scrollTo(0, 0);
 }

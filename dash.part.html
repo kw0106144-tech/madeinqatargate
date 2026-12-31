@@ -87,6 +87,11 @@
 
 .dnav .logout { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border-radius: 10px; border: 1px solid #F3C9C9; color: #B42318; font-weight: 800; background: #FFF5F5; text-decoration: none; }
 .dnav .logout:hover { background: #B42318; color: #fff; border-color: #B42318; }
+/* «شراكات صناعية» (partners.html): shown by data/partners-on.js only while the owner's switch is on */
+.dnav a.dnpt { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; color: var(--muted); font-weight: 600; font-size: .9rem; text-decoration: none; }
+.dnav a.dnpt:hover { background: var(--sunken); color: var(--fg); }
+.dnav a.dnpt[hidden] { display: none; }
+@media (max-width: 900px) { .dnav a.dnpt { white-space: nowrap; } }
 </style>
 
 <main class="wrap dash" id="top">
@@ -102,6 +107,7 @@
     <span class="sep">الخدمات</span>
     <button data-t="directory">المقاولون والاستشاريون والشحن</button>
     <button data-t="consult">طلب استشارة</button>
+    <a class="dnpt" href="partners.html" data-pt-on hidden>🤝 شراكات صناعية</a>
     <span class="sep">مصنعي</span>
     <button data-t="profile">ملف المصنع</button>
     <button data-t="myrfq">طلبات واردة لي</button>
@@ -116,6 +122,7 @@
   </nav>
   <div class="panel" id="panel"></div>
 </main>
+<script src="data/partners-on.js" defer></script>
 <div class="lgate" id="lgate" role="dialog" aria-modal="true" aria-labelledby="lgT" translate="no" hidden>
   <div class="lgbox">
     <img src="img/logo-site.png" alt="" class="lglogo">
